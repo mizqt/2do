@@ -114,7 +114,7 @@
           </div>
         </div>
 
-        <div class="grid-3" style="gap:10px;margin-bottom:14px;">
+        <div class="vitals-row" style="gap:10px;margin-bottom:14px;">
           <div class="vital-box" style="border-color:var(--culture);">
             <div class="field-label">❤️ HP</div>
             <div class="vital-val" style="color:${sc.hp <= 6 ? 'var(--culture)' : 'var(--body)'};">${sc.hp} / ${sc.maxHp}</div>
@@ -1297,8 +1297,8 @@
       </section>
 
       ${entries.length
-        ? `<section class="grid-3">${cardsHTML}</section>`
-        : `<div class="empty-state">Your Field Zine is blank! Snap a post-game street-food bowl, a V60 coffee brew, a cooking experiment, or a cool alley to start your zine!</div>`}
+        ? `<section class="grid-2">${cardsHTML}</section>`
+        : `<div class="empty-state">No field zine entries yet.</div>`}
     `;
 
     const handleZinePhoto = (e) => {

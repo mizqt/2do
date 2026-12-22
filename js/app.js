@@ -67,15 +67,13 @@
   const VIEW_META = {
     dashboard: {
       title: () => S.timeGreeting(),
-      sub: () => S.getState().lang === 'id'
-        ? `${S.prettyDate()} · Santai aja, baca atau eksplorasi hal menarik hari ini.`
-        : `${S.prettyDate()} · Calm daily picks, news, history & curiosity.`,
+      sub: () => S.prettyDate(),
       render: Core.renderDashboard
     },
-    search:  { title: 'Search',          sub: 'Game guides, movie casts, sports tactics, books, anime & wikis', render: Search.renderSearchPage },
-    play:    { title: 'Play & TTRPG',    sub: 'Solo TTRPG table, fantasy worlds, Geo-Detective & spin wheel',  render: renderPlayHub },
-    body:    { title: 'Sports & Body',   sub: 'Movement, personal records, live sports, tactics & club sim',    render: Mod.renderBody },
-    studio:  { title: 'Studio & Media',  sub: 'Creative projects, sketchpad, media library, game decks & zines', render: renderStudioHub }
+    search:  { title: 'Search',          sub: 'Guides, casts, wikis & books',    render: Search.renderSearchPage },
+    play:    { title: 'Play & TTRPG',    sub: 'Solo RPG, worlds & mini-games',   render: renderPlayHub },
+    body:    { title: 'Sports & Body',   sub: 'Movement, PRs, sports & tactics', render: Mod.renderBody },
+    studio:  { title: 'Studio & Media',  sub: 'Projects, library & field zine',  render: renderStudioHub }
   };
 
   let currentView = S.getNavPref('view', 'dashboard');

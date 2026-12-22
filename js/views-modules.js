@@ -461,7 +461,7 @@
             <button type="button" class="btn btn-primary btn-xs" id="studio-compile-zine">📘 Compile Zine</button>
           </div>
         </div>
-        <div class="grid-3">${projectCards}</div>
+        <div class="grid-2">${projectCards}</div>
       </section>
 
       <section class="grid-2">
@@ -545,7 +545,7 @@
         ${sketches.length ? `
           <div style="margin-top:14px;">
             <div class="field-label" style="margin-bottom:8px;">Saved Sketches (${sketches.length})</div>
-            <div class="grid-3">
+            <div class="grid-2">
               ${sketches.map((sk) => `
                 <div class="item-card" style="padding:10px;gap:6px;transform:none;">
                   <img src="${esc(sk.dataUrl)}" alt="${esc(sk.title)}" class="zine-photo" style="height:130px;" />
@@ -1171,22 +1171,20 @@
     container.innerHTML = `
       ${bodyTabsHTML}
       <!-- Summary Stats -->
-      <section class="grid-3">
+      <section class="vitals-row">
         <div class="stat-card">
           <div class="stat-label">Logged Movement</div>
           <div class="stat-value" style="color:var(--body)">${totalMin} min</div>
           <div class="xp-bar" style="margin-top:8px;"><div class="xp-fill" style="width:${goalPct}%;background:var(--body);"></div></div>
-          <div class="text-muted" style="font-size:11.5px;">${goalPct}% of ${goalMin}m weekly target</div>
+          <div class="text-muted" style="font-size:11.5px;">${goalPct}% of ${goalMin}m target</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">Outdoor Adventures</div>
+          <div class="stat-label">Outdoors</div>
           <div class="stat-value">${outdoorCount}</div>
-          <div class="text-muted" style="font-size:12px;margin-top:4px;">Walks, hikes, photo-walks &amp; fresh air</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">Total Sessions</div>
+          <div class="stat-label">Sessions</div>
           <div class="stat-value">${st.activities.length}</div>
-          <div class="text-muted" style="font-size:12px;margin-top:4px;">Consistency builds energy</div>
         </div>
       </section>
 
@@ -1639,7 +1637,7 @@
           <span class="text-muted" style="margin:0 4px;">|</span>
           ${statuses.map((stOpt) => `<button class="filter-chip ${filters.vaultStatus === stOpt ? 'active' : ''}" data-vstatus="${stOpt}">${stOpt}</button>`).join('')}
         </div>
-        <div class="grid-3">${vaultCards}</div>
+        <div class="grid-2">${vaultCards}</div>
       </section>
 
       <!-- Add Vault Item -->
@@ -1890,7 +1888,7 @@
         </select>
       </section>
 
-      <section class="grid-3">
+      <section class="vitals-row">
         <div class="stat-card">
           <div class="stat-label">Total Income</div>
           <div class="stat-value" style="color:var(--body)">${fmt(totalIncome)}</div>

@@ -757,15 +757,12 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
     }
     const hasAiKey = !!(S.getState().discussion?.apiKey || '').trim();
     container.innerHTML = `
-      <section class="card" style="max-width:720px;margin:0 auto;border-color:var(--mind);">
+      <section class="card" style="border-color:var(--mind);">
         <span class="washi-tape tape-mind" aria-hidden="true"></span>
         <div class="card-header" style="align-items:flex-start;">
           <div>
-            <span class="pill ${hasAiKey ? 'pill-body' : 'pill-mind'}">${hasAiKey ? '🤖 AI GM Ready' : '🎭 Built-in Interactive GM (EN / ID)'}</span>
-            <h2 class="card-title" style="font-size:21px;margin-top:6px;">Start Your Own Solo Story</h2>
-            <p class="text-muted" style="font-size:13px;margin:4px 0 0;">
-              Clean slate—invent your own character &amp; world from scratch, or tap a vibe below to spark your opening scene.
-            </p>
+            <span class="pill ${hasAiKey ? 'pill-body' : 'pill-mind'}">${hasAiKey ? '🤖 AI GM Ready' : '🎭 Built-in GM (EN / ID)'}</span>
+            <h2 class="card-title" style="font-size:21px;margin-top:6px;">Start a Solo Story</h2>
           </div>
         </div>
 
@@ -1074,7 +1071,7 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
                   <div class="text-muted" style="font-size:12px;">${esc(ch.role)}</div>
                 </div>
               </div>
-              <div class="grid-3" style="gap:8px;margin-bottom:10px;">
+              <div class="vitals-row" style="margin-bottom:10px;">
                 <div class="vital-box" style="padding:7px 4px;">
                   <div class="field-label">❤️ HP</div>
                   <div class="vital-val" style="font-size:15px;">${ch.hp}/${ch.maxHp}</div>
@@ -1425,7 +1422,7 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
               </div>
             </div>
             ${tableUI.lastDraw ? `
-              <div class="grid-3" style="gap:10px;">
+              <div class="tarot-spread">
                 ${tableUI.lastDraw.map((c) => `
                   <div class="tarot-card ${c.reversed ? 'is-reversed' : ''}">
                     <div class="tarot-slot">${esc(c.slot)}</div>
@@ -1435,7 +1432,7 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
                   </div>
                 `).join('')}
               </div>
-            ` : '<p class="text-muted" style="margin:0;font-size:13px;">Draw 3 illustrated woodcut cards (<em>Situation · Obstacle · Twist</em>) whenever you want sudden plot inspiration or a fresh scene direction.</p>'}
+            ` : '<p class="text-muted" style="margin:0;font-size:13px;">Situation · Obstacle · Twist</p>'}
           </div>
 
           <!-- 3. Progress Clocks (Blades / Ironsworn Style) -->
@@ -1552,7 +1549,7 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
               </div>
               <div class="field-group"><label class="field-label">Hook / Drive</label><input class="input" id="ch-hook" value="${esc(ch.hook)}" /></div>
 
-              <div class="grid-3" style="gap:10px;">
+              <div class="vitals-row" style="gap:10px;">
                 <div class="vital-box">
                   <div class="field-label">❤️ HP</div>
                   <div class="vital-val">${ch.hp} / ${ch.maxHp}</div>

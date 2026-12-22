@@ -786,7 +786,7 @@
     const booksHTML = books.length && (parsed.intent === 'book' || searchState.scope === 'books' || !wiki) ? `
       <div class="search-section-box" style="border-color:var(--body);">
         <span class="pill pill-body" style="margin-bottom:10px;">📚 Books Found</span>
-        <div class="grid-3">
+        <div class="grid-2">
           ${books.map((b) => `
             <div class="log-row" style="align-items:flex-start;">
               ${b.cover ? `<img src="${esc(b.cover)}" alt="${esc(b.title)}" class="media-thumb" />` : ''}
@@ -1089,10 +1089,7 @@
 
     container.innerHTML = `
       <section class="search-bar-card">
-        <div style="font-weight:700;font-size:17px;margin-bottom:4px;">🔍 Wide Guide, Media &amp; Knowledge Search</div>
-        <p class="text-muted" style="margin:0 0 10px;font-size:13px;">
-          Searches live across <strong>Game Wikis</strong> (BG3, Terraria, Hollow Knight, Stardew, Minecraft, PoE 2), <strong>Web Guides</strong>, <strong>Community Q&amp;A</strong>, <strong>Wikipedia (EN &amp; ID)</strong>, <strong>TV Cast</strong>, <strong>Anime</strong>, and <strong>Books</strong>.
-        </p>
+        <div style="font-weight:700;font-size:17px;margin-bottom:8px;">🔍 Search Guides, Casts, Books &amp; Wikis</div>
         ${scopePillsHTML()}
         <form id="page-search-form" class="inline-form search-input-row">
           <input class="input" id="page-search-input" value="${esc(searchState.query)}" placeholder="Search game builds, boss guides, sports tactics, movie casts, books, history..." style="flex:1;min-width:0;" autofocus />
@@ -1116,7 +1113,7 @@
       ${searchState.error ? `<div class="empty-state">${esc(searchState.error)}</div>` : ''}
       ${searchState.result ? renderResultMarkup(searchState.result, false) : (!searchState.loading && !searchState.error ? `
         <div class="empty-state">
-          Search any game guide (like <strong>elden ring boss guide</strong> or <strong>football manager tactics</strong>), or look up movie casts (like <strong>whiplash cast</strong>) and click any actor to explore!
+          Try a game guide, movie cast, book, or topic above.
         </div>
       ` : '')}
     `;

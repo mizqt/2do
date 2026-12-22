@@ -237,7 +237,7 @@
             <button class="btn btn-primary btn-xs" type="submit">Play</button>
           </form>
           <div id="snd-yt-stage" class="yt-stage">
-            <div class="text-muted" style="font-size:12px;text-align:center;padding:18px 8px;">Pick a Lo-Fi / Dungeon Synth preset or paste any YouTube URL—keeps playing even when minimized!</div>
+            <div class="text-muted" style="font-size:12px;padding:14px 4px;">Pick a preset or paste a YouTube URL.</div>
           </div>
         </div>
       </div>
@@ -290,7 +290,7 @@
     stage.querySelector('#snd-yt-stop').addEventListener('click', () => {
       ui.ytEmbedUrl = '';
       ui.ytLabel = '';
-      stage.innerHTML = `<div class="text-muted" style="font-size:12px;text-align:center;padding:18px 8px;">Stopped. Pick a preset or paste a YouTube URL anytime.</div>`;
+      stage.innerHTML = `<div class="text-muted" style="font-size:12px;padding:14px 4px;">Stopped.</div>`;
       syncDom();
     });
     syncDom();

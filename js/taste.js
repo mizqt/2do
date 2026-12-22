@@ -796,8 +796,8 @@
           <div class="modal-card" style="max-width:560px;">
             <div class="modal-header">
               <div>
-                <h2 style="margin:0;">${isFirstVisit ? '👋 Welcome! Pick Your Vibes' : '🎛️ Tune Your Recommendation Algorithm'}</h2>
-                <div class="text-muted" style="font-size:12px;">Saved privately on <strong>your</strong> device — everyone gets their own personal picks &amp; radar!</div>
+                <h2 style="margin:0;">${isFirstVisit ? 'Pick Your Interests' : 'Edit Interests'}</h2>
+                <div class="text-muted" style="font-size:12px;">Stored locally on this device.</div>
               </div>
               <button class="icon-btn" id="taste-ob-close" aria-label="Close">✕</button>
             </div>
@@ -908,7 +908,7 @@
           <div class="filter-bar">
             ${pickedPacks.length
               ? pickedPacks.map((p) => `<span class="pill pill-craft">${esc(p.label)}</span>`).join('')
-              : '<span class="text-muted" style="font-size:13px;">No interest stickers picked yet—tap <strong>🎛️ Edit My Interests</strong> so recommendations match your vibe right away!</span>'}
+              : '<span class="text-muted" style="font-size:13px;">No interests selected yet.</span>'}
           </div>
         </div>
 
@@ -918,7 +918,7 @@
             <div class="filter-bar">
               ${loved.length
                 ? loved.map((t) => `<span class="pill pill-body">★ ${esc(t.label)} (+${t.score.toFixed(1)})</span>`).join('')
-                : '<span class="text-muted" style="font-size:13px;">Pick interests or rate/save items and your personal patterns will appear here!</span>'}
+                : '<span class="text-muted" style="font-size:13px;">Rate or save items to build your taste profile.</span>'}
             </div>
           </div>
 
@@ -927,7 +927,7 @@
             <div class="filter-bar">
               ${lessOf.length
                 ? lessOf.map((t) => `<span class="pill pill-danger">${esc(t.label)} (${t.score.toFixed(1)})</span>`).join('')
-                : '<span class="text-muted" style="font-size:13px;">Anything you rate 1–2★ shows up here so your recommendations show less of it.</span>'}
+                : '<span class="text-muted" style="font-size:13px;">1–2★ ratings and skipped picks show here.</span>'}
             </div>
           </div>
         </div>
@@ -938,7 +938,7 @@
             <button type="button" class="btn btn-primary btn-xs" id="btn-copy-taste-code">📋 Copy My Taste Code</button>
           </div>
           <p class="text-muted" style="font-size:12.5px;margin:0 0 10px;">
-            Send your Taste Code to a friend (shares your nickname, vibes &amp; top 4–5★ favorites—zero private notes!), or paste theirs below to compare and swap picks:
+            Share your Taste Code (nickname, interests &amp; top picks—no private notes), or paste a friend’s code:
           </p>
           <form id="form-match-friend" class="inline-form">
             <input class="input" name="code" placeholder="Paste friend’s ATELIER:... Taste Code here" style="flex:1;padding:7px 10px;" required />
@@ -1019,7 +1019,7 @@
             </div>
           ` : `
             <div class="empty-state">
-              No star ratings yet! Rate any Music pick, Movie, Food spot, News story, History Article, or Unique Read—plus saving &amp; reading automatically trains your personal algorithm!
+              No star ratings yet.
             </div>
           `}
         </div>

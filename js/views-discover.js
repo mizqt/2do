@@ -1763,7 +1763,7 @@
               ${categories.map((c) => `<button class="filter-chip ${feedState.linkCategory === c ? 'active' : ''}" data-link-cat="${esc(c)}">${esc(c)}</button>`).join('')}
             </div>
           </div>
-          <div class="grid-3" style="margin-bottom:16px;">${linksHTML}</div>
+          <div class="grid-2" style="margin-bottom:16px;">${linksHTML}</div>
 
           <form id="form-add-link" class="form-grid" style="padding-top:12px;border-top:2px dashed var(--border);">
             <div class="field-group"><label class="field-label">Site / News Name</label><input class="input" name="title" placeholder="e.g., Quanta Magazine, Ars Technica" required /></div>
@@ -2070,10 +2070,10 @@
     hostEl.innerHTML = `
       <div class="open-section">
         <div class="section-head">
-          <h2 class="section-heading">Today’s picks for you</h2>
+          <h2 class="section-heading">Today’s Picks</h2>
           <span class="pill pill-craft">${S.prettyDate()}</span>
         </div>
-        <div class="grid-3" style="padding-top:6px;">
+        <div class="editorial-pair" style="padding-top:6px;">
           <!-- Daily Music Recommendation (Albums & Singles + Live Discovery) -->
           <div class="item-card pick-music">
             <span class="washi-tape tape-craft" aria-hidden="true"></span>
@@ -2162,22 +2162,22 @@
               </div>
             </div>
           </div>
+        </div>
 
-          <!-- Daily Fun Fact -->
-          <div class="item-card pick-fact">
-            <span class="washi-tape tape-body" aria-hidden="true"></span>
-            <div class="item-top">
-              <span class="pill pill-body">✦ Fun Fact${feedState.factLive && feedState.liveFactText ? ' · Live' : ''}</span>
-              <button class="btn btn-ghost btn-xs" id="btn-roll-fact" title="Show another fun fact">Another ↻</button>
-            </div>
-            <p class="item-note" style="color:var(--text);font-size:14px;line-height:1.6;">${esc(factText)}</p>
-            <div class="item-footer">
-              ${T && T.renderThumbsHTML ? T.renderThumbsHTML({ key: 'fact:' + factText.slice(0, 48), kind: 'Fun Fact', title: factText.slice(0, 72) + (factText.length > 72 ? '…' : ''), tags: ['Curiosity', 'Fun Fact'] }) : '<span class="text-muted" style="font-size:12px;">Little brain snack</span>'}
-              <div style="display:flex;gap:5px;">
-                ${heartBtnHTML('fact:' + factText.slice(0, 48), 'btn-heart-fact')}
-                <button class="btn btn-ghost btn-xs" id="btn-share-fact" title="Share fun fact with a friend">📤</button>
-                <button class="btn btn-xs" id="btn-spark-fact" title="Save fact as a Creative Spark">→ Spark</button>
-              </div>
+        <!-- Daily Fun Fact (Full-width Editorial Strip) -->
+        <div class="item-card pick-fact editorial-strip" style="margin-top:8px;">
+          <span class="washi-tape tape-body" aria-hidden="true"></span>
+          <div class="item-top">
+            <span class="pill pill-body">✦ Fun Fact${feedState.factLive && feedState.liveFactText ? ' · Live' : ''}</span>
+            <button class="btn btn-ghost btn-xs" id="btn-roll-fact" title="Show another fun fact">Another ↻</button>
+          </div>
+          <p class="item-note" style="color:var(--text);font-size:14px;line-height:1.6;margin:0;">${esc(factText)}</p>
+          <div class="item-footer">
+            ${T && T.renderThumbsHTML ? T.renderThumbsHTML({ key: 'fact:' + factText.slice(0, 48), kind: 'Fun Fact', title: factText.slice(0, 72) + (factText.length > 72 ? '…' : ''), tags: ['Curiosity', 'Fun Fact'] }) : '<span></span>'}
+            <div style="display:flex;gap:5px;">
+              ${heartBtnHTML('fact:' + factText.slice(0, 48), 'btn-heart-fact')}
+              <button class="btn btn-ghost btn-xs" id="btn-share-fact" title="Share fun fact with a friend">📤</button>
+              <button class="btn btn-xs" id="btn-spark-fact" title="Save fact as a Creative Spark">→ Spark</button>
             </div>
           </div>
         </div>
@@ -2228,9 +2228,9 @@
           ${activePromptCat === 'custom'
             ? `<input class="input" id="custom-prompt-input" value="${esc(feedState.customPromptText)}" placeholder="Type your own prompt, scene title, or question..." style="font-weight:700;" />`
             : `<div class="writing-prompt-text">“${esc(writing.prompt)}”</div>`}
-          <textarea class="textarea writing-pad" id="daily-writing-input" placeholder="Write a few sentences, a wild scene, or just a quick thought—no pressure to be perfect...">${esc(feedState.writingDraft)}</textarea>
+          <textarea class="textarea writing-pad" id="daily-writing-input" placeholder="Start writing...">${esc(feedState.writingDraft)}</textarea>
           <div class="item-footer" style="border-top:none;padding-top:2px;">
-            <span class="text-muted" id="writing-word-count" style="font-size:12px;">${wordCount} ${wordCount === 1 ? 'word' : 'words'} · saves straight to Creative Studio</span>
+            <span class="text-muted" id="writing-word-count" style="font-size:12px;">${wordCount} ${wordCount === 1 ? 'word' : 'words'}</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button class="btn btn-ghost btn-xs" id="btn-clear-writing">Clear</button>
               <button class="btn btn-xs" id="btn-writing-ttrpg" title="Send this prompt or scene to your Solo TTRPG Journal">🎲 → TTRPG</button>

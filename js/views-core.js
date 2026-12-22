@@ -86,7 +86,7 @@
             <button class="btn btn-ghost btn-xs" id="btn-close-vibe">✕</button>
           </div>
         </div>
-        <div class="grid-3" style="margin-top:10px;">
+        <div class="stack" style="gap:8px;margin-top:10px;">
           <div class="vibe-slot">
             <span class="pill pill-culture">${homeUI.vibeCombo.movie.format === 'Series' ? '📺 Watch Series' : '🎬 Watch'}</span>
             <strong>${esc(homeUI.vibeCombo.movie.title)} (${esc(homeUI.vibeCombo.movie.year)})</strong>
@@ -220,7 +220,7 @@
           <div class="postcard-stamp" aria-hidden="true">✦<br/>ATELIER<br/>POST</div>
         </div>
 
-        <div class="grid-3" style="gap:12px;margin:14px 0;">
+        <div class="grid-2" style="gap:12px;margin:14px 0;">
           <div class="vibe-slot">
             <span class="pill pill-craft">📌 Currently Into</span>
             <div style="font-size:13px;">♫ ${esc(cur.listening || '—')}</div>
@@ -228,15 +228,17 @@
             <div style="font-size:13px;">📖 ${esc(cur.reading || '—')}</div>
             <div style="font-size:13px;">🎮 ${esc(cur.playing || '—')}</div>
           </div>
-          <div class="vibe-slot">
-            <span class="pill pill-mind">🎲 Play &amp; Curiosity</span>
-            <strong>${ttrpgTurns} TTRPG story moments</strong>
-            <span class="text-muted" style="font-size:12.5px;">Mini-Game Score: ${st.worldcraft?.geoScore || 0} · Trivia: ${st.triviaSolved || 0} · Codex: ${(st.worldcraft?.codex || []).length}</span>
-          </div>
-          <div class="vibe-slot">
-            <span class="pill pill-body">⚽ Sports &amp; Making</span>
-            <strong>${totalMin}m movement · ${prCount} PRs</strong>
-            <span class="text-muted" style="font-size:12.5px;">${(st.sparks || []).length} sparks · ${photoCount} pinned visuals · ${(st.worldcraft?.foodZine || []).length} food/brew spots</span>
+          <div class="stack" style="gap:10px;">
+            <div class="vibe-slot">
+              <span class="pill pill-mind">🎲 Play &amp; Curiosity</span>
+              <strong>${ttrpgTurns} TTRPG turns</strong>
+              <span class="text-muted" style="font-size:12.5px;">Mini-Game ${st.worldcraft?.geoScore || 0} · Trivia ${st.triviaSolved || 0} · Codex ${(st.worldcraft?.codex || []).length}</span>
+            </div>
+            <div class="vibe-slot">
+              <span class="pill pill-body">⚽ Sports &amp; Studio</span>
+              <strong>${totalMin}m logged · ${prCount} PRs</strong>
+              <span class="text-muted" style="font-size:12.5px;">${(st.sparks || []).length} sparks · ${photoCount} visuals · ${(st.worldcraft?.foodZine || []).length} zine entries</span>
+            </div>
           </div>
         </div>
 
@@ -247,13 +249,10 @@
           </div>
         ` : ''}
 
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-          <span class="text-muted" style="font-size:12px;">Zero guilt, zero streaks—just the cool things you explored.</span>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" id="btn-share-postcard">📤 Share Postcard</button>
-            <button type="button" class="btn btn-sm" id="btn-copy-postcard">📋 Copy</button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-print-zine-pc">📘 Compile Printable Zine</button>
-          </div>
+        <div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="btn-share-postcard">📤 Share Postcard</button>
+          <button type="button" class="btn btn-sm" id="btn-copy-postcard">📋 Copy</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-print-zine-pc">📘 Compile Printable Zine</button>
         </div>
       </div>
     `;
@@ -365,8 +364,8 @@
           </div>
         </div>
         ${hasAnything
-          ? (homeUI.scrapMode === 'corkboard' ? corkboardHTML : `<div class="grid-3">${cardsHTML}</div>`)
-          : `<div class="empty-state">Nothing pinned yet! Tap <strong>📸 Snap Photo</strong>, save daily picks, or doodle on the Chalk Sketchpad to fill your Corkboard!</div>`}
+          ? (homeUI.scrapMode === 'corkboard' ? corkboardHTML : `<div class="grid-2">${cardsHTML}</div>`)
+          : `<div class="empty-state">Nothing saved yet.</div>`}
       </div>
     `;
 
@@ -429,11 +428,11 @@
     container.innerHTML = `
       <!-- Anti-Boredom Spin-the-Wheel + Weekend Roulette -->
       <section class="grid-dashboard">
-        <div class="card" style="border-color:var(--culture);text-align:center;">
+        <div class="card" style="border-color:var(--culture);">
           <div class="card-header">
-            <h2 class="card-title">🎡 I’m Bored — Spin the Wheel!</h2>
+            <h2 class="card-title">🎡 Spin the Wheel</h2>
             <button class="btn btn-primary btn-sm" id="btn-spin-wheel" ${homeUI.wheelSpinning ? 'disabled' : ''}>
-              ${homeUI.wheelSpinning ? 'Spinning…' : '🎡 SPIN!'}
+              ${homeUI.wheelSpinning ? 'Spinning…' : '🎡 Spin'}
             </button>
           </div>
           <div class="wheel-stage">
@@ -443,14 +442,14 @@
             </div>
           </div>
           ${homeUI.wheelWinner ? `
-            <div class="oracle-answer-box" style="margin-top:12px;border-color:var(--craft);text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div class="oracle-answer-box" style="margin-top:12px;border-color:var(--craft);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
               <div>
-                <div style="font-size:11.5px;color:var(--text-muted);">The wheel has spoken:</div>
+                <div style="font-size:11.5px;color:var(--text-muted);">Picked:</div>
                 <strong style="font-size:16px;color:var(--craft);">${esc(homeUI.wheelWinner.label)}</strong>
               </div>
-              <button class="btn btn-primary btn-sm" id="btn-wheel-go">Go Do This →</button>
+              <button class="btn btn-primary btn-sm" id="btn-wheel-go">Go →</button>
             </div>
-          ` : '<p class="text-muted" style="margin:10px 0 0;font-size:12.5px;">Can’t decide what to do right now? Spin the wheel and let fate pick your next fun mini-quest!</p>'}
+          ` : ''}
         </div>
 
         <div class="quest-banner" style="transform:none;flex-direction:column;align-items:flex-start;justify-content:center;">

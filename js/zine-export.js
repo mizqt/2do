@@ -60,12 +60,12 @@
       cursor: pointer;
     }
     .cover {
-      border: 3px dashed #e8681c;
-      border-radius: 22px;
-      padding: 32px;
-      background: linear-gradient(135deg, #ffe8d2, #fffdf9, #ffe0ec);
-      text-align: center;
-      margin-bottom: 32px;
+      border: 2.5px solid #e8681c;
+      border-radius: 16px;
+      padding: 26px 28px;
+      background: #fffdf8;
+      text-align: left;
+      margin-bottom: 28px;
     }
     h1 { margin: 0 0 8px; font-size: 34px; }
     h2 {
