@@ -3421,3 +3421,26 @@ body.is-locked .app-shell {
 .friend-pick-strip {
   padding: 13px 16px;
 }
+
+.btn-danger-soft {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.btn-danger-soft:hover {
+  background: var(--danger);
+  color: #18141e;
+}
+
+.story-chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.story-chip-del {
+  padding: 2px 7px;
+  font-size: 11px;
+  min-width: 24px;
+}

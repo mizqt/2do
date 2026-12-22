@@ -851,15 +851,30 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
     container.querySelector('#btn-fresh-manual').addEventListener('click', () => launch('manual'));
   }
 
-  function deleteActiveStory(camp, container) {
-    if (!camp) return;
-    if (!confirm(`Delete story "${camp.title}" permanently?`)) return;
+  let pendingDeleteId = null;
+  let pendingDeleteTimer = null;
+
+  function requestDeleteStory(campId, campTitle, container) {
+    if (!campId) return;
+    if (pendingDeleteId !== campId) {
+      pendingDeleteId = campId;
+      clearTimeout(pendingDeleteTimer);
+      pendingDeleteTimer = setTimeout(() => {
+        pendingDeleteId = null;
+        if (container) renderTtrpg(container);
+      }, 4500);
+      window.AtelierUI?.toast(`Tap Delete again to permanently delete "${campTitle}" 🗑️`);
+      if (container) renderTtrpg(container);
+      return;
+    }
+    pendingDeleteId = null;
+    clearTimeout(pendingDeleteTimer);
     S.mutate(() => {
       const { root: r } = ensureStoreTtrpg();
-      r.campaigns = r.campaigns.filter((c) => c.id !== camp.id);
+      r.campaigns = r.campaigns.filter((c) => c.id !== campId);
       r.activeCampaignId = r.campaigns[0]?.id || '';
     });
-    window.AtelierUI?.toast(`Deleted "${camp.title}".`);
+    window.AtelierUI?.toast(`Deleted "${campTitle}".`);
     if (container) renderTtrpg(container);
   }
 
@@ -949,7 +964,7 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
           </span>
           <button class="btn btn-primary btn-xs" id="btn-custom-story">✨ + New Story</button>
           <button class="btn btn-xs" id="btn-ttrpg-export">⬇ Export</button>
-          <button class="btn btn-ghost btn-xs text-danger" id="btn-del-campaign" title="Delete this story">🗑️ Delete Story</button>
+          <button class="btn btn-danger-soft btn-xs" id="btn-del-campaign" title="Delete this story">${pendingDeleteId === camp.id ? '⚠️ Confirm Delete' : '🗑️ Delete Story'}</button>
         </div>
       </div>
     `;
@@ -1005,9 +1020,12 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
         <div class="filter-bar" style="padding:10px 14px;background:var(--bg-card);border:2px solid var(--border);border-radius:16px;">
           <span class="pill pill-culture">📚 Story</span>
           ${root.campaigns.map((c) => `
-            <button class="filter-chip ${c.id === camp.id ? 'active' : ''}" data-switch-camp="${c.id}" style="padding:3px 10px;font-size:12px;">
-              ${esc(c.title)}
-            </button>
+            <span class="story-chip-wrap">
+              <button class="filter-chip ${c.id === camp.id ? 'active' : ''}" data-switch-camp="${c.id}" style="padding:3px 10px;font-size:12px;">
+                ${esc(c.title)}
+              </button>
+              <button type="button" class="btn btn-danger-soft btn-xs story-chip-del" data-del-story-id="${c.id}" data-del-story-title="${esc(c.title)}" title="Delete ${esc(c.title)}">${pendingDeleteId === c.id ? 'Sure?' : '✕'}</button>
+            </span>
           `).join('')}
           <span class="text-muted" style="margin:0 4px;">|</span>
           ${genres.map((g) => `<button class="btn btn-ghost btn-xs ${camp.genre === g ? 'pill-craft' : ''}" data-set-genre="${esc(g)}">${esc(g)}</button>`).join('')}
@@ -1016,12 +1034,15 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
         <section class="grid-dashboard">
           <!-- Interactive Back-and-Forth GM Stage -->
           <div class="card gm-stage-card" style="border-color:var(--mind);">
-            <div class="card-header" style="margin-bottom:8px;">
+            <div class="card-header" style="margin-bottom:8px;flex-wrap:wrap;gap:8px;">
               <div>
                 <h2 class="card-title">🎭 ${esc(camp.title)}</h2>
                 <span class="text-muted" style="font-size:12px;">Act as <strong>${esc(ch.name)}</strong> — type anything (EN / ID) or click a choice!</span>
               </div>
-              <button type="button" class="btn btn-ghost btn-xs" id="btn-gm-restart" title="Start a fresh opening scene">↻ Restart</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-ghost btn-xs" id="btn-gm-restart" title="Start a fresh opening scene">↻ Restart</button>
+                <button type="button" class="btn btn-danger-soft btn-xs" id="btn-gm-delete" title="Delete this story">${pendingDeleteId === camp.id ? '⚠️ Confirm Delete' : '🗑️ Delete'}</button>
+              </div>
             </div>
 
             <div class="gm-chat-log" id="gm-chat-log">
@@ -1215,7 +1236,11 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
         });
       });
       container.querySelector('#btn-custom-story')?.addEventListener('click', () => openCustomStoryModal(() => renderTtrpg(container)));
-      container.querySelector('#btn-del-campaign')?.addEventListener('click', () => deleteActiveStory(camp, container));
+      container.querySelector('#btn-del-campaign')?.addEventListener('click', () => requestDeleteStory(camp.id, camp.title, container));
+      container.querySelector('#btn-gm-delete')?.addEventListener('click', () => requestDeleteStory(camp.id, camp.title, container));
+      container.querySelectorAll('[data-del-story-id]').forEach((b) => {
+        b.addEventListener('click', () => requestDeleteStory(b.dataset.delStoryId, b.dataset.delStoryTitle, container));
+      });
       container.querySelector('#btn-gm-restart').addEventListener('click', () => {
         if (!confirm('Restart this campaign’s GM chat from a fresh opening scene?')) return;
         S.mutate(() => {
@@ -1298,9 +1323,12 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
           <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
             <span class="pill pill-culture">📚 Campaigns</span>
             ${root.campaigns.map((c) => `
-              <button class="filter-chip ${c.id === camp.id ? 'active' : ''}" data-switch-camp="${c.id}">
-                ${esc(c.title)} (${esc(c.genre)})
-              </button>
+              <span class="story-chip-wrap">
+                <button class="filter-chip ${c.id === camp.id ? 'active' : ''}" data-switch-camp="${c.id}">
+                  ${esc(c.title)} (${esc(c.genre)})
+                </button>
+                <button type="button" class="btn btn-danger-soft btn-xs story-chip-del" data-del-story-id="${c.id}" data-del-story-title="${esc(c.title)}" title="Delete ${esc(c.title)}">${pendingDeleteId === c.id ? 'Sure?' : '✕'}</button>
+              </span>
             `).join('')}
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -1596,7 +1624,10 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
       });
     });
     container.querySelector('#btn-custom-story')?.addEventListener('click', () => openCustomStoryModal(() => renderTtrpg(container)));
-    container.querySelector('#btn-del-campaign')?.addEventListener('click', () => deleteActiveStory(camp, container));
+    container.querySelector('#btn-del-campaign')?.addEventListener('click', () => requestDeleteStory(camp.id, camp.title, container));
+    container.querySelectorAll('[data-del-story-id]').forEach((b) => {
+      b.addEventListener('click', () => requestDeleteStory(b.dataset.delStoryId, b.dataset.delStoryTitle, container));
+    });
 
     // Genre switch
     container.querySelectorAll('[data-set-genre]').forEach((b) => {

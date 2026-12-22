@@ -1,27 +1,9 @@
-const CACHE_NAME = 'my-atelier-v40';
+const CACHE_NAME = 'my-atelier-v41';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css',
   './manifest.json',
-  './icon.svg',
-  './js/store.js',
-  './js/lock.js',
-  './js/taste.js',
-  './js/views-core.js',
-  './js/views-modules.js',
-  './js/views-discover.js',
-  './js/views-search.js',
-  './js/views-food.js',
-  './js/views-ttrpg.js',
-  './js/views-worldcraft.js',
-  './js/reader.js',
-  './js/palette.js',
-  './js/weather.js',
-  './js/zine-export.js',
-  './js/soundboard.js',
-  './js/bubble.js',
-  './js/app.js'
+  './icon.svg'
 ];
 
 self.addEventListener('install', (e) => {
@@ -43,7 +25,7 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.startsWith('/api/')) return;
   if (url.origin === self.location.origin || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     e.respondWith(
-      fetch(e.request)
+      fetch(e.request, { cache: 'no-cache' })
         .then((res) => {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(e.request, clone));
