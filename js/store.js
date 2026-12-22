@@ -269,6 +269,7 @@
         { id: 'lnk_2', title: '68k.news / Reuters Digest', url: 'https://www.reuters.com/world/', category: 'Short News', desc: 'Straightforward global news briefings without fluff.' },
         { id: 'lnk_3', title: 'Hacker News', url: 'https://news.ycombinator.com/', category: 'Science & Tech', desc: 'Top tech, maker projects, essays, and indie software.' },
         { id: 'lnk_4', title: 'Quanta Magazine', url: 'https://www.quantamagazine.org/', category: 'Science & Tech', desc: 'Fascinating math, physics, biology, and computer science stories.' },
+        { id: 'lnk_natgeo', title: 'National Geographic', url: 'https://www.nationalgeographic.com/', category: 'History & Deep Reads', desc: 'Nature, science, wildlife, history, and exploration photography.' },
         { id: 'lnk_5', title: 'Atlas Obscura', url: 'https://www.atlasobscura.com/', category: 'History & Deep Reads', desc: 'Hidden wonders, strange history, and forgotten places worldwide.' },
         { id: 'lnk_6', title: 'Smithsonian History', url: 'https://www.smithsonianmag.com/history/', category: 'History & Deep Reads', desc: 'Deep dives into world history, archaeology, and culture.' },
         { id: 'lnk_7', title: 'Colossal (Art & Visual Culture)', url: 'https://www.thisiscolossal.com/', category: 'Creative & Art', desc: 'Daily photography, illustration, craft, and visual inspiration.' },

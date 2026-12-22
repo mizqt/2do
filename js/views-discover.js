@@ -913,17 +913,29 @@
     const mm = String(now.getMonth() + 1).padStart(2, '0');
     const dd = String(now.getDate()).padStart(2, '0');
 
-    const [bbcRes, bbcFootRes, nbaRes, mmaRes, hltvRes, bbcIdRes, tempoIdRes, atlasRes, quantaRes, spaceRes, hnRes, histRes, triviaRes, factRes] = await Promise.allSettled([
-      fetchRssFeed('https://feeds.bbci.co.uk/news/world/rss.xml', 4),
-      fetchRssFeed('https://feeds.bbci.co.uk/sport/football/rss.xml', 3),
-      fetchRssFeed('https://www.espn.com/espn/rss/nba/news', 2),
-      fetchRssFeed('https://www.espn.com/espn/rss/mma/news', 2),
-      fetchRssFeed('https://www.hltv.org/rss/news', 2),
-      fetchRssFeed('https://feeds.bbci.co.uk/indonesia/rss.xml', 3),
-      fetchRssFeed('https://rss.tempo.co/nasional', 3),
-      fetchRssFeed('https://www.atlasobscura.com/feeds/latest', 4),
+    const [
+      bbcRes, nprRes, guardWorldRes, ajRes,
+      natGeoRes, smithRes, aeonRes, atlasRes, quantaRes,
+      bbcSciRes, arsRes, spaceRes, hnRes,
+      guardFilmRes, nprMusicRes, euroRes,
+      bbcFootRes, nbaRes, mmaRes, hltvRes,
+      bbcIdRes, tempoIdRes, antaraIdRes,
+      histRes, triviaRes, factRes
+    ] = await Promise.allSettled([
+      fetchRssFeed('https://feeds.bbci.co.uk/news/world/rss.xml', 3),
+      fetchRssFeed('https://feeds.npr.org/1001/rss.xml', 3),
+      fetchRssFeed('https://www.theguardian.com/world/rss', 3),
+      fetchRssFeed('https://www.aljazeera.com/xml/rss/all.xml', 2),
+
+      fetchRssFeed('https://news.google.com/rss/search?q=site:nationalgeographic.com&hl=en-US&gl=US&ceid=US:en', 4),
+      fetchRssFeed('https://www.smithsonianmag.com/rss/latest_articles/', 4),
+      fetchRssFeed('https://aeon.co/feed.rss', 3),
+      fetchRssFeed('https://www.atlasobscura.com/feeds/latest', 3),
       fetchRssFeed('https://www.quantamagazine.org/feed/', 3),
-      fetchWithTimeout('https://api.spaceflightnewsapi.net/v4/articles/?limit=3'),
+
+      fetchRssFeed('https://feeds.bbci.co.uk/news/science_and_environment/rss.xml', 3),
+      fetchRssFeed('https://feeds.arstechnica.com/arstechnica/index', 3),
+      fetchWithTimeout('https://api.spaceflightnewsapi.net/v4/articles/?limit=2'),
       fetchWithTimeout('https://hacker-news.firebaseio.com/v0/topstories.json').then(async (ids) => {
         const top = (ids || []).slice(0, 3);
         const items = await Promise.all(
@@ -931,82 +943,114 @@
         );
         return items.filter((x) => x && x.title);
       }),
+
+      fetchRssFeed('https://www.theguardian.com/film/rss', 2),
+      fetchRssFeed('https://feeds.npr.org/1039/rss.xml', 2),
+      fetchRssFeed('https://www.eurogamer.net/feed', 2),
+
+      fetchRssFeed('https://feeds.bbci.co.uk/sport/football/rss.xml', 3),
+      fetchRssFeed('https://www.espn.com/espn/rss/nba/news', 2),
+      fetchRssFeed('https://www.espn.com/espn/rss/mma/news', 2),
+      fetchRssFeed('https://www.hltv.org/rss/news', 2),
+
+      fetchRssFeed('https://feeds.bbci.co.uk/indonesia/rss.xml', 3),
+      fetchRssFeed('https://rss.tempo.co/nasional', 2),
+      fetchRssFeed('https://www.antaranews.com/rss/terkini.xml', 2),
+
       fetchWithTimeout(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/${mm}/${dd}`),
       fetchWithTimeout('https://opentdb.com/api.php?amount=6&type=multiple'),
       fetchWithTimeout('https://uselessfacts.jsph.pl/api/v2/facts/today?language=en')
     ]);
 
-    // 1. Short Daily News — English World/Science/Tech/Sports first, then 🇮🇩 Indonesia
+    // 1. Multi-Source Daily News & Features — English prioritized first, then 🇮🇩 Indonesia
     const combinedNews = [];
-    if (bbcRes.status === 'fulfilled' && Array.isArray(bbcRes.value)) {
-      bbcRes.value.forEach((item) => {
-        combinedNews.push({ title: item.title, summary: item.snippet || '', source: 'BBC World', url: item.url, tag: 'World' });
+    const seenTitle = new Set();
+    const pushNews = (title, summary, source, url, tag) => {
+      let cleanTitle = decodeEntities(title || '').replace(/\s*-\s*National Geographic$/i, '').trim();
+      if (!cleanTitle || seenTitle.has(cleanTitle.toLowerCase())) return;
+      seenTitle.add(cleanTitle.toLowerCase());
+      let cleanSum = String(summary || '').replace(/\s+/g, ' ').trim();
+      if (cleanSum.toLowerCase().startsWith(cleanTitle.slice(0, 28).toLowerCase())) cleanSum = '';
+      combinedNews.push({
+        title: cleanTitle,
+        summary: cleanSum.slice(0, 175) + (cleanSum.length > 175 ? '…' : ''),
+        source,
+        url,
+        tag
       });
-    }
+    };
+    const pushRssNews = (res, source, tag) => {
+      if (res.status === 'fulfilled' && Array.isArray(res.value)) {
+        res.value.forEach((item) => pushNews(item.title, item.snippet, source, item.url, tag));
+      }
+    };
+
+    // World
+    pushRssNews(bbcRes, 'BBC World', 'World');
+    pushRssNews(nprRes, 'NPR News', 'World');
+    pushRssNews(guardWorldRes, 'The Guardian', 'World');
+    pushRssNews(ajRes, 'Al Jazeera', 'World');
+
+    // Nature, History & Longform Features (NatGeo, Smithsonian, Aeon, Atlas Obscura, Quanta)
+    pushRssNews(natGeoRes, 'National Geographic', '🌍 Features');
+    pushRssNews(smithRes, 'Smithsonian', '🌍 Features');
+    pushRssNews(aeonRes, 'Aeon Essays', '🌍 Features');
+    pushRssNews(atlasRes, 'Atlas Obscura', '🌍 Features');
+    pushRssNews(quantaRes, 'Quanta Magazine', '🌍 Features');
+
+    // Science & Tech
+    pushRssNews(bbcSciRes, 'BBC Science', 'Science');
     if (spaceRes.status === 'fulfilled' && Array.isArray(spaceRes.value?.results)) {
-      spaceRes.value.results.forEach((a) => {
-        combinedNews.push({
-          title: a.title,
-          summary: (a.summary || '').slice(0, 175) + ((a.summary || '').length > 175 ? '…' : ''),
-          source: a.news_site || 'Space & Science',
-          url: a.url,
-          tag: 'Science'
-        });
-      });
+      spaceRes.value.results.forEach((a) => pushNews(a.title, a.summary, a.news_site || 'Space & Science', a.url, 'Science'));
     }
+    pushRssNews(arsRes, 'Ars Technica', 'Tech');
     if (hnRes.status === 'fulfilled' && Array.isArray(hnRes.value)) {
       hnRes.value.forEach((item) => {
         const link = item.url || `https://news.ycombinator.com/item?id=${item.id}`;
         let host = 'Hacker News';
         try { host = new URL(link).hostname.replace(/^www\./, ''); } catch {}
-        combinedNews.push({
-          title: item.title,
-          summary: `${item.score || 0} points · ${item.descendants || 0} comments on Hacker News.`,
-          source: host,
-          url: link,
-          tag: 'Tech'
-        });
+        pushNews(item.title, `${item.score || 0} pts · ${item.descendants || 0} comments on Hacker News.`, host, link, 'Tech');
       });
     }
-    const pushSports = (res, src, sportSub) => {
-      if (res.status === 'fulfilled' && Array.isArray(res.value)) {
-        res.value.forEach((item) => {
-          combinedNews.push({ title: item.title, summary: item.snippet || '', source: `${src} · ${sportSub}`, url: item.url, tag: '⚽ Sports' });
-        });
-      }
-    };
-    pushSports(bbcFootRes, 'BBC Football', 'Soccer');
-    pushSports(nbaRes, 'ESPN', 'NBA');
-    pushSports(mmaRes, 'ESPN', 'MMA');
-    pushSports(hltvRes, 'HLTV', 'Esports');
 
-    if (bbcIdRes.status === 'fulfilled' && Array.isArray(bbcIdRes.value)) {
-      bbcIdRes.value.forEach((item) => {
-        combinedNews.push({ title: item.title, summary: item.snippet || '', source: 'BBC Indonesia', url: item.url, tag: '🇮🇩 Indonesia' });
-      });
-    }
-    if (tempoIdRes.status === 'fulfilled' && Array.isArray(tempoIdRes.value)) {
-      tempoIdRes.value.forEach((item) => {
-        combinedNews.push({ title: item.title, summary: item.snippet || '', source: 'Tempo.co', url: item.url, tag: '🇮🇩 Indonesia' });
-      });
-    }
+    // Culture, Film, Music & Games
+    pushRssNews(guardFilmRes, 'Guardian Film', 'Culture');
+    pushRssNews(nprMusicRes, 'NPR Music', 'Culture');
+    pushRssNews(euroRes, 'Eurogamer', 'Culture');
+
+    // Sports
+    pushRssNews(bbcFootRes, 'BBC Football · Soccer', '⚽ Sports');
+    pushRssNews(nbaRes, 'ESPN · NBA', '⚽ Sports');
+    pushRssNews(mmaRes, 'ESPN · MMA', '⚽ Sports');
+    pushRssNews(hltvRes, 'HLTV · Esports', '⚽ Sports');
+
+    // 🇮🇩 Indonesia
+    pushRssNews(bbcIdRes, 'BBC Indonesia', '🇮🇩 Indonesia');
+    pushRssNews(tempoIdRes, 'Tempo.co', '🇮🇩 Indonesia');
+    pushRssNews(antaraIdRes, 'Antara News', '🇮🇩 Indonesia');
+
     if (combinedNews.length > 0) {
       feedState.news = combinedNews;
       feedState.newsLive = true;
     }
 
-    // Merge live Atlas Obscura & Quanta Magazine essays into Unique Articles pool!
+    // Enrich Unique Articles pool with live NatGeo, Smithsonian, Aeon, Atlas Obscura & Quanta features!
     const liveUnique = [];
-    if (atlasRes.status === 'fulfilled' && Array.isArray(atlasRes.value)) {
-      atlasRes.value.forEach((it) => {
-        liveUnique.push({ topic: 'Hidden Wonders', source: 'Atlas Obscura · Live', title: it.title, body: it.snippet || 'Discover a strange and fascinating corner of the world.', url: it.url });
-      });
-    }
-    if (quantaRes.status === 'fulfilled' && Array.isArray(quantaRes.value)) {
-      quantaRes.value.forEach((it) => {
-        liveUnique.push({ topic: 'Deep Science', source: 'Quanta Magazine · Live', title: it.title, body: it.snippet || 'Mind-stretching ideas across math, physics, and biology.', url: it.url });
-      });
-    }
+    const pushUnique = (res, topic, source, fallbackBody) => {
+      if (res.status === 'fulfilled' && Array.isArray(res.value)) {
+        res.value.forEach((it) => {
+          const cleanT = decodeEntities(it.title || '').replace(/\s*-\s*National Geographic$/i, '').trim();
+          let body = String(it.snippet || '').trim();
+          if (!body || body.toLowerCase().startsWith(cleanT.slice(0, 28).toLowerCase())) body = fallbackBody;
+          if (cleanT) liveUnique.push({ topic, source: `${source} · Live`, title: cleanT, body, url: it.url });
+        });
+      }
+    };
+    pushUnique(natGeoRes, 'Nature & Exploration', 'National Geographic', 'Feature report from National Geographic.');
+    pushUnique(smithRes, 'History & Science', 'Smithsonian Magazine', 'Deep feature from Smithsonian Magazine.');
+    pushUnique(aeonRes, 'Big Ideas', 'Aeon Essays', 'Longform essay from Aeon.');
+    pushUnique(atlasRes, 'Hidden Wonders', 'Atlas Obscura', 'Hidden place & odd history from Atlas Obscura.');
+    pushUnique(quantaRes, 'Deep Science', 'Quanta Magazine', 'Science & math feature from Quanta Magazine.');
     feedState.uniquePool = [...liveUnique, ...UNIQUE_ARTICLES];
 
     // 2. On This Day in History (Wikipedia REST API)
@@ -1539,11 +1583,11 @@
       scored.sort((a, b) => b.sc - a.sc);
       const picked = [];
       const tagCount = {};
-      // First pass: max 2 per category so digest stays balanced across World, Sports, Tech, Indonesia
+      // First pass: 1 top story per category so the 5-story digest spans World, Features (NatGeo/Smithsonian), Science/Tech, Culture/Sports & Indonesia
       scored.forEach(({ it }) => {
         if (picked.length >= 5) return;
         const tg = it.tag || 'World';
-        if ((tagCount[tg] || 0) < 2) {
+        if ((tagCount[tg] || 0) < 1) {
           picked.push(it);
           tagCount[tg] = (tagCount[tg] || 0) + 1;
         }
@@ -1570,7 +1614,7 @@
         <article class="news-item ${isRead ? 'is-read' : ''}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              <span class="pill ${item.tag === 'World' ? 'pill-wealth' : item.tag === 'Regional' ? 'pill-craft' : item.tag === 'Science' ? 'pill-body' : 'pill-mind'}">${esc(item.tag || 'Brief')}</span>
+              <span class="pill ${item.tag === 'World' ? 'pill-wealth' : item.tag === '🌍 Features' ? 'pill-body' : item.tag === 'Culture' ? 'pill-culture' : item.tag === '🇮🇩 Indonesia' ? 'pill-craft' : item.tag === 'Science' ? 'pill-body' : 'pill-mind'}">${esc(item.tag || 'Brief')}</span>
               ${matchScore >= 1.5 ? '<span class="pill pill-craft" style="font-size:10.5px;">★ For You</span>' : ''}
               <span class="text-muted" style="font-size:11.5px;">${esc(item.source)}</span>
             </div>
@@ -1836,11 +1880,13 @@
             <h2 class="card-title">📡 Your Custom RSS Feeds</h2>
             <div class="filter-bar">
               <span class="text-muted" style="font-size:11.5px;">1-click add:</span>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="National Geographic|https://news.google.com/rss/search?q=site:nationalgeographic.com&hl=en-US&gl=US&ceid=US:en">+ 🌍 NatGeo</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="Smithsonian|https://www.smithsonianmag.com/rss/latest_articles/">+ 🏛 Smithsonian</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="Aeon Essays|https://aeon.co/feed.rss">+ 🧠 Aeon</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="The Guardian|https://www.theguardian.com/world/rss">+ 📰 Guardian</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="NPR News|https://feeds.npr.org/1001/rss.xml">+ 📻 NPR</button>
               <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="BBC Football|https://feeds.bbci.co.uk/sport/football/rss.xml">+ ⚽ Football</button>
               <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="ESPN NBA|https://www.espn.com/espn/rss/nba/news">+ 🏀 NBA</button>
-              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="ESPN MMA|https://www.espn.com/espn/rss/mma/news">+ 🥊 MMA</button>
-              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="HLTV Esports|https://www.hltv.org/rss/news">+ 🎮 Esports</button>
-              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="PC Gamer|https://www.pcgamer.com/rss/">+ PC Gamer</button>
               <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="BBC Indonesia|https://feeds.bbci.co.uk/indonesia/rss.xml">+ 🇮🇩 BBC ID</button>
             </div>
           </div>
