@@ -1013,8 +1013,8 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
       container.innerHTML = `
         ${gmModeBarHTML}
 
-        <!-- Compact Campaign & Genre Bar -->
-        <div class="filter-bar" style="padding:10px 14px;background:var(--bg-card);border:2px solid var(--border);border-radius:16px;">
+        <!-- Compact Story & Genre Bar -->
+        <div class="filter-bar" style="padding:10px 0;border-bottom:1px solid var(--border);">
           <span class="pill pill-culture">📚 Story</span>
           ${root.campaigns.map((c) => `
             <span class="story-chip-wrap">

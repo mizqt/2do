@@ -955,7 +955,7 @@
                 ${lastFriendMatch.onlyFriend.length ? `<div><strong>${esc(lastFriendMatch.name)} can put you onto:</strong> ${lastFriendMatch.onlyFriend.map(esc).join(', ')}</div>` : ''}
                 ${lastFriendMatch.onlyMe.length ? `<div><strong>You can put ${esc(lastFriendMatch.name)} onto:</strong> ${lastFriendMatch.onlyMe.map(esc).join(', ')}</div>` : ''}
                 ${lastFriendMatch.friendFavs && lastFriendMatch.friendFavs.length ? `
-                  <div style="margin-top:6px;padding:10px 12px;border-radius:12px;border:2px dashed var(--craft);background:var(--bg-elevated);">
+                  <div style="margin-top:8px;padding:10px 0 4px 12px;border-left:3px solid var(--craft);">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
                       <strong>🎁 ${esc(lastFriendMatch.name)}’s Top Picks For You (${lastFriendMatch.friendFavs.length})</strong>
                       <button type="button" class="btn btn-primary btn-xs" id="btn-import-friend-picks">📥 Add All to My Today Feed</button>
@@ -979,7 +979,7 @@
               <div class="field-label" style="margin-bottom:6px;">🎁 Saved Picks From Friends (${taste.friendPicks.length} — also shown in Today → Picks)</div>
               <div class="stack" style="gap:6px;">
                 ${taste.friendPicks.map((fp) => `
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:6px 10px;border-radius:10px;background:var(--bg-subtle);">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:8px 0;border-bottom:1px solid var(--border);">
                     <span><span class="pill pill-mind" style="font-size:10px;padding:1px 6px;">From ${esc(fp.from)}</span> <span class="pill pill-craft" style="font-size:10px;padding:1px 6px;">${esc(fp.kind)}</span> <strong>${esc(fp.title)}</strong>${fp.sub ? ` <span class="text-muted">· ${esc(fp.sub)}</span>` : ''}</span>
                     <button type="button" class="btn btn-ghost btn-xs text-danger" data-del-friend-pick="${esc(fp.id)}" title="Remove">✕</button>
                   </div>

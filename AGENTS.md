@@ -13,7 +13,9 @@ Every edit to HTML, CSS, or JS in this repository MUST obey these hard rules. Re
 - **Warm editorial ink palette**: Keep dark mode anchored in warm charcoal (`#161513`–`#262420`) with grounded risograph accents (terracotta, sage, slate, vermilion, ochre)—never generic purple-indigo SaaS dark themes.
 - **Typography**: Use **Montserrat** everywhere across DOM, canvas, SVG, and printable zines.
 
-## 2. Layout — Zero Centered Heroes & Zero 3-Card Bento Grids
+## 2. Layout — Zero Centered Heroes, Zero 3-Card Bento Grids, Zero Card-Soup
+- **Separate sections with margins, padding, and type contrast — NOT cards**: Never wrap every section, form, list, or content block in a bordered/shadowed `.card` box (and never nest boxes inside boxes). Let page sections breathe directly on the canvas, separated by generous vertical spacing (`24px–36px`), quiet `1px` hairline rules, and clear typographic contrast (bold headings + uppercase small kickers vs clean body text).
+- **Reserve bordered/tactile frames strictly for discrete physical artifacts**: Playing cards (Scoundrel), Tarot draws, Polaroid photos, canvases, inputs/textareas, modals, and drawers. Everything else uses open editorial flow.
 - **NO centered SaaS hero blocks**: Left-align page headings, mastheads, empty states, starter forms, and printable zine headers. Do not center marketing-style hero boxes with `margin: 0 auto` + `text-align: center`.
 - **NO 3-card bento grids**: Never use symmetric 3-column card bento layouts (`.grid-3`) for feature picks, cards, dashboards, or galleries.
 - **Use editorial layouts instead**:

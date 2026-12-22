@@ -864,7 +864,7 @@
     `;
 
     const jumpDeeperHTML = rabbitJumps.length ? `
-      <div class="filter-bar" style="padding:8px 12px;border-radius:14px;background:var(--bg-elevated);border:1.5px dashed var(--border-strong);">
+      <div class="filter-bar" style="padding:8px 0;border-top:1px solid var(--border);">
         <span class="text-muted" style="font-size:11.5px;font-weight:700;">🐇 Jump Deeper →</span>
         ${rabbitJumps.slice(0, 6).map((jq) => `<button type="button" class="btn btn-ghost btn-xs" data-chain-person="${esc(jq)}">${esc(jq)}</button>`).join('')}
       </div>
