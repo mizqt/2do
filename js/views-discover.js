@@ -305,23 +305,65 @@
     'A day on Earth is slowly getting longer by about 1.7 milliseconds every century due to the Moon’s tidal friction.'
   ];
 
+  const WRITING_PROMPT_CATS = [
+    { id: 'abstract',   label: '🌀 Abstract' },
+    { id: 'scifi',      label: '🚀 Sci-Fi & Fantasy' },
+    { id: 'mystery',    label: '🕵️ Mystery' },
+    { id: 'cozy',       label: '☕ Cozy' },
+    { id: 'reflection', label: '🧠 Reflection' },
+    { id: 'indonesia',  label: '🇮🇩 Indonesia' },
+    { id: 'custom',     label: '✏️ Own Prompt' }
+  ];
+
   const WRITING_PROMPTS = [
-    { tag: 'Surreal Fiction', prompt: 'Every Tuesday at twilight, gravity loosens by ten percent in the harbor district—just enough for forgotten promises and loose coins to drift up into the streetlamps.' },
-    { tag: 'Borgesian Myth', prompt: 'A cartographer discovers a room inside the city library whose shelves only hold maps of places that no longer exist—and today, a fresh map of her own street appeared, still damp with ink.' },
-    { tag: 'Dream Logic', prompt: 'Someone in your apartment building is quietly buying up everyone else’s secondhand dreams, storing them in labeled glass jars behind the radiator.' },
-    { tag: 'Abstract Sci-Fi', prompt: 'After the ocean stops reflecting the sky and begins reflecting a different century instead, two lighthouse keepers argue over whether to tell the mainland.' },
-    { tag: 'Poetic Noir', prompt: 'Write a scene where silence is a physical substance—heavy as wet snow, piling up in the corners of a late-night diner until two strangers have to shovel through it just to speak.' },
-    { tag: 'Liminal Fiction', prompt: 'You board a train that only stops at stations named after emotions you haven’t felt since childhood. The conductor punches your ticket and warns you not to get off at the third stop.' },
-    { tag: 'Speculative Myth', prompt: 'In a town where names slowly wear thin from overuse, an elderly clockmaker wakes up with only two letters left in his—and must borrow a stranger’s name before midnight.' },
-    { tag: 'Haunted Craft', prompt: 'A musician tunes an old upright piano found in a flooded theater, only to realize each broken key replays a sound from the exact day the theater sank.' },
-    { tag: 'Invisible City', prompt: 'Describe a city built vertically on the backs of sleeping stone giants, where the weather on each terrace depends on what the giant beneath is dreaming.' },
-    { tag: 'Time Glitch', prompt: 'Every mirror in the house runs four minutes behind reality—until tonight, when your reflection looks up early and shakes its head.' },
-    { tag: 'Strange Artifact', prompt: 'An antique dealer buys a compass whose needle does not point north; it points toward whatever the holder is trying hardest to forget.' },
-    { tag: 'Surreal Opening', prompt: 'Begin a story with: “The sea returned three things this morning: a brass key, an unopened letter addressed to nobody, and the shadow I lost in April.”' },
-    { tag: 'Weird Ecology', prompt: 'Strange translucent birds begin nesting in abandoned radio towers—and whenever they sing, nearby radios broadcast conversations from parallel timelines.' },
-    { tag: 'Alchemical', prompt: 'A botanist cultivates flowers that bloom only when someone tells a secret nearby. One morning, she walks into the greenhouse and finds every single petal has turned pitch black.' },
-    { tag: 'Mythic Crossroads', prompt: 'Two travelers meet at a desert crossroads where a rusted vending machine dispenses bottled minutes from random afternoons in history. They only have enough coin for one.' },
-    { tag: 'Abstract POV', prompt: 'Write from the perspective of a color that disappeared from the world a century ago, suddenly rediscovered in the glaze of a cracked teacup.' }
+    // Abstract & Surreal Fiction
+    { cat: 'abstract', tag: 'Surreal Fiction', prompt: 'Every Tuesday at twilight, gravity loosens by ten percent in the harbor district—just enough for forgotten promises and loose coins to drift up into the streetlamps.' },
+    { cat: 'abstract', tag: 'Borgesian Myth', prompt: 'A cartographer discovers a room inside the city library whose shelves only hold maps of places that no longer exist—and today, a fresh map of her own street appeared, still damp with ink.' },
+    { cat: 'abstract', tag: 'Dream Logic', prompt: 'Someone in your apartment building is quietly buying up everyone else’s secondhand dreams, storing them in labeled glass jars behind the radiator.' },
+    { cat: 'abstract', tag: 'Abstract Sci-Fi', prompt: 'After the ocean stops reflecting the sky and begins reflecting a different century instead, two lighthouse keepers argue over whether to tell the mainland.' },
+    { cat: 'abstract', tag: 'Poetic Noir', prompt: 'Write a scene where silence is a physical substance—heavy as wet snow, piling up in the corners of a late-night diner until two strangers have to shovel through it just to speak.' },
+    { cat: 'abstract', tag: 'Liminal Fiction', prompt: 'You board a train that only stops at stations named after emotions you haven’t felt since childhood. The conductor punches your ticket and warns you not to get off at the third stop.' },
+    { cat: 'abstract', tag: 'Speculative Myth', prompt: 'In a town where names slowly wear thin from overuse, an elderly clockmaker wakes up with only two letters left in his—and must borrow a stranger’s name before midnight.' },
+    { cat: 'abstract', tag: 'Haunted Craft', prompt: 'A musician tunes an old upright piano found in a flooded theater, only to realize each broken key replays a sound from the exact day the theater sank.' },
+    { cat: 'abstract', tag: 'Invisible City', prompt: 'Describe a city built vertically on the backs of sleeping stone giants, where the weather on each terrace depends on what the giant beneath is dreaming.' },
+    { cat: 'abstract', tag: 'Time Glitch', prompt: 'Every mirror in the house runs four minutes behind reality—until tonight, when your reflection looks up early and shakes its head.' },
+    { cat: 'abstract', tag: 'Strange Artifact', prompt: 'An antique dealer buys a compass whose needle does not point north; it points toward whatever the holder is trying hardest to forget.' },
+    { cat: 'abstract', tag: 'Surreal Opening', prompt: 'Begin a story with: “The sea returned three things this morning: a brass key, an unopened letter addressed to nobody, and the shadow I lost in April.”' },
+    { cat: 'abstract', tag: 'Weird Ecology', prompt: 'Strange translucent birds begin nesting in abandoned radio towers—and whenever they sing, nearby radios broadcast conversations from parallel timelines.' },
+    { cat: 'abstract', tag: 'Alchemical', prompt: 'A botanist cultivates flowers that bloom only when someone tells a secret nearby. One morning, she walks into the greenhouse and finds every single petal has turned pitch black.' },
+    { cat: 'abstract', tag: 'Mythic Crossroads', prompt: 'Two travelers meet at a desert crossroads where a rusted vending machine dispenses bottled minutes from random afternoons in history. They only have enough coin for one.' },
+    { cat: 'abstract', tag: 'Abstract POV', prompt: 'Write from the perspective of a color that disappeared from the world a century ago, suddenly rediscovered in the glaze of a cracked teacup.' },
+    // Sci-Fi & Fantasy
+    { cat: 'scifi', tag: 'Cyberpunk', prompt: 'At 3:14 AM, every vending machine in the neon district prints the same set of rooftop coordinates—and only one noodle chef recognizes the handwriting in the code.' },
+    { cat: 'scifi', tag: 'Dark Fantasy', prompt: 'You inherit an old coastal watchtower whose lantern doesn’t warn ships away from the rocks—it keeps something ancient underneath the harbor asleep.' },
+    { cat: 'scifi', tag: 'Space Opera', prompt: 'A salvage crew boards a centuries-old drifting colony ship and finds the coffee machine is still warm and a chess match was paused two minutes ago.' },
+    { cat: 'scifi', tag: 'Underdog Myth', prompt: 'A washed-up tournament mage who only knows one terrible utility spell enters the grand arena—and discovers a loophole nobody noticed in 400 years.' },
+    { cat: 'scifi', tag: 'Solarpunk', prompt: 'In a city grown inside giant terraced banyan trees, a courier has until sunset to deliver a single rare seed across three rival sky-bridges.' },
+    { cat: 'scifi', tag: 'Portal Fantasy', prompt: 'The back door of a 24-hour laundromat opens onto a rainy medieval harbor, but only while the spin cycle on machine #4 is running.' },
+    // Mystery & Thriller
+    { cat: 'mystery', tag: 'Locked Room', prompt: 'Six people shelter from a monsoon inside an old mountain train station. When the power returns after ten seconds of darkness, there are seven coats hanging by the door.' },
+    { cat: 'mystery', tag: 'Cozy Whodunit', prompt: 'The town’s famous trophy disappears during a blackout, leaving behind only a warm cup of jasmine tea and a torn ticket stub from a train that stopped running in 1998.' },
+    { cat: 'mystery', tag: 'Noir Hook', prompt: 'Someone slips an old cassette tape into your jacket pocket on the crowded metro. The label reads: “Play this before you answer your phone.”' },
+    { cat: 'mystery', tag: 'Sports Scandal', prompt: 'An underdog club pulls off an impossible 90th-minute upset—until a sideline photographer zooms in on the rival coach’s notebook and notices something impossible.' },
+    { cat: 'mystery', tag: 'Missing Map', prompt: 'Inside a secondhand book you bought for cheap, twelve words are underlined in red ink—spelling out an address three blocks from where you’re sitting.' },
+    // Cozy & Slice of Life
+    { cat: 'cozy', tag: 'Midnight Warung', prompt: 'Write a tiny scene set at a late-night street-food stall during sudden rain, where two strangers accidentally swap orders and end up talking for an hour.' },
+    { cat: 'cozy', tag: 'Golden Hour', prompt: 'Describe the exact ten minutes right after a pickup game or evening walk—tired legs, cool wind, warm streetlights, and the first sip of a cold drink.' },
+    { cat: 'cozy', tag: 'Bookshop Rain', prompt: 'A stray cat leads you into a cramped alley bookshop you swear wasn’t there yesterday. The owner hands you a worn paperback without saying a word.' },
+    { cat: 'cozy', tag: 'Soundtrack Moment', prompt: 'Pick a song you love and write a 1-paragraph movie scene that plays in your head during its best 30 seconds.' },
+    { cat: 'cozy', tag: 'Morning Brew', prompt: 'Capture the quiet choreography of making your favorite morning coffee or tea before the rest of the city wakes up.' },
+    // Personal Reflection
+    { cat: 'reflection', tag: 'Curiosity', prompt: 'What is one weirdly specific rabbit hole, sport, game mechanic, or historical story you could excitedly explain to a friend for 20 minutes straight?' },
+    { cat: 'reflection', tag: 'Time Capsule', prompt: 'If you could bottle one ordinary afternoon from the past year—not a huge milestone, just a genuinely good day—which one would you keep?' },
+    { cat: 'reflection', tag: 'Plot Twist', prompt: 'What is a hobby, movie, or taste you used to think wasn’t for you at all, until one moment completely flipped your mind?' },
+    { cat: 'reflection', tag: 'Unpopular Take', prompt: 'Write down your funniest or strongest low-stakes hot take (about movies, food, games, or sports) and defend it like a courtroom lawyer.' },
+    { cat: 'reflection', tag: 'Next Sidequest', prompt: 'If you had a completely free weekend with zero obligations, what tiny weird sidequest or place would you actually go explore?' },
+    // Bahasa Indonesia
+    { cat: 'indonesia', tag: 'Fiksi Surealis', prompt: 'Setiap malam hujan di pelabuhan tua, lampu-lampu jalanan mulai memantulkan bayangan kota dari seratus tahun yang lalu—dan malam ini kamu melihat wajah seseorang yang kamu kenal.' },
+    { cat: 'indonesia', tag: 'Warkop Tengah Malam', prompt: 'Di sebuah warung kopi pinggir jalan jam 2 pagi, seorang kakek menawarkan peta lusuh yang katanya hanya muncul kalau kamu memesan kopi tanpa gula.' },
+    { cat: 'indonesia', tag: 'Misteri Nusantara', prompt: 'Di dalam buku bekas yang kamu beli di pasar loak, terselip selembar kartu pos tahun 1974 dengan pesan singkat yang ternyata menyebut namamu.' },
+    { cat: 'indonesia', tag: 'Cerita Pendek', prompt: 'Tulis satu adegan singkat tentang momen paling tenang di hari ini—suara hujan, aroma makanan hangat, atau obrolan singkat yang diam-diam membekas.' },
+    { cat: 'indonesia', tag: 'Fantasi Urban', prompt: 'Kereta terakhir malam itu berhenti di satu stasiun kecil yang tidak pernah ada di peta rute, dan kondekturnya berbisik: “Turun di sini cuma boleh bawa satu kenangan.”' }
   ];
 
   const HISTORY_ARTICLES = [
@@ -621,6 +663,8 @@
     movieIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(MOVIE_RECS, (m) => [m.genre, m.director], (m) => 'movie:' + m.title, 'Movie', (m) => `${m.title} ${m.note}`, daySeed()) : daySeed() % MOVIE_RECS.length,
     factIndex: daySeed() % FUN_FACTS.length,
     promptIndex: daySeed() % WRITING_PROMPTS.length,
+    promptCat: S.getNavPref ? S.getNavPref('writingCat', 'abstract') : 'abstract',
+    customPromptText: '',
     articleIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(HISTORY_ARTICLES, (a) => [a.era, a.region], (a) => 'article:' + a.title, 'History Article', (a) => `${a.title} ${a.body}`, daySeed()) : daySeed() % HISTORY_ARTICLES.length,
     nicheIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(NICHE_FACTS, (n) => [n.kind], (n) => 'niche:' + n.title, 'Niche Fact', (n) => `${n.title} ${n.fact}`, daySeed()) : daySeed() % NICHE_FACTS.length,
     uniqueIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(UNIQUE_ARTICLES, (u) => [u.topic, u.source], (u) => 'unique:' + u.title, 'Unique Read', (u) => `${u.title} ${u.body}`, daySeed()) : daySeed() % UNIQUE_ARTICLES.length,
@@ -1786,7 +1830,12 @@
     const music = MUSIC_RECS[feedState.musicIndex % MUSIC_RECS.length];
     const movie = MOVIE_RECS[feedState.movieIndex % MOVIE_RECS.length];
     const factText = feedState.liveFactText || FUN_FACTS[feedState.factIndex % FUN_FACTS.length];
-    const writing = feedState.remixedPrompt || WRITING_PROMPTS[feedState.promptIndex % WRITING_PROMPTS.length];
+    const activePromptCat = feedState.promptCat || 'abstract';
+    const catPool = WRITING_PROMPTS.filter((p) => p.cat === activePromptCat);
+    const activePool = catPool.length ? catPool : WRITING_PROMPTS;
+    const writing = activePromptCat === 'custom'
+      ? { tag: 'Own Prompt', prompt: feedState.customPromptText || 'Write your own custom prompt or story title below…' }
+      : (feedState.remixedPrompt || activePool[feedState.promptIndex % activePool.length]);
     const wordCount = (feedState.writingDraft.trim() ? feedState.writingDraft.trim().split(/\s+/).length : 0);
 
     const ytMusicUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(music.query)}`;
@@ -1879,17 +1928,26 @@
               <span class="pill pill-craft">${esc(writing.tag)}</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button class="btn btn-xs" id="btn-remix-prompt" title="Generate a brand-new procedural abstract fiction premise">🎰 Remix Abstract</button>
-              <button class="btn btn-ghost btn-xs" id="btn-roll-prompt" title="Next curated prompt">New Prompt ↻</button>
+              ${activePromptCat === 'abstract' ? '<button class="btn btn-xs" id="btn-remix-prompt" title="Generate a brand-new procedural abstract fiction premise">🎰 Remix Abstract</button>' : ''}
+              ${activePromptCat !== 'custom' ? '<button class="btn btn-ghost btn-xs" id="btn-roll-prompt" title="Next prompt in this style">New Prompt ↻</button>' : ''}
             </div>
           </div>
-          <div class="writing-prompt-text">“${esc(writing.prompt)}”</div>
+          <!-- Prompt Style / Mood Options -->
+          <div class="filter-bar" style="margin:2px 0 4px;">
+            ${WRITING_PROMPT_CATS.map((c) => `
+              <button type="button" class="filter-chip ${activePromptCat === c.id ? 'active' : ''}" data-prompt-cat="${c.id}" style="padding:3px 10px;font-size:11.5px;">${c.label}</button>
+            `).join('')}
+          </div>
+          ${activePromptCat === 'custom'
+            ? `<input class="input" id="custom-prompt-input" value="${esc(feedState.customPromptText)}" placeholder="Type your own prompt, scene title, or question..." style="font-weight:700;" />`
+            : `<div class="writing-prompt-text">“${esc(writing.prompt)}”</div>`}
           <textarea class="textarea writing-pad" id="daily-writing-input" placeholder="Write a few sentences, a wild scene, or just a quick thought—no pressure to be perfect...">${esc(feedState.writingDraft)}</textarea>
           <div class="item-footer" style="border-top:none;padding-top:2px;">
             <span class="text-muted" id="writing-word-count" style="font-size:12px;">${wordCount} ${wordCount === 1 ? 'word' : 'words'} · saves straight to Creative Studio</span>
-            <div style="display:flex;gap:8px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button class="btn btn-ghost btn-xs" id="btn-clear-writing">Clear</button>
-              <button class="btn btn-primary btn-xs" id="btn-save-writing">Save to Studio (+20 pts)</button>
+              <button class="btn btn-xs" id="btn-writing-ttrpg" title="Send this prompt or scene to your Solo TTRPG Journal">🎲 → TTRPG</button>
+              <button class="btn btn-primary btn-xs" id="btn-save-writing">Save to Studio</button>
             </div>
           </div>
         </div>
@@ -1989,15 +2047,42 @@
       countEl.textContent = `${wc} ${wc === 1 ? 'word' : 'words'} · saves straight to Creative Studio`;
     });
 
-    hostEl.querySelector('#btn-remix-prompt').addEventListener('click', () => {
+    hostEl.querySelectorAll('[data-prompt-cat]').forEach((b) => {
+      b.addEventListener('click', () => {
+        feedState.promptCat = b.dataset.promptCat;
+        feedState.remixedPrompt = null;
+        S.saveNavPref?.('writingCat', feedState.promptCat);
+        renderDashboardPicksWidget(hostEl);
+      });
+    });
+
+    const customPromptInp = hostEl.querySelector('#custom-prompt-input');
+    if (customPromptInp) {
+      customPromptInp.addEventListener('input', () => { feedState.customPromptText = customPromptInp.value; });
+    }
+
+    hostEl.querySelector('#btn-remix-prompt')?.addEventListener('click', () => {
       feedState.remixedPrompt = generateAbstractRemix();
       renderDashboardPicksWidget(hostEl);
     });
 
-    hostEl.querySelector('#btn-roll-prompt').addEventListener('click', () => {
+    hostEl.querySelector('#btn-roll-prompt')?.addEventListener('click', () => {
       feedState.remixedPrompt = null;
-      feedState.promptIndex = (feedState.promptIndex + 1) % WRITING_PROMPTS.length;
+      feedState.promptIndex = (feedState.promptIndex + 1) % activePool.length;
       renderDashboardPicksWidget(hostEl);
+    });
+
+    hostEl.querySelector('#btn-writing-ttrpg')?.addEventListener('click', () => {
+      const txt = writingInput.value.trim() || writing.prompt;
+      S.mutate((s) => {
+        const camp = Array.isArray(s.ttrpg?.campaigns)
+          ? (s.ttrpg.campaigns.find((c) => c.id === s.ttrpg.activeCampaignId) || s.ttrpg.campaigns[0])
+          : s.ttrpg;
+        if (camp && Array.isArray(camp.journal)) {
+          camp.journal.push({ id: S.uid('jrn'), kind: 'scene', time: '✎ Writing Prompt', text: txt });
+        }
+      });
+      window.AtelierUI.toast('Sent to your Solo TTRPG Journal! 🎲');
     });
 
     hostEl.querySelector('#btn-clear-writing').addEventListener('click', () => {
