@@ -629,8 +629,216 @@
     showGeoMap: true,
     remixedPrompt: null,
     writingDraft: '',
-    liveFactText: null
+    liveFactText: null,
+    // Live Discovery (#2) & Friend Picks (#4) state
+    musicLiveMode: false,
+    musicLiveLoading: false,
+    liveMusicPool: [],
+    liveMusicIndex: 0,
+    liveMusicSeedIdx: 0,
+    watchLiveMode: false,
+    watchLiveLoading: false,
+    liveWatchPool: [],
+    liveWatchIndex: 0,
+    liveMovieSeedIdx: 0,
+    liveTvmazePage: Math.floor(Math.random() * 14),
+    friendPickIndex: 0
   };
+
+  // Shared 30-second audio preview player for Live Singles (stops cleanly on card switch)
+  let previewAudio = null;
+  let previewUrlPlaying = '';
+
+  function stopPreviewAudio() {
+    if (previewAudio) {
+      try { previewAudio.pause(); previewAudio.currentTime = 0; } catch {}
+    }
+    previewUrlPlaying = '';
+  }
+
+  function togglePreviewAudio(url, onStateChange) {
+    if (!url) return;
+    if (previewUrlPlaying === url && previewAudio && !previewAudio.paused) {
+      stopPreviewAudio();
+      if (onStateChange) onStateChange(false);
+      return;
+    }
+    stopPreviewAudio();
+    previewAudio = new Audio(url);
+    previewUrlPlaying = url;
+    previewAudio.onended = () => { previewUrlPlaying = ''; if (onStateChange) onStateChange(false); };
+    previewAudio.onerror = () => {
+      previewUrlPlaying = '';
+      if (onStateChange) onStateChange(false);
+      window.AtelierUI?.toast('Preview unavailable for this track—try YouTube or Spotify!');
+    };
+    previewAudio.play().then(() => { if (onStateChange) onStateChange(true); }).catch(() => {
+      previewUrlPlaying = '';
+      if (onStateChange) onStateChange(false);
+    });
+  }
+
+  async function fetchLiveMusicBatch(listenType = 'All') {
+    const seeds = T?.getDiscoverySeeds ? T.getDiscoverySeeds('music') : [{ query: 'jazz hop', label: 'Jazz-Hop' }];
+    const seed = seeds[feedState.liveMusicSeedIdx % seeds.length];
+    feedState.liveMusicSeedIdx += 1;
+
+    const mapSong = (r) => ({
+      format: 'Single',
+      title: r.trackName,
+      artist: r.artistName || 'Unknown Artist',
+      vibe: `${r.primaryGenreName || 'Music'}${r.releaseDate ? ' · ' + r.releaseDate.slice(0, 4) : ''}`,
+      note: r.collectionName ? `From "${r.collectionName}" — live pick discovered for ${seed.label}.` : `Live track discovered for ${seed.label}.`,
+      query: `${r.artistName || ''} ${r.trackName || ''}`.trim(),
+      art: r.artworkUrl100 ? r.artworkUrl100.replace('100x100bb', '300x300bb') : '',
+      previewUrl: r.previewUrl || '',
+      isLive: true,
+      liveSeed: seed.label
+    });
+
+    const mapAlbum = (r) => ({
+      format: 'Album',
+      title: r.collectionName,
+      artist: r.artistName || 'Unknown Artist',
+      vibe: `${r.primaryGenreName || 'Music'}${r.releaseDate ? ' · ' + r.releaseDate.slice(0, 4) : ''}`,
+      note: `${r.trackCount ? r.trackCount + ' tracks · ' : ''}Live album discovered for ${seed.label}.`,
+      query: `${r.artistName || ''} ${r.collectionName || ''} album`.trim(),
+      art: r.artworkUrl100 ? r.artworkUrl100.replace('100x100bb', '300x300bb') : '',
+      previewUrl: '',
+      isLive: true,
+      liveSeed: seed.label
+    });
+
+    const encQ = encodeURIComponent(seed.query);
+    const items = [];
+    if (listenType === 'Single') {
+      const data = await fetchWithTimeout(`https://itunes.apple.com/search?term=${encQ}&country=us&media=music&entity=song&limit=22`, 7500);
+      (data?.results || []).filter((r) => r.trackName && r.artistName).forEach((r) => items.push(mapSong(r)));
+    } else if (listenType === 'Album') {
+      const data = await fetchWithTimeout(`https://itunes.apple.com/search?term=${encQ}&country=us&media=music&entity=album&limit=22`, 7500);
+      (data?.results || []).filter((r) => r.collectionName && r.artistName).forEach((r) => items.push(mapAlbum(r)));
+    } else {
+      const [sRes, aRes] = await Promise.allSettled([
+        fetchWithTimeout(`https://itunes.apple.com/search?term=${encQ}&country=us&media=music&entity=song&limit=14`, 7500),
+        fetchWithTimeout(`https://itunes.apple.com/search?term=${encQ}&country=us&media=music&entity=album&limit=14`, 7500)
+      ]);
+      const songs = sRes.status === 'fulfilled' ? (sRes.value?.results || []).filter((r) => r.trackName).map(mapSong) : [];
+      const albums = aRes.status === 'fulfilled' ? (aRes.value?.results || []).filter((r) => r.collectionName).map(mapAlbum) : [];
+      const maxL = Math.max(songs.length, albums.length);
+      for (let i = 0; i < maxL; i++) {
+        if (songs[i]) items.push(songs[i]);
+        if (albums[i]) items.push(albums[i]);
+      }
+    }
+
+    // Deduplicate & skip dismissed
+    const seen = new Set();
+    const clean = items.filter((it) => {
+      const k = (it.title + '|' + it.artist).toLowerCase();
+      if (seen.has(k) || T?.isDismissed?.('music:' + it.title)) return false;
+      seen.add(k);
+      return true;
+    });
+    return { items: clean, seed: seed.label };
+  }
+
+  async function fetchLiveWatchBatch(watchType = 'All') {
+    const items = [];
+    let seedLabel = 'Your Taste';
+
+    const fetchLiveMovies = async () => {
+      const seeds = T?.getDiscoverySeeds ? T.getDiscoverySeeds('movie') : [{ query: 'Christopher Nolan', label: 'Christopher Nolan' }];
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const seed = seeds[feedState.liveMovieSeedIdx % seeds.length];
+        feedState.liveMovieSeedIdx += 1;
+        seedLabel = seed.label;
+        const data = await fetchWithTimeout(`https://itunes.apple.com/search?term=${encodeURIComponent(seed.query)}&media=all&limit=25`, 7500);
+        const movies = (data?.results || [])
+          .filter((r) => r.kind === 'feature-movie' && r.trackName && !T?.isDismissed?.('movie:' + r.trackName))
+          .map((r) => {
+            const rawDesc = (r.longDescription || r.shortDescription || '').replace(/\s+/g, ' ').trim();
+            return {
+              format: 'Movie',
+              title: r.trackName,
+              year: (r.releaseDate || '').slice(0, 4) || 'Film',
+              genre: r.primaryGenreName || 'Cinema',
+              director: r.artistName || 'Feature Film',
+              note: rawDesc ? (rawDesc.slice(0, 185) + (rawDesc.length > 185 ? '…' : '')) : `Live movie discovered for ${seed.label}.`,
+              imdbQuery: `${r.trackName} ${(r.releaseDate || '').slice(0, 4)}`.trim(),
+              art: r.artworkUrl100 ? r.artworkUrl100.replace('100x100bb', '300x300bb') : '',
+              isLive: true,
+              liveSeed: seed.label
+            };
+          });
+        if (movies.length >= 2) return movies;
+      }
+      return [];
+    };
+
+    const fetchLiveSeries = async () => {
+      const page = feedState.liveTvmazePage % 25;
+      feedState.liveTvmazePage += 1;
+      const shows = await fetchWithTimeout(`https://api.tvmaze.com/shows?page=${page}`, 8000);
+      if (!Array.isArray(shows)) return [];
+      const quality = shows
+        .filter((sh) => sh && sh.name && (sh.rating?.average || 0) >= 7.6 && sh.summary && !T?.isDismissed?.('movie:' + sh.name))
+        .map((sh) => {
+          const cleanDesc = stripHTMLTags(sh.summary);
+          const genreStr = (sh.genres || []).slice(0, 3).join(' · ') || 'TV Series';
+          const net = sh.network?.name || sh.webChannel?.name || 'TV Series';
+          return {
+            format: 'Series',
+            title: sh.name,
+            year: (sh.premiered || '').slice(0, 4) || 'Series',
+            seasons: `${net} · ★ ${sh.rating.average}`,
+            genre: genreStr,
+            director: sh.language || 'Series',
+            note: cleanDesc.slice(0, 185) + (cleanDesc.length > 185 ? '…' : ''),
+            imdbQuery: `${sh.name} TV series`,
+            imdbDirect: sh.externals?.imdb ? `https://www.imdb.com/title/${sh.externals.imdb}/` : '',
+            art: sh.image?.medium || '',
+            isLive: true,
+            liveSeed: `TVMaze ★ ${sh.rating.average}`
+          };
+        });
+      // Rank all ~60+ acclaimed shows from this page against the user's Taste Engine!
+      if (T?.scoreItem) {
+        quality.sort((a, b) => {
+          const sa = T.scoreItem([a.format, a.genre], 'movie:' + a.title, 'Series', `${a.title} ${a.note}`) + Math.random() * 1.8;
+          const sb = T.scoreItem([b.format, b.genre], 'movie:' + b.title, 'Series', `${b.title} ${b.note}`) + Math.random() * 1.8;
+          return sb - sa;
+        });
+      }
+      return quality.slice(0, 22);
+    };
+
+    if (watchType === 'Movie') {
+      items.push(...await fetchLiveMovies());
+    } else if (watchType === 'Series') {
+      items.push(...await fetchLiveSeries());
+      seedLabel = 'Top-Rated TVMaze Series';
+    } else {
+      const [mRes, sRes] = await Promise.allSettled([fetchLiveMovies(), fetchLiveSeries()]);
+      const mv = mRes.status === 'fulfilled' ? mRes.value : [];
+      const sr = sRes.status === 'fulfilled' ? sRes.value : [];
+      const maxL = Math.max(mv.length, sr.length);
+      for (let i = 0; i < maxL; i++) {
+        if (sr[i]) items.push(sr[i]);
+        if (mv[i]) items.push(mv[i]);
+      }
+    }
+
+    const seen = new Set();
+    return {
+      items: items.filter((x) => {
+        const k = x.title.toLowerCase();
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      }),
+      seed: seedLabel
+    };
+  }
 
   function decodeEntities(str) {
     const el = document.createElement('textarea');
@@ -1812,13 +2020,33 @@
     }
 
     const listenType = ['All', 'Album', 'Single'].includes(feedState.listenType) ? feedState.listenType : 'All';
-    const musicPool = listenType === 'All' ? MUSIC_RECS : MUSIC_RECS.filter((m) => m.format === listenType);
-    const music = musicPool[feedState.musicIndex % musicPool.length] || MUSIC_RECS[0];
+    const curatedMusicPool = listenType === 'All' ? MUSIC_RECS : MUSIC_RECS.filter((m) => m.format === listenType);
+    const liveMusicFiltered = listenType === 'All' ? feedState.liveMusicPool : feedState.liveMusicPool.filter((m) => m.format === listenType);
+    const useLiveMusic = feedState.musicLiveMode && liveMusicFiltered.length > 0;
+    const musicPool = useLiveMusic ? liveMusicFiltered : curatedMusicPool;
+    const music = useLiveMusic
+      ? (musicPool[feedState.liveMusicIndex % musicPool.length] || curatedMusicPool[0])
+      : (musicPool[feedState.musicIndex % musicPool.length] || MUSIC_RECS[0]);
     const isSingle = music.format === 'Single';
+    const musicReason = music.isLive
+      ? `🌐 Live pick for “${music.liveSeed}”`
+      : (T?.explainPick ? T.explainPick([music.format, music.vibe, music.artist], 'music:' + music.title, 'Music', `${music.title} ${music.note}`) : '');
+
     const watchType = ['All', 'Movie', 'Series'].includes(feedState.watchType) ? feedState.watchType : 'All';
-    const watchPool = watchType === 'All' ? MOVIE_RECS : MOVIE_RECS.filter((w) => w.format === watchType);
-    const movie = watchPool[feedState.movieIndex % watchPool.length] || MOVIE_RECS[0];
+    const curatedWatchPool = watchType === 'All' ? MOVIE_RECS : MOVIE_RECS.filter((w) => w.format === watchType);
+    const liveWatchFiltered = watchType === 'All' ? feedState.liveWatchPool : feedState.liveWatchPool.filter((w) => w.format === watchType);
+    const useLiveWatch = feedState.watchLiveMode && liveWatchFiltered.length > 0;
+    const watchPool = useLiveWatch ? liveWatchFiltered : curatedWatchPool;
+    const movie = useLiveWatch
+      ? (watchPool[feedState.liveWatchIndex % watchPool.length] || curatedWatchPool[0])
+      : (watchPool[feedState.movieIndex % watchPool.length] || MOVIE_RECS[0]);
     const isSeries = movie.format === 'Series';
+    const watchReason = movie.isLive
+      ? `🌐 Live pick · ${movie.liveSeed}`
+      : (T?.explainPick ? T.explainPick([movie.format, movie.genre, movie.director], 'movie:' + movie.title, watchType === 'All' ? null : watchType, `${movie.title} ${movie.note}`) : '');
+
+    const friendPicks = T?.getFriendPicks ? T.getFriendPicks() : [];
+    const activeFriendPick = friendPicks.length ? friendPicks[feedState.friendPickIndex % friendPicks.length] : null;
     const factText = feedState.liveFactText || FUN_FACTS[feedState.factIndex % FUN_FACTS.length];
     const validCatIds = WRITING_PROMPT_CATS.map((c) => c.id);
     const activePromptCat = validCatIds.includes(feedState.promptCat) ? feedState.promptCat : 'daily_journal';
@@ -1836,7 +2064,8 @@
     const lbMovieUrl = isSeries
       ? `https://www.themoviedb.org/search/tv?query=${encodeURIComponent(movie.title)}`
       : `https://letterboxd.com/search/${encodeURIComponent(movie.title)}/`;
-    const imdbMovieUrl = `https://www.imdb.com/find/?q=${encodeURIComponent(movie.imdbQuery)}`;
+    const imdbMovieUrl = movie.imdbDirect || `https://www.imdb.com/find/?q=${encodeURIComponent(movie.imdbQuery)}`;
+    const isPlayingPreview = Boolean(music.previewUrl && previewUrlPlaying === music.previewUrl && previewAudio && !previewAudio.paused);
 
     hostEl.innerHTML = `
       <div class="open-section">
@@ -1845,7 +2074,7 @@
           <span class="pill pill-craft">${S.prettyDate()}</span>
         </div>
         <div class="grid-3" style="padding-top:6px;">
-          <!-- Daily Music Recommendation (Albums & Singles) -->
+          <!-- Daily Music Recommendation (Albums & Singles + Live Discovery) -->
           <div class="item-card pick-music">
             <span class="washi-tape tape-craft" aria-hidden="true"></span>
             <div class="item-top" style="gap:6px;flex-wrap:wrap;">
@@ -1855,13 +2084,29 @@
                 <button type="button" class="filter-chip ${listenType === 'Album' ? 'active' : ''}" data-listen-type="Album" style="padding:2px 7px;font-size:10.5px;">Albums</button>
                 <button type="button" class="filter-chip ${listenType === 'Single' ? 'active' : ''}" data-listen-type="Single" style="padding:2px 7px;font-size:10.5px;">Singles</button>
               </div>
-              <button class="btn btn-ghost btn-xs" id="btn-roll-music" title="Next music pick (${musicPool.length} in deck)">Next ↻</button>
+              <div style="display:flex;gap:4px;align-items:center;">
+                <button class="btn btn-xs ${useLiveMusic ? 'btn-live-active' : 'btn-ghost'}" id="btn-live-music" title="Discover fresh live music from iTunes based on your taste" ${feedState.musicLiveLoading ? 'disabled' : ''}>${feedState.musicLiveLoading ? '⏳' : (useLiveMusic ? '🌐 More Live' : '🌐 Live')}</button>
+                ${useLiveMusic ? '<button class="btn btn-ghost btn-xs" id="btn-curated-music" title="Back to curated picks">↩</button>' : ''}
+                <button class="btn btn-ghost btn-xs" id="btn-skip-music" title="Not my vibe — skip & show less like this">👎</button>
+                <button class="btn btn-ghost btn-xs" id="btn-roll-music" title="Next music pick (${musicPool.length} in deck)">Next ↻</button>
+              </div>
             </div>
-            <div>
-              <h3 class="item-title">${esc(music.title)}</h3>
-              <div class="text-muted" style="font-size:12.5px;">${esc(music.artist)} · ${esc(music.vibe)}</div>
+            <div class="pick-media-row">
+              ${music.art ? `<img class="pick-cover-art" src="${esc(music.art)}" alt="${esc(music.title)}" loading="lazy" />` : ''}
+              <div style="min-width:0;flex:1;">
+                <h3 class="item-title">${esc(music.title)}</h3>
+                <div class="text-muted" style="font-size:12.5px;">${esc(music.artist)} · ${esc(music.vibe)}</div>
+                ${musicReason ? `<div class="pick-reason">${esc(musicReason)}</div>` : ''}
+              </div>
             </div>
             <p class="item-note">${esc(music.note)}</p>
+            ${music.previewUrl ? `
+              <div>
+                <button type="button" class="btn btn-xs ${isPlayingPreview ? 'btn-primary' : ''}" id="btn-preview-music">
+                  ${isPlayingPreview ? '⏸ Stop 30s Preview' : '▶ Play 30s Preview'}
+                </button>
+              </div>
+            ` : ''}
             ${T ? T.renderStarsHTML({ key: 'music:' + music.title, kind: 'Music', title: `${music.title} — ${music.artist}`, tags: [music.format, music.vibe, music.artist], url: ytMusicUrl }) : ''}
             <div class="item-footer">
               <div style="display:flex;gap:10px;">
@@ -1877,7 +2122,7 @@
             </div>
           </div>
 
-          <!-- Daily Watch Recommendation (Movies & TV Series) -->
+          <!-- Daily Watch Recommendation (Movies & TV Series + Live Discovery) -->
           <div class="item-card pick-movie">
             <span class="washi-tape tape-culture" aria-hidden="true"></span>
             <div class="item-top" style="gap:6px;flex-wrap:wrap;">
@@ -1887,11 +2132,20 @@
                 <button type="button" class="filter-chip ${watchType === 'Movie' ? 'active' : ''}" data-watch-type="Movie" style="padding:2px 7px;font-size:10.5px;">Movies</button>
                 <button type="button" class="filter-chip ${watchType === 'Series' ? 'active' : ''}" data-watch-type="Series" style="padding:2px 7px;font-size:10.5px;">Series</button>
               </div>
-              <button class="btn btn-ghost btn-xs" id="btn-roll-movie" title="Next watch pick (${watchPool.length} in deck)">Next ↻</button>
+              <div style="display:flex;gap:4px;align-items:center;">
+                <button class="btn btn-xs ${useLiveWatch ? 'btn-live-active' : 'btn-ghost'}" id="btn-live-watch" title="Discover fresh live movies & TV series based on your taste" ${feedState.watchLiveLoading ? 'disabled' : ''}>${feedState.watchLiveLoading ? '⏳' : (useLiveWatch ? '🌐 More Live' : '🌐 Live')}</button>
+                ${useLiveWatch ? '<button class="btn btn-ghost btn-xs" id="btn-curated-watch" title="Back to curated picks">↩</button>' : ''}
+                <button class="btn btn-ghost btn-xs" id="btn-skip-movie" title="Not my vibe — skip & show less like this">👎</button>
+                <button class="btn btn-ghost btn-xs" id="btn-roll-movie" title="Next watch pick (${watchPool.length} in deck)">Next ↻</button>
+              </div>
             </div>
-            <div>
-              <h3 class="item-title">${esc(movie.title)} <span class="text-muted" style="font-size:13px;font-weight:500;">(${esc(movie.year)})</span></h3>
-              <div class="text-muted" style="font-size:12.5px;">${isSeries && movie.seasons ? `${esc(movie.seasons)} · ` : ''}${esc(movie.director)} · ${esc(movie.genre)}</div>
+            <div class="pick-media-row">
+              ${movie.art ? `<img class="pick-poster-art" src="${esc(movie.art)}" alt="${esc(movie.title)}" loading="lazy" />` : ''}
+              <div style="min-width:0;flex:1;">
+                <h3 class="item-title">${esc(movie.title)} <span class="text-muted" style="font-size:13px;font-weight:500;">(${esc(movie.year)})</span></h3>
+                <div class="text-muted" style="font-size:12.5px;">${isSeries && movie.seasons ? `${esc(movie.seasons)} · ` : ''}${esc(movie.director)} · ${esc(movie.genre)}</div>
+                ${watchReason ? `<div class="pick-reason">${esc(watchReason)}</div>` : ''}
+              </div>
             </div>
             <p class="item-note">${esc(movie.note)}</p>
             ${T ? T.renderStarsHTML({ key: 'movie:' + movie.title, kind: isSeries ? 'Series' : 'Movie', title: `${movie.title} (${movie.year})`, tags: [movie.format, movie.genre, movie.director], url: lbMovieUrl }) : ''}
@@ -1927,6 +2181,30 @@
             </div>
           </div>
         </div>
+
+        ${activeFriendPick ? `
+          <div class="item-card friend-pick-strip" style="margin-top:8px;border-color:var(--mind);">
+            <span class="washi-tape tape-mind" aria-hidden="true"></span>
+            <div class="item-top" style="align-items:center;flex-wrap:wrap;">
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <span class="pill pill-mind">🎁 Picked by ${esc(activeFriendPick.from)}</span>
+                <span class="pill pill-craft">${esc(activeFriendPick.kind)}</span>
+                <span class="text-muted" style="font-size:12px;">(${(feedState.friendPickIndex % friendPicks.length) + 1}/${friendPicks.length})</span>
+              </div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                ${friendPicks.length > 1 ? '<button class="btn btn-ghost btn-xs" id="btn-next-friend-pick">Next ↻</button>' : ''}
+                <button class="btn btn-ghost btn-xs" id="btn-pin-friend-pick" title="Pin to Currently Into">📌</button>
+                <button class="btn btn-ghost btn-xs" id="btn-search-friend-pick" title="Look up in Search">🔍 Look Up</button>
+                ${activeFriendPick.url ? `<a class="btn btn-xs" href="${esc(activeFriendPick.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : ''}
+                <button class="btn btn-ghost btn-xs text-danger" id="btn-done-friend-pick" title="Remove from friend queue">✕</button>
+              </div>
+            </div>
+            <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:15.5px;">${esc(activeFriendPick.title)}</strong>
+              ${activeFriendPick.sub ? `<span class="text-muted" style="font-size:12.5px;">· ${esc(activeFriendPick.sub)}</span>` : ''}
+            </div>
+          </div>
+        ` : ''}
 
         <!-- Daily Writing Prompt (Lined Notebook Card) -->
         <div class="item-card pick-writing" style="margin-top:8px;">
@@ -1983,12 +2261,68 @@
     hostEl.querySelector('#btn-share-movie')?.addEventListener('click', () => shareSnippet(`${isSeries ? '📺 Watch Series' : '🎬 Watch'}: ${movie.title} (${movie.year})`, movie.note, lbMovieUrl));
     hostEl.querySelector('#btn-share-fact')?.addEventListener('click', () => shareSnippet('✦ Fun Fact', factText));
 
+    hostEl.querySelector('#btn-preview-music')?.addEventListener('click', () => {
+      togglePreviewAudio(music.previewUrl, () => renderDashboardPicksWidget(hostEl));
+    });
+
+    hostEl.querySelector('#btn-live-music')?.addEventListener('click', async () => {
+      stopPreviewAudio();
+      feedState.musicLiveLoading = true;
+      renderDashboardPicksWidget(hostEl);
+      try {
+        const res = await fetchLiveMusicBatch(listenType);
+        if (res.items.length) {
+          feedState.liveMusicPool = res.items;
+          feedState.liveMusicIndex = 0;
+          feedState.musicLiveMode = true;
+          window.AtelierUI?.toast(`🌐 Found ${res.items.length} live picks for “${res.seed}”!`);
+        } else {
+          window.AtelierUI?.toast('No live tracks found for that seed—trying another next click!');
+        }
+      } catch {
+        window.AtelierUI?.toast('Live music fetch timed out—showing curated picks.');
+      } finally {
+        feedState.musicLiveLoading = false;
+        renderDashboardPicksWidget(hostEl);
+      }
+    });
+
+    hostEl.querySelector('#btn-curated-music')?.addEventListener('click', () => {
+      stopPreviewAudio();
+      feedState.musicLiveMode = false;
+      renderDashboardPicksWidget(hostEl);
+    });
+
+    const advanceMusic = () => {
+      stopPreviewAudio();
+      if (useLiveMusic) {
+        feedState.liveMusicIndex = (feedState.liveMusicIndex + 1) % musicPool.length;
+      } else {
+        feedState.musicIndex = T
+          ? T.pickSmartNextIndex(musicPool, feedState.musicIndex, (m) => [m.format, m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, 'Music:' + listenType)
+          : (feedState.musicIndex + 1) % musicPool.length;
+      }
+      renderDashboardPicksWidget(hostEl);
+    };
+
+    hostEl.querySelector('#btn-skip-music')?.addEventListener('click', () => {
+      T?.dismissItem?.({ key: 'music:' + music.title, tags: [music.format, music.vibe, music.artist] });
+      window.AtelierUI?.toast('Skipped — dialing down similar music picks 👎');
+      advanceMusic();
+    });
+
     hostEl.querySelectorAll('[data-listen-type]').forEach((b) => {
       b.addEventListener('click', () => {
+        stopPreviewAudio();
         const nextType = b.dataset.listenType;
         if (nextType === feedState.listenType) return;
         feedState.listenType = nextType;
         if (S.saveNavPref) S.saveNavPref('listenType', nextType);
+        if (feedState.musicLiveMode) {
+          const liveNext = nextType === 'All' ? feedState.liveMusicPool : feedState.liveMusicPool.filter((m) => m.format === nextType);
+          if (!liveNext.length) feedState.musicLiveMode = false;
+          feedState.liveMusicIndex = 0;
+        }
         const nextPool = nextType === 'All' ? MUSIC_RECS : MUSIC_RECS.filter((m) => m.format === nextType);
         feedState.musicIndex = (T && T.pickBestInitialIndex)
           ? T.pickBestInitialIndex(nextPool, (m) => [m.format, m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, daySeed())
@@ -1997,12 +2331,7 @@
       });
     });
 
-    hostEl.querySelector('#btn-roll-music').addEventListener('click', () => {
-      feedState.musicIndex = T
-        ? T.pickSmartNextIndex(musicPool, feedState.musicIndex, (m) => [m.format, m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, 'Music:' + listenType)
-        : (feedState.musicIndex + 1) % musicPool.length;
-      renderDashboardPicksWidget(hostEl);
-    });
+    hostEl.querySelector('#btn-roll-music').addEventListener('click', advanceMusic);
 
     hostEl.querySelector('#btn-heart-music').addEventListener('click', () => {
       const added = S.toggleScrapbook({ key: 'music:' + music.title, kind: isSingle ? 'Single' : 'Music', title: music.title, subtitle: `${music.artist} · ${music.vibe}`, body: music.note, url: ytMusicUrl });
@@ -2020,12 +2349,60 @@
       window.AtelierUI.toast(added ? `Saved ${isSeries ? 'series' : 'movie'} to Scrapbook ♥` : 'Removed from Scrapbook');
     });
 
+    hostEl.querySelector('#btn-live-watch')?.addEventListener('click', async () => {
+      feedState.watchLiveLoading = true;
+      renderDashboardPicksWidget(hostEl);
+      try {
+        const res = await fetchLiveWatchBatch(watchType);
+        if (res.items.length) {
+          feedState.liveWatchPool = res.items;
+          feedState.liveWatchIndex = 0;
+          feedState.watchLiveMode = true;
+          window.AtelierUI?.toast(`🌐 Discovered ${res.items.length} live watch picks (${res.seed})!`);
+        } else {
+          window.AtelierUI?.toast('No live watch picks found—tap Live again for another topic!');
+        }
+      } catch {
+        window.AtelierUI?.toast('Live watch fetch timed out—showing curated picks.');
+      } finally {
+        feedState.watchLiveLoading = false;
+        renderDashboardPicksWidget(hostEl);
+      }
+    });
+
+    hostEl.querySelector('#btn-curated-watch')?.addEventListener('click', () => {
+      feedState.watchLiveMode = false;
+      renderDashboardPicksWidget(hostEl);
+    });
+
+    const advanceWatch = () => {
+      if (useLiveWatch) {
+        feedState.liveWatchIndex = (feedState.liveWatchIndex + 1) % watchPool.length;
+      } else {
+        feedState.movieIndex = T
+          ? T.pickSmartNextIndex(watchPool, feedState.movieIndex, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, watchType === 'All' ? null : watchType, (m) => `${m.title} ${m.note}`, 'Watch:' + watchType)
+          : (feedState.movieIndex + 1) % watchPool.length;
+      }
+      renderDashboardPicksWidget(hostEl);
+    };
+
+    hostEl.querySelector('#btn-skip-movie')?.addEventListener('click', () => {
+      T?.dismissItem?.({ key: 'movie:' + movie.title, tags: [movie.format, movie.genre, movie.director] });
+      window.AtelierUI?.toast('Skipped — dialing down similar watch picks 👎');
+      advanceWatch();
+    });
+
     hostEl.querySelectorAll('[data-watch-type]').forEach((b) => {
       b.addEventListener('click', () => {
         const nextType = b.dataset.watchType;
         if (nextType === feedState.watchType) return;
         feedState.watchType = nextType;
         if (S.saveNavPref) S.saveNavPref('watchType', nextType);
+        if (feedState.watchLiveMode) {
+          const liveNext = nextType === 'All' ? feedState.liveWatchPool : feedState.liveWatchPool.filter((w) => w.format === nextType);
+          if (!liveNext.length) feedState.watchLiveMode = false;
+          feedState.liveWatchIndex = 0;
+        }
         const nextPool = nextType === 'All' ? MOVIE_RECS : MOVIE_RECS.filter((w) => w.format === nextType);
         feedState.movieIndex = (T && T.pickBestInitialIndex)
           ? T.pickBestInitialIndex(nextPool, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, nextType === 'All' ? null : nextType, (m) => `${m.title} ${m.note}`, daySeed())
@@ -2034,12 +2411,29 @@
       });
     });
 
-    hostEl.querySelector('#btn-roll-movie').addEventListener('click', () => {
-      feedState.movieIndex = T
-        ? T.pickSmartNextIndex(watchPool, feedState.movieIndex, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, watchType === 'All' ? null : watchType, (m) => `${m.title} ${m.note}`, 'Watch:' + watchType)
-        : (feedState.movieIndex + 1) % watchPool.length;
-      renderDashboardPicksWidget(hostEl);
-    });
+    hostEl.querySelector('#btn-roll-movie').addEventListener('click', advanceWatch);
+
+    // Friend Picks Strip controls (#4)
+    if (activeFriendPick) {
+      hostEl.querySelector('#btn-next-friend-pick')?.addEventListener('click', () => {
+        feedState.friendPickIndex = (feedState.friendPickIndex + 1) % friendPicks.length;
+        renderDashboardPicksWidget(hostEl);
+      });
+      hostEl.querySelector('#btn-pin-friend-pick')?.addEventListener('click', () => {
+        const k = (activeFriendPick.kind || '').toLowerCase();
+        const slot = (k === 'music' || k === 'single') ? 'listening' : (k === 'game' ? 'playing' : (k === 'book' ? 'reading' : 'watching'));
+        S.pinCurrentlyInto?.(slot, activeFriendPick.title);
+        window.AtelierUI?.toast(`Pinned ${activeFriendPick.from}’s pick to Currently Into! 📌`);
+      });
+      hostEl.querySelector('#btn-search-friend-pick')?.addEventListener('click', () => {
+        window.AtelierUI?.navigate('search');
+        window.AtelierSearchView?.runSearch(activeFriendPick.title);
+      });
+      hostEl.querySelector('#btn-done-friend-pick')?.addEventListener('click', () => {
+        T?.removeFriendPick?.(activeFriendPick.id);
+        renderDashboardPicksWidget(hostEl);
+      });
+    }
 
     hostEl.querySelector('#btn-vault-movie').addEventListener('click', () => {
       const st = S.getState();

@@ -3249,3 +3249,50 @@ body.is-locked .app-shell {
   .sound-panel { left: 10px; right: 10px; bottom: 64px; width: auto; }
   .corkboard-grid { grid-template-columns: 1fr; padding: 14px; }
 }
+
+/* ---------- Live Discovery Cover Art, Why-This-Pick & Friend Strip ---------- */
+.pick-media-row {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+}
+
+.pick-cover-art {
+  width: 60px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 2px solid var(--border-strong);
+  box-shadow: 2px 3px 0 var(--ink-shadow);
+  flex-shrink: 0;
+  transform: rotate(-1.6deg);
+}
+
+.pick-poster-art {
+  width: 52px;
+  height: 76px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 2px solid var(--border-strong);
+  box-shadow: 2px 3px 0 var(--ink-shadow);
+  flex-shrink: 0;
+  transform: rotate(1.3deg);
+}
+
+.pick-reason {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--body);
+  opacity: 0.92;
+}
+
+.btn-live-active {
+  background: var(--body-soft);
+  border-color: var(--body);
+  color: var(--body);
+}
+
+.friend-pick-strip {
+  padding: 13px 16px;
+}

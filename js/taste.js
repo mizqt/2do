@@ -31,11 +31,47 @@
 
   function ensureTaste() {
     const st = S.getState();
-    if (!st.taste) st.taste = { ratings: {}, interests: [], signals: {}, onboarded: false };
+    if (!st.taste) st.taste = { ratings: {}, interests: [], signals: {}, dismissed: {}, friendPicks: [], onboarded: false };
     if (!st.taste.ratings) st.taste.ratings = {};
     if (!Array.isArray(st.taste.interests)) st.taste.interests = [];
     if (!st.taste.signals) st.taste.signals = {};
+    if (!st.taste.dismissed) st.taste.dismissed = {};
+    if (!Array.isArray(st.taste.friendPicks)) st.taste.friendPicks = [];
     return st.taste;
+  }
+
+  const STOPWORDS = new Set([
+    'this', 'that', 'with', 'from', 'have', 'were', 'they', 'them', 'then', 'than', 'very', 'just',
+    'like', 'love', 'loved', 'good', 'great', 'best', 'nice', 'cool', 'really', 'more', 'most', 'some',
+    'much', 'also', 'into', 'about', 'what', 'when', 'where', 'which', 'their', 'there', 'here', 'been',
+    'being', 'will', 'would', 'could', 'should', 'dont', 'didnt', 'doesnt', 'isnt', 'wasnt', 'feel',
+    'felt', 'feels', 'make', 'made', 'makes', 'watch', 'listen', 'read', 'play', 'album', 'movie', 'series', 'song'
+  ]);
+
+  function extractNoteWords(text) {
+    return String(text || '')
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 4 && !STOPWORDS.has(w));
+  }
+
+  function dismissItem({ key, tags = [] }) {
+    if (!key) return;
+    const clean = normalizeTags(tags);
+    S.mutate(() => {
+      const taste = ensureTaste();
+      taste.dismissed[key] = Date.now();
+      clean.forEach((tg) => {
+        const low = tg.toLowerCase();
+        const cur = taste.signals[low] || { label: tg, score: 0 };
+        cur.score = Math.max(-6, Math.round((cur.score - 1.0) * 10) / 10);
+        taste.signals[low] = cur;
+      });
+    });
+  }
+
+  function isDismissed(key) {
+    return Boolean(key && ensureTaste().dismissed[key]);
   }
 
   function normalizeTags(tags) {
@@ -139,74 +175,255 @@
   }
 
   function getTagScores(kindFilter = null) {
+    const st = S.getState();
     const taste = ensureTaste();
     const ratings = Object.values(taste.ratings);
     const map = {}; // low -> { label, score, count }
+
+    const bump = (label, delta, countDelta = 0) => {
+      const clean = String(label || '').trim();
+      if (clean.length < 2) return;
+      const low = clean.toLowerCase();
+      if (!map[low]) map[low] = { label: clean, score: 0, count: 0 };
+      map[low].score += delta;
+      map[low].count += countDelta;
+    };
 
     // 1. Seed from user's chosen Interest Stickers
     (taste.interests || []).forEach((id) => {
       const pack = INTEREST_PACKS.find((p) => p.id === id);
       if (!pack) return;
       const cleanLabel = pack.label.replace(/^[^\w]+/, '').trim();
-      const low = cleanLabel.toLowerCase();
-      map[low] = { label: cleanLabel, score: 2.5, count: 1 };
+      bump(cleanLabel, 2.5, 1);
     });
 
-    // 2. Add passive reading/saving signals
+    // 2. Add passive reading/saving/dismissal signals
     if (!kindFilter) {
-      Object.entries(taste.signals || {}).forEach(([low, obj]) => {
-        if (!map[low]) map[low] = { label: obj.label, score: 0, count: 0 };
-        map[low].score += (obj.score || 0) * 0.7;
+      Object.entries(taste.signals || {}).forEach(([, obj]) => {
+        bump(obj.label, (obj.score || 0) * 0.7, 0);
       });
     }
 
-    // 3. Add explicit 1–5 star ratings
+    // 3. Learn automatically from "Currently Into" sidebar, Vault (Active / 4-5★), & Sports Teams!
+    const cur = st.currentlyInto || {};
+    const curSources = [];
+    if (!kindFilter || kindFilter === 'Music') curSources.push(cur.listening);
+    if (!kindFilter || kindFilter === 'Movie' || kindFilter === 'Series') curSources.push(cur.watching);
+    if (!kindFilter) { curSources.push(cur.reading); curSources.push(cur.playing); }
+    curSources.filter(Boolean).forEach((raw) => {
+      normalizeTags([raw.replace(/—/g, '·')]).forEach((part) => bump(part, 1.8, 1));
+    });
+
+    (st.vault || []).forEach((v) => {
+      if (v.status !== 'Active' && (v.rating || 0) < 4) return;
+      if (kindFilter === 'Music') return;
+      const w = (v.rating >= 5) ? 2.0 : (v.rating === 4 ? 1.3 : 1.1);
+      bump(v.type, w * 0.6, 1);
+      if (v.title && v.title.length <= 34) bump(v.title, w, 1);
+    });
+
+    if (!kindFilter || kindFilter === 'News') {
+      (st.sports?.teams || []).forEach((tm) => {
+        if (tm.name) bump(tm.name, 1.6, 1);
+        if (tm.sport) bump(tm.sport, 1.2, 1);
+      });
+    }
+
+    // 4. Add explicit 1–5 star ratings
     ratings.forEach((r) => {
       if (kindFilter && r.kind !== kindFilter) return;
       const w = starWeight(r.stars);
-      (r.tags || []).forEach((tg) => {
-        const low = tg.toLowerCase();
-        if (!map[low]) map[low] = { label: tg, score: 0, count: 0 };
-        map[low].score += w;
-        map[low].count += 1;
-      });
+      (r.tags || []).forEach((tg) => bump(tg, w, 1));
     });
     return map;
   }
 
   function hasAnyTasteData() {
+    const st = S.getState();
     const t = ensureTaste();
-    return Object.keys(t.ratings).length > 0 || (t.interests || []).length > 0 || Object.keys(t.signals || {}).length > 0;
+    const cur = st.currentlyInto || {};
+    const hasCur = Boolean(cur.listening || cur.watching || cur.reading || cur.playing);
+    const hasVault = (st.vault || []).some((v) => v.status === 'Active' || (v.rating || 0) >= 4);
+    return Object.keys(t.ratings).length > 0
+      || (t.interests || []).length > 0
+      || Object.keys(t.signals || {}).length > 0
+      || hasCur
+      || hasVault;
   }
 
-  function scoreItem(tags, key = null, kindFilter = null, extraText = '') {
+  function scoreItemDetailed(tags, key = null, kindFilter = null, extraText = '') {
+    const st = S.getState();
+    const taste = ensureTaste();
     const scores = getTagScores(kindFilter);
     const allScores = kindFilter ? getTagScores(null) : scores;
     const kwSet = getInterestKeywordSet();
     let total = 0;
+    const reasons = []; // { label, pts }
 
     const cleanTags = normalizeTags(tags);
+    const hay = `${cleanTags.join(' ')} ${extraText || ''}`.toLowerCase();
+
     cleanTags.forEach((tg) => {
       const low = tg.toLowerCase();
-      if (scores[low]) total += scores[low].score * 1.15;
-      else if (allScores[low]) total += allScores[low].score * 0.6;
+      if (scores[low]) {
+        const pts = scores[low].score * 1.15;
+        total += pts;
+        if (pts > 0.6) reasons.push({ label: scores[low].label, pts });
+      } else if (allScores[low]) {
+        const pts = allScores[low].score * 0.6;
+        total += pts;
+        if (pts > 0.6) reasons.push({ label: allScores[low].label, pts });
+      }
     });
 
     // Keyword matching against user's chosen Interest Stickers (works immediately on visit #1!)
     if (kwSet.size > 0) {
-      const hay = `${cleanTags.join(' ')} ${extraText || ''}`.toLowerCase();
       let kwHits = 0;
-      kwSet.forEach((kw) => {
-        if (hay.includes(kw)) kwHits += 1;
+      const matchedPack = [];
+      (taste.interests || []).forEach((id) => {
+        const pack = INTEREST_PACKS.find((p) => p.id === id);
+        if (!pack) return;
+        const hit = pack.keywords.some((kw) => hay.includes(kw.toLowerCase()));
+        if (hit) {
+          kwHits += 1;
+          matchedPack.push(pack.label.replace(/^[^\w]+/, '').trim());
+        }
       });
-      if (kwHits > 0) total += Math.min(4.5, kwHits * 1.6);
+      if (kwHits > 0) {
+        const pts = Math.min(4.5, kwHits * 1.6);
+        total += pts;
+        if (matchedPack[0]) reasons.push({ label: matchedPack[0], pts });
+      }
     }
+
+    // Match against Currently Into text words (e.g. artist/show pinned in sidebar)
+    const cur = st.currentlyInto || {};
+    const curList = [cur.listening, cur.watching, cur.reading, cur.playing].filter(Boolean);
+    curList.forEach((entry) => {
+      const words = extractNoteWords(entry);
+      if (words.some((w) => hay.includes(w))) {
+        total += 2.2;
+        reasons.push({ label: `Currently Into: ${entry.slice(0, 24)}`, pts: 2.2 });
+      }
+    });
+
+    // Match against ALL written Review Notes (so "too slow" or "love synth" tunes Listen/Watch/History too!)
+    Object.values(taste.ratings || {}).forEach((r) => {
+      if (!r.note || r.key === key) return;
+      if (kindFilter && r.kind && r.kind !== kindFilter && !(kindFilter === 'Series' && r.kind === 'Movie') && !(kindFilter === 'Movie' && r.kind === 'Series')) return;
+      const w = starWeight(r.stars);
+      const words = extractNoteWords(r.note);
+      let hits = 0;
+      let hitWord = '';
+      words.forEach((wd) => {
+        if (hay.includes(wd)) { hits += 1; if (!hitWord) hitWord = wd; }
+      });
+      if (hits >= 1) {
+        const delta = w * Math.min(2, hits) * 0.65;
+        total += delta;
+        if (delta > 0.7) reasons.push({ label: `note “${hitWord}”`, pts: delta });
+      }
+    });
 
     if (key) {
       const existing = getRating(key);
       if (existing === 1 || existing === 2) total -= 5;
+      if (isDismissed(key)) total -= 9;
     }
-    return Math.round(total * 10) / 10;
+
+    reasons.sort((a, b) => b.pts - a.pts);
+    const uniqueReasons = [];
+    const seenR = new Set();
+    reasons.forEach((r) => {
+      const low = r.label.toLowerCase();
+      if (!seenR.has(low)) { seenR.add(low); uniqueReasons.push(r.label); }
+    });
+
+    return { score: Math.round(total * 10) / 10, reasons: uniqueReasons.slice(0, 2) };
+  }
+
+  function scoreItem(tags, key = null, kindFilter = null, extraText = '') {
+    return scoreItemDetailed(tags, key, kindFilter, extraText).score;
+  }
+
+  function explainPick(tags, key = null, kindFilter = null, extraText = '') {
+    if (!hasAnyTasteData()) return '';
+    const detail = scoreItemDetailed(tags, key, kindFilter, extraText);
+    if (detail.reasons.length && detail.score >= 1.2) {
+      return `🎯 Matches ${detail.reasons.join(' · ')}`;
+    }
+    return '🎲 Fresh wildcard discovery';
+  }
+
+  // Build smart live-API discovery queries from the user's actual taste + Currently Into + Vault
+  function getDiscoverySeeds(domain = 'music') {
+    const st = S.getState();
+    const taste = ensureTaste();
+    const cur = st.currentlyInto || {};
+    const seeds = [];
+    const addSeed = (q, label) => {
+      const clean = String(q || '').trim();
+      if (clean.length < 2) return;
+      if (!seeds.some((x) => x.query.toLowerCase() === clean.toLowerCase())) {
+        seeds.push({ query: clean, label: label || clean });
+      }
+    };
+
+    if (domain === 'music') {
+      if (cur.listening) {
+        const artistPart = cur.listening.split(/—|-/)[0].trim();
+        addSeed(artistPart || cur.listening, cur.listening);
+      }
+      Object.values(taste.ratings || {})
+        .filter((r) => (r.kind === 'Music' || r.kind === 'Single') && r.stars >= 4)
+        .sort((a, b) => b.stars - a.stars || (b.ts || 0) - (a.ts || 0))
+        .slice(0, 5)
+        .forEach((r) => {
+          const artist = (r.title || '').split('—')[1]?.trim() || (r.tags || [])[1] || (r.tags || [])[0];
+          if (artist) addSeed(artist, artist);
+        });
+      const packMap = {
+        jazz_lofi: ['Nujabes', 'Japanese Jazz Fusion', 'lo-fi jazz hip hop', 'Uyama Hiroto'],
+        indie_rock: ['Tame Impala', 'Radiohead', 'indie synth pop', 'Gorillaz'],
+        anime: ['Joe Hisaishi', 'Japanese City Pop', 'Seatbelts anime soundtrack', 'RADWIMPS'],
+        gaming: ['video game soundtrack', 'Hollow Knight soundtrack', 'synthwave'],
+        indonesia: ['Efek Rumah Kaca', 'Indonesian indie', 'Reality Club', 'Sore band'],
+        cinema: ['film score Hans Zimmer', 'Daft Punk', 'jazz noir']
+      };
+      (taste.interests || []).forEach((id) => {
+        (packMap[id] || []).forEach((s) => addSeed(s, s));
+      });
+      ['city pop', 'jazz hop', 'neo soul', 'french house', 'indie rock', 'ambient electronic'].forEach((s) => addSeed(s, s));
+    } else if (domain === 'movie') {
+      if (cur.watching) addSeed(cur.watching.replace(/\(\d{4}.*\)/, '').trim(), cur.watching);
+      Object.values(taste.ratings || {})
+        .filter((r) => r.kind === 'Movie' && r.stars >= 4)
+        .sort((a, b) => b.stars - a.stars || (b.ts || 0) - (a.ts || 0))
+        .slice(0, 4)
+        .forEach((r) => {
+          const dir = (r.tags || []).find((tg) => tg && !['Movie', 'Series'].includes(tg) && tg.includes(' '));
+          if (dir) addSeed(dir, dir);
+        });
+      (st.vault || [])
+        .filter((v) => v.type === 'Movie' && (v.status === 'Active' || (v.rating || 0) >= 4))
+        .slice(0, 3)
+        .forEach((v) => addSeed(v.title, v.title));
+      const packMap = {
+        cinema: ['Christopher Nolan', 'Denis Villeneuve', 'Wes Anderson', 'Damien Chazelle'],
+        anime: ['Studio Ghibli', 'Hayao Miyazaki', 'Makoto Shinkai'],
+        soccer: ['football documentary', 'sports documentary'],
+        basketball: ['basketball documentary', 'sports drama'],
+        f1: ['racing documentary', 'Formula 1'],
+        history: ['historical drama', 'world war documentary'],
+        science: ['space documentary', 'science fiction'],
+        ttrpg: ['fantasy adventure', 'mystery thriller']
+      };
+      (taste.interests || []).forEach((id) => {
+        (packMap[id] || []).forEach((s) => addSeed(s, s));
+      });
+      ['Christopher Nolan', 'Denis Villeneuve', 'Wes Anderson', 'Studio Ghibli', 'sports documentary', 'mystery thriller'].forEach((s) => addSeed(s, s));
+    }
+    return seeds;
   }
 
   // Pick personalized starting item for today (rotates daily among top-scoring matches!)
@@ -334,10 +551,33 @@
       .sort((a, b) => b.score - a.score)
       .slice(0, 6)
       .map((x) => x.label);
+
+    // Also include up to 6 public favorites (4-5★ picks + Currently Into) so friends get real recs!
+    const favs = [];
+    const seenTitle = new Set();
+    const pushFav = (kind, title, sub = '', url = '') => {
+      const t = String(title || '').trim().slice(0, 64);
+      if (!t || seenTitle.has(t.toLowerCase()) || favs.length >= 6) return;
+      seenTitle.add(t.toLowerCase());
+      favs.push({ k: kind, t, s: String(sub || '').slice(0, 48), u: String(url || '').slice(0, 140) });
+    };
+
+    Object.values(taste.ratings || {})
+      .filter((r) => r.stars >= 4 && ['Music', 'Single', 'Movie', 'Series', 'History Article', 'Unique Read'].includes(r.kind))
+      .sort((a, b) => b.stars - a.stars || (b.ts || 0) - (a.ts || 0))
+      .forEach((r) => pushFav(r.kind, r.title, (r.tags || []).slice(0, 2).join(' · '), r.url || ''));
+
+    const cur = st.currentlyInto || {};
+    if (cur.listening) pushFav('Music', cur.listening, 'Currently Listening');
+    if (cur.watching) pushFav('Watch', cur.watching, 'Currently Watching');
+    if (cur.reading) pushFav('Book', cur.reading, 'Currently Reading');
+    if (cur.playing) pushFav('Game', cur.playing, 'Currently Playing');
+
     const payload = {
       n: (st.userName || 'Friend').slice(0, 24),
       i: (taste.interests || []).slice(0, 14),
-      t: topTags
+      t: topTags,
+      f: favs
     };
     const json = JSON.stringify(payload);
     return 'ATELIER:' + btoa(unescape(encodeURIComponent(json)));
@@ -350,6 +590,45 @@
     const obj = JSON.parse(json);
     if (!obj || !Array.isArray(obj.i)) throw new Error('Invalid code');
     return obj;
+  }
+
+  function importFriendPicks(friendName, favs = []) {
+    if (!Array.isArray(favs) || !favs.length) return 0;
+    let added = 0;
+    S.mutate(() => {
+      const taste = ensureTaste();
+      const existing = taste.friendPicks;
+      favs.forEach((f) => {
+        const title = String(f.t || '').trim();
+        if (!title) return;
+        const dup = existing.some((x) => x.title.toLowerCase() === title.toLowerCase() && x.from.toLowerCase() === friendName.toLowerCase());
+        if (!dup) {
+          existing.unshift({
+            id: S.uid('fp'),
+            from: friendName || 'Friend',
+            kind: f.k || 'Pick',
+            title,
+            sub: f.s || '',
+            url: f.u || '',
+            addedAt: Date.now()
+          });
+          added += 1;
+        }
+      });
+      taste.friendPicks = existing.slice(0, 30);
+    });
+    return added;
+  }
+
+  function removeFriendPick(id) {
+    S.mutate(() => {
+      const taste = ensureTaste();
+      taste.friendPicks = taste.friendPicks.filter((x) => x.id !== id);
+    });
+  }
+
+  function getFriendPicks() {
+    return ensureTaste().friendPicks || [];
   }
 
   function computeFriendMatch(friendObj) {
@@ -376,13 +655,16 @@
     const onlyMe = [...mySet].filter((id) => !frSet.has(id)).slice(0, 3).map(labelOf);
     const onlyFriend = [...frSet].filter((id) => !mySet.has(id)).slice(0, 3).map(labelOf);
 
+    const myRatedTitles = new Set(Object.values(myTaste.ratings || {}).map((r) => (r.title || '').toLowerCase()));
+    const friendFavs = (Array.isArray(friendObj.f) ? friendObj.f : []).filter((f) => f && f.t && !myRatedTitles.has(String(f.t).toLowerCase()));
+
     let suggestion = 'Spin the Weekend Bucket Wheel or play a round of Geo-Detective together!';
     if (sharedIds.includes('cinema') || sharedIds.includes('anime')) suggestion = 'Movie night pick: Whiplash, Moneyball, or Spirited Away + late-night street food!';
     else if (sharedIds.includes('soccer') || sharedIds.includes('basketball') || sharedIds.includes('mma')) suggestion = 'Catch a live match together & sketch formations on the Tactics Chalkboard!';
     else if (sharedIds.includes('ttrpg') || sharedIds.includes('gaming')) suggestion = 'Run a wild 20-minute custom TTRPG session or compare Scoundrel high scores!';
     else if (sharedIds.includes('history') || sharedIds.includes('geography')) suggestion = 'Go head-to-head on Chronology Shuffle & Geo-Detective!';
 
-    return { name: friendObj.n || 'Friend', pct, sharedLabels, onlyMe, onlyFriend, suggestion };
+    return { name: friendObj.n || 'Friend', pct, sharedLabels, onlyMe, onlyFriend, friendFavs, suggestion };
   }
 
   let lastFriendMatch = null;
@@ -656,7 +938,7 @@
             <button type="button" class="btn btn-primary btn-xs" id="btn-copy-taste-code">📋 Copy My Taste Code</button>
           </div>
           <p class="text-muted" style="font-size:12.5px;margin:0 0 10px;">
-            Send your Taste Code to a friend (only shares your nickname &amp; vibes—zero private notes!), or paste theirs below to see how well you match:
+            Send your Taste Code to a friend (shares your nickname, vibes &amp; top 4–5★ favorites—zero private notes!), or paste theirs below to compare and swap picks:
           </p>
           <form id="form-match-friend" class="inline-form">
             <input class="input" name="code" placeholder="Paste friend’s ATELIER:... Taste Code here" style="flex:1;padding:7px 10px;" required />
@@ -672,7 +954,36 @@
                 <div><strong>Shared vibes:</strong> ${lastFriendMatch.sharedLabels.length ? lastFriendMatch.sharedLabels.map((l) => `<span class="pill pill-body">${esc(l)}</span>`).join(' ') : 'Opposites attract! Fresh perspectives ahead.'}</div>
                 ${lastFriendMatch.onlyFriend.length ? `<div><strong>${esc(lastFriendMatch.name)} can put you onto:</strong> ${lastFriendMatch.onlyFriend.map(esc).join(', ')}</div>` : ''}
                 ${lastFriendMatch.onlyMe.length ? `<div><strong>You can put ${esc(lastFriendMatch.name)} onto:</strong> ${lastFriendMatch.onlyMe.map(esc).join(', ')}</div>` : ''}
+                ${lastFriendMatch.friendFavs && lastFriendMatch.friendFavs.length ? `
+                  <div style="margin-top:6px;padding:10px 12px;border-radius:12px;border:2px dashed var(--craft);background:var(--bg-elevated);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                      <strong>🎁 ${esc(lastFriendMatch.name)}’s Top Picks For You (${lastFriendMatch.friendFavs.length})</strong>
+                      <button type="button" class="btn btn-primary btn-xs" id="btn-import-friend-picks">📥 Add All to My Today Feed</button>
+                    </div>
+                    <div class="stack" style="gap:5px;">
+                      ${lastFriendMatch.friendFavs.map((f) => `
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;">
+                          <span><span class="pill pill-craft" style="font-size:10px;padding:1px 6px;">${esc(f.k)}</span> <strong>${esc(f.t)}</strong>${f.s ? ` <span class="text-muted">· ${esc(f.s)}</span>` : ''}</span>
+                          ${f.u ? `<a class="ext-link-sm" href="${esc(f.u)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : ''}
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+                ` : ''}
                 <div class="text-muted" style="margin-top:2px;">💡 <strong>Hangout idea:</strong> ${esc(lastFriendMatch.suggestion)}</div>
+              </div>
+            </div>
+          ` : ''}
+          ${(taste.friendPicks || []).length ? `
+            <div style="margin-top:12px;padding-top:10px;border-top:2px dashed var(--border);">
+              <div class="field-label" style="margin-bottom:6px;">🎁 Saved Picks From Friends (${taste.friendPicks.length} — also shown in Today → Picks)</div>
+              <div class="stack" style="gap:6px;">
+                ${taste.friendPicks.map((fp) => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:6px 10px;border-radius:10px;background:var(--bg-subtle);">
+                    <span><span class="pill pill-mind" style="font-size:10px;padding:1px 6px;">From ${esc(fp.from)}</span> <span class="pill pill-craft" style="font-size:10px;padding:1px 6px;">${esc(fp.kind)}</span> <strong>${esc(fp.title)}</strong>${fp.sub ? ` <span class="text-muted">· ${esc(fp.sub)}</span>` : ''}</span>
+                    <button type="button" class="btn btn-ghost btn-xs text-danger" data-del-friend-pick="${esc(fp.id)}" title="Remove">✕</button>
+                  </div>
+                `).join('')}
               </div>
             </div>
           ` : ''}
@@ -735,10 +1046,22 @@
       }
     });
     hostEl.querySelector('#btn-clear-match')?.addEventListener('click', () => { lastFriendMatch = null; renderTasteProfile(hostEl); });
+    hostEl.querySelector('#btn-import-friend-picks')?.addEventListener('click', () => {
+      if (!lastFriendMatch?.friendFavs?.length) return;
+      const n = importFriendPicks(lastFriendMatch.name, lastFriendMatch.friendFavs);
+      window.AtelierUI?.toast(n ? `Added ${n} picks from ${lastFriendMatch.name} to your Today feed! 🎁` : 'Already saved those picks!');
+      renderTasteProfile(hostEl);
+    });
+    hostEl.querySelectorAll('[data-del-friend-pick]').forEach((b) => {
+      b.addEventListener('click', () => {
+        removeFriendPick(b.dataset.delFriendPick);
+        renderTasteProfile(hostEl);
+      });
+    });
     hostEl.querySelector('#btn-tune-interests')?.addEventListener('click', () => openInterestPicker(false));
     hostEl.querySelector('#btn-reset-taste')?.addEventListener('click', () => {
       if (!confirm('Reset your personal taste algorithm and ratings on this device?')) return;
-      S.mutate((s) => { s.taste = { ratings: {}, interests: [], signals: {}, onboarded: true }; });
+      S.mutate((s) => { s.taste = { ratings: {}, interests: [], signals: {}, dismissed: {}, friendPicks: [], onboarded: true }; });
       window.AtelierUI?.toast('Personal algorithm reset!');
     });
 
@@ -781,13 +1104,20 @@
     setRating,
     getRating,
     recordSignal,
+    dismissItem,
+    isDismissed,
     getTagScores,
     hasAnyTasteData,
     scoreItem,
+    explainPick,
+    getDiscoverySeeds,
     scoreNewsItem,
     pickBestInitialIndex,
     pickSmartNextIndex,
     resetSeenDeck,
+    importFriendPicks,
+    removeFriendPick,
+    getFriendPicks,
     openInterestPicker,
     renderStarsHTML,
     bindStarBars,
