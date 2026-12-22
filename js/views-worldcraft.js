@@ -568,7 +568,7 @@
     ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(5, 0); ctx.lineTo(0, 22); ctx.lineTo(-5, 0); ctx.closePath(); ctx.fill();
-    ctx.font = 'bold 11px "Comic Sans MS", sans-serif';
+    ctx.font = 'bold 11px "Montserrat", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('N', 0, -27);
     ctx.restore();
@@ -579,7 +579,7 @@
     ctx.strokeStyle = '#ff9b4a';
     ctx.lineWidth = 2;
     const title = wc.mapName || 'Uncharted Realm';
-    ctx.font = 'bold 14px "Comic Sans MS", sans-serif';
+    ctx.font = 'bold 14px "Montserrat", sans-serif';
     const tw = Math.min(w - 40, ctx.measureText(title).width + 26);
     ctx.fillRect(14, 14, tw, 30);
     ctx.strokeRect(14, 14, tw, 30);
@@ -605,7 +605,7 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(pin.icon || '📍', px, py + 1);
 
-      ctx.font = 'bold 11.5px "Comic Sans MS", sans-serif';
+      ctx.font = 'bold 11.5px "Montserrat", sans-serif';
       const lw = ctx.measureText(pin.name).width + 12;
       ctx.fillStyle = 'rgba(20, 15, 26, 0.82)';
       ctx.fillRect(px - lw / 2, py + 17, lw, 18);

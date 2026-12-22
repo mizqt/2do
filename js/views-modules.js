@@ -164,7 +164,7 @@
       ctx.strokeRect(w - 160, 40, 120, 95);
       ctx.strokeRect(w / 2 - 55, h / 2 - 40, 110, 80);
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
+      ctx.font = 'bold 13px "Montserrat", sans-serif';
       ctx.fillText('SITE A', 75, 92);
       ctx.fillText('MID', w / 2 - 14, h / 2 + 5);
       ctx.fillText('SITE B', w - 124, 92);
@@ -195,7 +195,7 @@
       ctx.strokeStyle = '#18141e';
       ctx.stroke();
       ctx.fillStyle = '#18141e';
-      ctx.font = 'bold 11px "Comic Sans MS", sans-serif';
+      ctx.font = 'bold 11px "Montserrat", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(tk.n, px, py + 1);

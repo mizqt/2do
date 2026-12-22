@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-atelier-v32';
+const CACHE_NAME = 'my-atelier-v33';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -41,7 +41,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   // Never cache local /api/ calls (live web search & RSS bridge)
   if (url.pathname.startsWith('/api/')) return;
-  if (url.origin === self.location.origin) {
+  if (url.origin === self.location.origin || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     e.respondWith(
       fetch(e.request)
         .then((res) => {

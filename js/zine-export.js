@@ -30,9 +30,12 @@
 <head>
   <meta charset="UTF-8" />
   <title>My Atelier Zine — ${esc(S.prettyDate())}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
   <style>
     body {
-      font-family: 'Comic Sans MS', 'Comic Sans', cursive, sans-serif;
+      font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background: #fdf6ea;
       color: #261e1a;
       max-width: 860px;
