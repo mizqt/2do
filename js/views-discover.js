@@ -2527,15 +2527,23 @@
 
     hostEl.querySelector('#btn-writing-ttrpg')?.addEventListener('click', () => {
       const txt = writingInput.value.trim() || writing.prompt;
+      let pushed = false;
       S.mutate((s) => {
         const camp = Array.isArray(s.ttrpg?.campaigns)
           ? (s.ttrpg.campaigns.find((c) => c.id === s.ttrpg.activeCampaignId) || s.ttrpg.campaigns[0])
           : s.ttrpg;
         if (camp && Array.isArray(camp.journal)) {
           camp.journal.push({ id: S.uid('jrn'), kind: 'scene', time: '✎ Writing Prompt', text: txt });
+          pushed = true;
         }
       });
-      window.AtelierUI.toast('Sent to your Solo TTRPG Journal! 🎲');
+      if (pushed) {
+        window.AtelierUI.toast('Sent to your Solo TTRPG Journal! 🎲');
+      } else {
+        window.AtelierTtrpgDraftHook = txt;
+        window.AtelierUI.navigate('play');
+        window.AtelierUI.toast('Loaded prompt into your new Solo TTRPG starter! 🎭');
+      }
     });
 
     hostEl.querySelector('#btn-clear-writing').addEventListener('click', () => {

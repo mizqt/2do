@@ -172,12 +172,46 @@
   }
 
   const CUSTOM_SETTINGS = [
+    { id: 'Blank Custom',       icon: '✏️', hook: '' },
+    { id: 'Cozy Fantasy',       icon: '⚔️', hook: 'Rain taps against the lanterns of a hillside inn. A courier drops a sealed letter on your table with a single message: “Meet me at the old watchtower before midnight.”' },
     { id: 'Nusantara Folklore', icon: '🌋', hook: 'Monsoon mist rolls over an ancient coastal temple as gamelan echoes from an empty courtyard—and a weathered brass kris hums warmly at your belt.' },
     { id: 'Sports Underdog',    icon: '⚽', hook: 'Five minutes left in the cup semifinal. Your tiny neighborhood squad is tied 1–1 against the league giants, the rain is pouring, and the crowd is screaming your name.' },
     { id: 'Noir Detective',     icon: '🕵️', hook: 'Neon reflects off wet asphalt outside your cramped 4th-floor office when a stranger drops a vintage brass key on your desk: “Find who owns this before sunrise.”' },
     { id: 'Zombie Survival',    icon: '🔦', hook: 'The mall generator sputters out at 2:11 AM. Somewhere down the darkened escalator, a radio crackles with a human voice asking if anyone is still alive.' },
     { id: 'Space Pirates',      icon: '🚀', hook: 'Your battered freighter drops out of warp inside an asteroid graveyard—just as a gilded imperial courier ship drifts past with its engines dead.' }
   ];
+
+  function createCustomStoryRecord({ heroName, heroRole, genreTitle, opening, mode = 'gm' }) {
+    const cleanHero = (heroName || '').trim() || 'Traveler';
+    const cleanRole = (heroRole || '').trim() || 'Adventurer';
+    const cleanGenreTitle = (genreTitle || '').trim() || 'Original Story';
+    const cleanOpening = (opening || '').trim() || `The first chapter of ${cleanGenreTitle} begins. Everything is quiet—for now.`;
+    const baseGenre = /space|sci|cyber|neon/i.test(cleanGenreTitle)
+      ? 'Sci-Fi / Neon'
+      : /mystery|noir|detective|sports|zombie/i.test(cleanGenreTitle)
+        ? 'Cozy Mystery'
+        : 'Fantasy';
+
+    S.mutate(() => {
+      const { root: r } = ensureStoreTtrpg();
+      const nc = createCampaign(`${cleanHero} — ${cleanGenreTitle}`, baseGenre);
+      nc.character.name = cleanHero;
+      nc.character.role = cleanRole;
+      nc.character.hook = `Starring in ${cleanGenreTitle}`;
+      nc.gmChat = [{
+        id: S.uid('gm'),
+        role: 'gm',
+        text: `${cleanOpening}\n\n**${cleanHero}** (${cleanRole}), the spotlight is on you. What do you do?`,
+        choices: ['Investigate the immediate clue closely', 'Talk to the nearest person or ally', 'Take a bold, risky first move']
+      }];
+      nc.journal = [{ id: S.uid('jrn'), kind: 'scene', time: 'Scene 1', text: cleanOpening }];
+      r.campaigns.unshift(nc);
+      r.activeCampaignId = nc.id;
+    });
+    tableUI.mode = mode;
+    S.saveNavPref('ttrpgMode', mode);
+    window.AtelierUI?.toast(`Started "${cleanHero} — ${cleanGenreTitle}"! 🎭`);
+  }
 
   function openCustomStoryModal(onCreated) {
     let root = document.getElementById('ttrpg-custom-root');
@@ -186,30 +220,33 @@
       root.id = 'ttrpg-custom-root';
       document.body.appendChild(root);
     }
-    let pickedSetting = CUSTOM_SETTINGS[0].id;
-    let customHook = CUSTOM_SETTINGS[0].hook;
+    let pickedSetting = 'Blank Custom';
+    let genreVal = '';
+    let customHook = '';
+    let heroVal = '';
+    let roleVal = '';
 
     const renderM = () => {
       root.innerHTML = `
-        <div class="modal-backdrop" id="ttrpg-cs-bg" role="dialog" aria-modal="true" aria-label="Custom Story Starter">
-          <div class="modal-card" style="max-width:520px;">
+        <div class="modal-backdrop" id="ttrpg-cs-bg" role="dialog" aria-modal="true" aria-label="Start New Story">
+          <div class="modal-card" style="max-width:540px;">
             <div class="modal-header">
-              <h2>✨ 10-Second Custom Story Starter</h2>
+              <h2>✨ Start a New Solo Story</h2>
               <button class="icon-btn" id="ttrpg-cs-close" aria-label="Close">✕</button>
             </div>
             <form id="form-custom-story" class="modal-body" style="gap:12px;">
               <div class="form-grid">
                 <div class="field-group">
                   <label class="field-label">Hero Name</label>
-                  <input class="input" name="heroName" placeholder="e.g., Budi, Aria, Kai" required autofocus />
+                  <input class="input" name="heroName" value="${esc(heroVal)}" placeholder="e.g., Budi, Aria, Kai" required autofocus />
                 </div>
                 <div class="field-group">
                   <label class="field-label">Role / Vibe</label>
-                  <input class="input" name="heroRole" placeholder="e.g., Rookie Striker, Street Mage" required />
+                  <input class="input" name="heroRole" value="${esc(roleVal)}" placeholder="e.g., Rookie Striker, Street Mage" required />
                 </div>
               </div>
               <div>
-                <div class="field-label" style="margin-bottom:6px;">Pick a World Vibe (or type your own below):</div>
+                <div class="field-label" style="margin-bottom:6px;">Optional Quick Vibe Starter (or stay blank and write your own):</div>
                 <div class="filter-bar">
                   ${CUSTOM_SETTINGS.map((s) => `
                     <button type="button" class="filter-chip ${pickedSetting === s.id ? 'active' : ''}" data-cs-preset="${esc(s.id)}" style="padding:4px 10px;font-size:12px;">${s.icon} ${esc(s.id)}</button>
@@ -217,12 +254,12 @@
                 </div>
               </div>
               <div class="field-group">
-                <label class="field-label">World / Genre Title</label>
-                <input class="input" name="genreTitle" value="${esc(pickedSetting)}" placeholder="Any genre or world you want..." required />
+                <label class="field-label">Story / World Title</label>
+                <input class="input" name="genreTitle" value="${esc(genreVal)}" placeholder="e.g., Midnight Jakarta, The Last Cup, Starfall..." required />
               </div>
               <div class="field-group">
-                <label class="field-label">Opening Scene Hook</label>
-                <textarea class="textarea" name="opening" rows="3" required>${esc(customHook)}</textarea>
+                <label class="field-label">Opening Scene</label>
+                <textarea class="textarea" name="opening" rows="3" placeholder="Set the opening moment—where are you and what just happened?" required>${esc(customHook)}</textarea>
               </div>
               <button class="btn btn-primary" type="submit">🎭 Launch Turn 1 With GM →</button>
             </form>
@@ -230,45 +267,37 @@
         </div>
       `;
       const closeM = () => { root.innerHTML = ''; };
+      const form = root.querySelector('#form-custom-story');
+      const syncFields = () => {
+        heroVal = form.querySelector('[name="heroName"]')?.value || '';
+        roleVal = form.querySelector('[name="heroRole"]')?.value || '';
+        genreVal = form.querySelector('[name="genreTitle"]')?.value || '';
+        customHook = form.querySelector('[name="opening"]')?.value || '';
+      };
       root.querySelector('#ttrpg-cs-close').addEventListener('click', closeM);
       root.querySelector('#ttrpg-cs-bg').addEventListener('click', (e) => { if (e.target.id === 'ttrpg-cs-bg') closeM(); });
       root.querySelectorAll('[data-cs-preset]').forEach((b) => {
         b.addEventListener('click', () => {
+          syncFields();
           const hit = CUSTOM_SETTINGS.find((x) => x.id === b.dataset.csPreset);
           if (!hit) return;
           pickedSetting = hit.id;
+          genreVal = hit.id === 'Blank Custom' ? '' : hit.id;
           customHook = hit.hook;
           renderM();
         });
       });
-      root.querySelector('#form-custom-story').addEventListener('submit', (e) => {
+      form.addEventListener('submit', (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
-        const heroName = fd.get('heroName').trim();
-        const heroRole = fd.get('heroRole').trim();
-        const genreTitle = fd.get('genreTitle').trim();
-        const opening = fd.get('opening').trim();
-        const baseGenre = /space|sci|cyber|neon/i.test(genreTitle) ? 'Sci-Fi / Neon' : /mystery|noir|detective|sports/i.test(genreTitle) ? 'Cozy Mystery' : 'Fantasy';
-        S.mutate(() => {
-          const { root: r } = ensureStoreTtrpg();
-          const nc = createCampaign(`${heroName} — ${genreTitle}`, baseGenre);
-          nc.character.name = heroName;
-          nc.character.role = heroRole;
-          nc.character.hook = `Starring in ${genreTitle}`;
-          nc.gmChat = [{
-            id: S.uid('gm'),
-            role: 'gm',
-            text: `${opening}\n\n**${heroName}** (${heroRole}), the spotlight is on you. What do you do?`,
-            choices: ['Investigate the immediate clue closely', 'Talk to the nearest person or ally', 'Take a bold, risky first move']
-          }];
-          nc.journal = [{ id: S.uid('jrn'), kind: 'scene', time: 'Scene 1', text: opening }];
-          r.campaigns.unshift(nc);
-          r.activeCampaignId = nc.id;
+        createCustomStoryRecord({
+          heroName: fd.get('heroName'),
+          heroRole: fd.get('heroRole'),
+          genreTitle: fd.get('genreTitle'),
+          opening: fd.get('opening'),
+          mode: 'gm'
         });
         closeM();
-        tableUI.mode = 'gm';
-        S.saveNavPref('ttrpgMode', 'gm');
-        window.AtelierUI?.toast(`Launched "${heroName} — ${genreTitle}"! 🎭`);
         if (onCreated) onCreated();
       });
     };
@@ -557,20 +586,20 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
     const tbl = TABLES[genre] || TABLES.Fantasy;
     return {
       id: S.uid('cmp'),
-      title: title || `${genre} Chronicle`,
+      title: title || `${genre} Story`,
       genre,
       chaos: 5,
       character: {
-        name: genre === 'Sci-Fi / Neon' ? 'Nova Lin' : genre === 'Cozy Mystery' ? 'Pippa Crane' : 'Rowan Vale',
-        role: genre === 'Sci-Fi / Neon' ? 'Signal Runner' : genre === 'Cozy Mystery' ? 'Amateur Sleuth' : 'Wandering Cartographer',
-        hook: genre === 'Sci-Fi / Neon' ? 'Chasing a ghost broadcast on channel 99.' : genre === 'Cozy Mystery' ? 'Never forgets a face or a teapot.' : 'Carries an unfinished map whose ink shifts under moonlight.',
+        name: 'Traveler',
+        role: 'Adventurer',
+        hook: 'Stepping into chapter one.',
         hp: 12, maxHp: 12, resolve: 6, maxResolve: 6, gold: 25,
-        stats: { Might: 1, Agility: 2, Mind: 3, Charm: 1, Luck: 2 },
+        stats: { Might: 1, Agility: 2, Mind: 2, Charm: 1, Luck: 2 },
         inventory: [pick(tbl.loot).split(' (')[0], 'Notebook & Pencil'],
-        npcs: [pick(tbl.npcs)]
+        npcs: []
       },
       clocks: [
-        { id: S.uid('clk'), label: 'Mystery Unravels', segments: 6, filled: 1, tone: 'mind' },
+        { id: S.uid('clk'), label: 'Main Mystery', segments: 6, filled: 0, tone: 'mind' },
         { id: S.uid('clk'), label: 'Rising Danger', segments: 4, filled: 0, tone: 'culture' }
       ],
       combat: {
@@ -586,34 +615,48 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
     };
   }
 
-  // Transparently migrate single-campaign state into multi-campaign save slots
+  function isUntouchedDefaultRowan(c) {
+    if (!c) return false;
+    const isRowan = (c.character?.name || '').toLowerCase() === 'rowan vale';
+    const hasPlayerTurn = Array.isArray(c.gmChat) && c.gmChat.some((m) => m.role === 'player');
+    const hasRolls = Array.isArray(c.rollLog) && c.rollLog.length > 0;
+    const hasCustomJournal = Array.isArray(c.journal) && c.journal.length > 1;
+    return isRowan && !hasPlayerTurn && !hasRolls && !hasCustomJournal;
+  }
+
+  // Clean multi-campaign save slots — starts empty so everyone creates their own story!
   function ensureStoreTtrpg() {
     const st = S.getState();
     if (!st.ttrpg) {
-      const first = createCampaign('Lantern & Salt (Fantasy)', 'Fantasy');
-      st.ttrpg = { activeCampaignId: first.id, campaigns: [first] };
+      st.ttrpg = { activeCampaignId: '', campaigns: [] };
     } else if (!Array.isArray(st.ttrpg.campaigns)) {
       const legacy = st.ttrpg;
-      const migrated = {
-        id: 'cmp_legacy',
-        title: `${legacy.character?.name || 'Hero'}’s Chronicle`,
-        genre: legacy.genre || 'Fantasy',
-        chaos: legacy.chaos || 5,
-        character: legacy.character || createCampaign('Hero', 'Fantasy').character,
-        clocks: legacy.clocks || [
-          { id: S.uid('clk'), label: 'Main Quest', segments: 6, filled: 1, tone: 'mind' },
-          { id: S.uid('clk'), label: 'Rising Danger', segments: 4, filled: 0, tone: 'culture' }
-        ],
-        combat: legacy.combat || { turnIdx: 0, round: 1, combatants: [] },
-        journal: legacy.journal || [],
-        rollLog: legacy.rollLog || []
-      };
-      st.ttrpg = { activeCampaignId: migrated.id, campaigns: [migrated] };
+      if (isUntouchedDefaultRowan(legacy)) {
+        st.ttrpg = { activeCampaignId: '', campaigns: [] };
+      } else {
+        const migrated = {
+          id: 'cmp_legacy',
+          title: `${legacy.character?.name || 'Hero'}’s Chronicle`,
+          genre: legacy.genre || 'Fantasy',
+          chaos: legacy.chaos || 5,
+          character: legacy.character || createCampaign('Hero', 'Fantasy').character,
+          clocks: legacy.clocks || [],
+          combat: legacy.combat || { turnIdx: 0, round: 1, combatants: [] },
+          journal: legacy.journal || [],
+          rollLog: legacy.rollLog || []
+        };
+        st.ttrpg = { activeCampaignId: migrated.id, campaigns: [migrated] };
+      }
+    } else {
+      // Remove untouched legacy Rowan Vale starter automatically (never deletes any played story!)
+      const cleaned = st.ttrpg.campaigns.filter((c) => !isUntouchedDefaultRowan(c));
+      if (cleaned.length !== st.ttrpg.campaigns.length) {
+        st.ttrpg.campaigns = cleaned;
+      }
     }
     if (!st.ttrpg.campaigns.length) {
-      const fresh = createCampaign('New Adventure', 'Fantasy');
-      st.ttrpg.campaigns = [fresh];
-      st.ttrpg.activeCampaignId = fresh.id;
+      st.ttrpg.activeCampaignId = '';
+      return { root: st.ttrpg, camp: null };
     }
     const active = st.ttrpg.campaigns.find((c) => c.id === st.ttrpg.activeCampaignId) || st.ttrpg.campaigns[0];
     st.ttrpg.activeCampaignId = active.id;
@@ -705,8 +748,127 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
     return `<svg viewBox="0 0 72 72" width="68" height="68" class="clock-svg">${wedges}</svg>`;
   }
 
+  let blankDraft = { preset: 'Blank Custom', heroName: '', heroRole: '', genreTitle: '', opening: '' };
+
+  function renderCleanStarter(container) {
+    if (window.AtelierTtrpgDraftHook) {
+      blankDraft.opening = window.AtelierTtrpgDraftHook;
+      window.AtelierTtrpgDraftHook = '';
+    }
+    const hasAiKey = !!(S.getState().discussion?.apiKey || '').trim();
+    container.innerHTML = `
+      <section class="card" style="max-width:720px;margin:0 auto;border-color:var(--mind);">
+        <span class="washi-tape tape-mind" aria-hidden="true"></span>
+        <div class="card-header" style="align-items:flex-start;">
+          <div>
+            <span class="pill ${hasAiKey ? 'pill-body' : 'pill-mind'}">${hasAiKey ? '🤖 AI GM Ready' : '🎭 Built-in Interactive GM (EN / ID)'}</span>
+            <h2 class="card-title" style="font-size:21px;margin-top:6px;">Start Your Own Solo Story</h2>
+            <p class="text-muted" style="font-size:13px;margin:4px 0 0;">
+              Clean slate—invent your own character &amp; world from scratch, or tap a vibe below to spark your opening scene.
+            </p>
+          </div>
+        </div>
+
+        <form id="form-fresh-story" class="stack" style="gap:12px;">
+          <div class="form-grid">
+            <div class="field-group">
+              <label class="field-label">Your Character’s Name</label>
+              <input class="input" name="heroName" value="${esc(blankDraft.heroName)}" placeholder="e.g., Budi, Aria, Kai..." required />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Role / Vibe</label>
+              <input class="input" name="heroRole" value="${esc(blankDraft.heroRole)}" placeholder="e.g., Rookie Striker, Detective, Wandering Mage..." required />
+            </div>
+          </div>
+
+          <div>
+            <div class="field-label" style="margin-bottom:6px;">Optional Quick Vibe Starter (click any, or keep Blank):</div>
+            <div class="filter-bar">
+              ${CUSTOM_SETTINGS.map((s) => `
+                <button type="button" class="filter-chip ${blankDraft.preset === s.id ? 'active' : ''}" data-fresh-preset="${esc(s.id)}" style="padding:4px 10px;font-size:12px;">
+                  ${s.icon} ${esc(s.id)}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Story / World Title</label>
+            <input class="input" name="genreTitle" value="${esc(blankDraft.genreTitle)}" placeholder="e.g., Midnight Jakarta, The Underdog Cup, Starfall..." required />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Opening Scene</label>
+            <textarea class="textarea writing-pad" name="opening" rows="3" placeholder="Where does chapter one begin? Describe the place, mood, or strange moment..." required>${esc(blankDraft.opening)}</textarea>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+            <button class="btn btn-primary" type="submit">🎭 Start Playing With GM →</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="btn-fresh-manual">🎲 Start in Manual Table Mode</button>
+          </div>
+        </form>
+      </section>
+    `;
+
+    const form = container.querySelector('#form-fresh-story');
+    const syncBlank = () => {
+      blankDraft.heroName = form.querySelector('[name="heroName"]')?.value || '';
+      blankDraft.heroRole = form.querySelector('[name="heroRole"]')?.value || '';
+      blankDraft.genreTitle = form.querySelector('[name="genreTitle"]')?.value || '';
+      blankDraft.opening = form.querySelector('[name="opening"]')?.value || '';
+    };
+
+    container.querySelectorAll('[data-fresh-preset]').forEach((b) => {
+      b.addEventListener('click', () => {
+        syncBlank();
+        const hit = CUSTOM_SETTINGS.find((x) => x.id === b.dataset.freshPreset);
+        if (!hit) return;
+        blankDraft.preset = hit.id;
+        blankDraft.genreTitle = hit.id === 'Blank Custom' ? '' : hit.id;
+        blankDraft.opening = hit.hook;
+        renderCleanStarter(container);
+      });
+    });
+
+    const launch = (mode) => {
+      syncBlank();
+      if (!blankDraft.heroName.trim() || !blankDraft.genreTitle.trim()) {
+        form.reportValidity();
+        return;
+      }
+      createCustomStoryRecord({
+        heroName: blankDraft.heroName,
+        heroRole: blankDraft.heroRole || 'Adventurer',
+        genreTitle: blankDraft.genreTitle,
+        opening: blankDraft.opening,
+        mode
+      });
+      blankDraft = { preset: 'Blank Custom', heroName: '', heroRole: '', genreTitle: '', opening: '' };
+      renderTtrpg(container);
+    };
+
+    form.addEventListener('submit', (e) => { e.preventDefault(); launch('gm'); });
+    container.querySelector('#btn-fresh-manual').addEventListener('click', () => launch('manual'));
+  }
+
+  function deleteActiveStory(camp, container) {
+    if (!camp) return;
+    if (!confirm(`Delete story "${camp.title}" permanently?`)) return;
+    S.mutate(() => {
+      const { root: r } = ensureStoreTtrpg();
+      r.campaigns = r.campaigns.filter((c) => c.id !== camp.id);
+      r.activeCampaignId = r.campaigns[0]?.id || '';
+    });
+    window.AtelierUI?.toast(`Deleted "${camp.title}".`);
+    if (container) renderTtrpg(container);
+  }
+
   function renderTtrpg(container) {
     const { root, camp } = ensureStoreTtrpg();
+    if (!camp) {
+      renderCleanStarter(container);
+      return;
+    }
     const ch = camp.character;
     const genres = Object.keys(TABLES);
     const activeTable = TABLES[camp.genre] || TABLES.Fantasy;
@@ -785,9 +947,9 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
           <span class="pill ${hasAiKey ? 'pill-body' : 'pill-mind'}" title="${hasAiKey ? 'Powered by your Gemini key from Discussion Bubble' : 'Built-in interactive GM (add a free Gemini key in Bubble ⚙️ for full AI GM!)'}">
             ${hasAiKey ? '🤖 AI GM Active' : '🎭 Built-in GM'}
           </span>
-          <button class="btn btn-primary btn-xs" id="btn-custom-story">✨ Custom Story</button>
-          <button class="btn btn-xs" id="btn-new-campaign">+ New Slot</button>
+          <button class="btn btn-primary btn-xs" id="btn-custom-story">✨ + New Story</button>
           <button class="btn btn-xs" id="btn-ttrpg-export">⬇ Export</button>
+          <button class="btn btn-ghost btn-xs text-danger" id="btn-del-campaign" title="Delete this story">🗑️ Delete Story</button>
         </div>
       </div>
     `;
@@ -1053,19 +1215,7 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
         });
       });
       container.querySelector('#btn-custom-story')?.addEventListener('click', () => openCustomStoryModal(() => renderTtrpg(container)));
-    container.querySelector('#btn-new-campaign').addEventListener('click', () => {
-        const name = prompt('New adventure title (e.g. Neon Drift, Sunken Crown):');
-        if (!name || !name.trim()) return;
-        const gPick = camp.genre === 'Fantasy' ? 'Sci-Fi / Neon' : camp.genre === 'Sci-Fi / Neon' ? 'Cozy Mystery' : 'Fantasy';
-        S.mutate(() => {
-          const { root: r } = ensureStoreTtrpg();
-          const nc = createCampaign(name.trim(), gPick);
-          nc.gmChat = createOpeningGmChat(nc);
-          r.campaigns.unshift(nc);
-          r.activeCampaignId = nc.id;
-        });
-        window.AtelierUI.toast(`Started "${name.trim()}"!`);
-      });
+      container.querySelector('#btn-del-campaign')?.addEventListener('click', () => deleteActiveStory(camp, container));
       container.querySelector('#btn-gm-restart').addEventListener('click', () => {
         if (!confirm('Restart this campaign’s GM chat from a fresh opening scene?')) return;
         S.mutate(() => {
@@ -1154,7 +1304,6 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
             `).join('')}
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${root.campaigns.length > 1 ? `<button class="btn btn-ghost btn-xs text-danger" id="btn-del-campaign">Delete Slot</button>` : ''}
             <button class="btn btn-primary btn-xs" id="btn-ttrpg-cogm">💬 Ask Bubble as Co-GM</button>
           </div>
         </div>
@@ -1447,29 +1596,7 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
       });
     });
     container.querySelector('#btn-custom-story')?.addEventListener('click', () => openCustomStoryModal(() => renderTtrpg(container)));
-    container.querySelector('#btn-new-campaign').addEventListener('click', () => {
-      const name = prompt('Campaign title (e.g. Neon Drift, Sunken Crown):');
-      if (!name || !name.trim()) return;
-      const gPick = camp.genre === 'Fantasy' ? 'Sci-Fi / Neon' : camp.genre === 'Sci-Fi / Neon' ? 'Cozy Mystery' : 'Fantasy';
-      S.mutate(() => {
-        const { root: r } = ensureStoreTtrpg();
-        const nc = createCampaign(name.trim(), gPick);
-        r.campaigns.push(nc);
-        r.activeCampaignId = nc.id;
-      });
-      window.AtelierUI.toast(`Created campaign "${name.trim()}"!`);
-    });
-    const delCampBtn = container.querySelector('#btn-del-campaign');
-    if (delCampBtn) {
-      delCampBtn.addEventListener('click', () => {
-        if (!confirm(`Delete campaign slot "${camp.title}"?`)) return;
-        S.mutate(() => {
-          const { root: r } = ensureStoreTtrpg();
-          r.campaigns = r.campaigns.filter((c) => c.id !== camp.id);
-          r.activeCampaignId = r.campaigns[0]?.id;
-        });
-      });
-    }
+    container.querySelector('#btn-del-campaign')?.addEventListener('click', () => deleteActiveStory(camp, container));
 
     // Genre switch
     container.querySelectorAll('[data-set-genre]').forEach((b) => {

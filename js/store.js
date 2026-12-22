@@ -259,30 +259,8 @@
         { id: 'bkt_4', title: 'Make a mini zine, sketch, or beat inspired by a movie', category: 'Things to Make', done: false }
       ],
       ttrpg: {
-        genre: 'Fantasy',
-        chaos: 5,
-        character: {
-          name: 'Rowan Vale',
-          role: 'Wandering Cartographer',
-          hook: 'Carries an unfinished map whose ink shifts under moonlight.',
-          hp: 12,
-          maxHp: 12,
-          resolve: 6,
-          maxResolve: 6,
-          gold: 25,
-          stats: { Might: 1, Agility: 2, Mind: 3, Charm: 1, Luck: 2 },
-          inventory: ['Moon-ink Compass', 'Weathered Lantern', 'Charcoal Sketchbook', 'Traveler’s Cloak'],
-          npcs: ['Old Meren (Harbor Archivist) — owes a favor']
-        },
-        journal: [
-          {
-            id: 'jrn_1',
-            kind: 'scene',
-            time: 'Scene 1',
-            text: 'Rain taps against the crooked eaves of the Lantern & Salt tavern. On the wooden table before you sits a sealed wax envelope with no sender—only a sketch of a sunken lighthouse.'
-          }
-        ],
-        rollLog: []
+        activeCampaignId: '',
+        campaigns: []
       },
       newsLinks: [
         { id: 'lnk_1', title: 'NPR Text-Only Short News', url: 'https://text.npr.org/', category: 'Short News', desc: 'Ultra-fast, distraction-free daily world headlines.' },
