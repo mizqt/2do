@@ -1,0 +1,17 @@
+{
+  "name": "My Atelier — Personal Studio & Curiosity Club",
+  "short_name": "My Atelier",
+  "description": "Your colorful personal studio, daily picks, tiny newspaper, media search, and solo TTRPG tabletop.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#18141e",
+  "theme_color": "#18141e",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

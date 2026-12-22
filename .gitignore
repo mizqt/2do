@@ -1,0 +1,10 @@
+# Never commit personal local data or Python cache to GitHub!
+atelier-data.json
+atelier-data.json.tmp
+__pycache__/
+*.pyc
+.env
+.env.*
+.vercel
+.DS_Store
+Thumbs.db

@@ -1,0 +1,2027 @@
+/* =========================================================
+   Atelier OS — Daily Brief & Discover
+   Short News · Daily Trivia · On This Day in History · News Links
+   ========================================================= */
+
+(function () {
+  const S = window.AtelierStore;
+  const T = window.AtelierTaste;
+  const esc = S.escapeHTML;
+
+  // Built-in offline-safe decks so the view always looks rich immediately
+  const FALLBACK_TRIVIA = [
+    {
+      category: 'History & Art',
+      difficulty: 'medium',
+      question: 'Which Renaissance polymath kept thousands of pages of notebooks written backwards in mirror script?',
+      correct: 'Leonardo da Vinci',
+      choices: ['Leonardo da Vinci', 'Michelangelo', 'Galileo Galilei', 'Raphael']
+    },
+    {
+      category: 'Science & Space',
+      difficulty: 'easy',
+      question: 'Voyager 1 carries a phonograph record with greetings, music, and sounds from Earth. What is it called?',
+      correct: 'The Golden Record',
+      choices: ['The Golden Record', 'The Star Disc', 'The Earth Archive', 'The Pale Blue Record']
+    },
+    {
+      category: 'Film & Anime',
+      difficulty: 'easy',
+      question: 'Which Studio Ghibli film became the first hand-drawn, non-English animated feature to win the Academy Award for Best Animated Feature?',
+      correct: 'Spirited Away',
+      choices: ['Spirited Away', 'Princess Mononoke', 'Howl’s Moving Castle', 'My Neighbor Totoro']
+    },
+    {
+      category: 'Music & Sound',
+      difficulty: 'medium',
+      question: 'What term describes using real-world environmental sounds—like rain, trains, or footsteps—as musical textures?',
+      correct: 'Field recording (Musique concrète)',
+      choices: ['Field recording (Musique concrète)', 'Counterpoint', 'Dodecaphony', 'Syncopation']
+    },
+    {
+      category: 'Games & Design',
+      difficulty: 'medium',
+      question: 'In game design, what is a "diegetic" UI element?',
+      correct: 'An interface element that exists physically inside the game world',
+      choices: [
+        'An interface element that exists physically inside the game world',
+        'A menu that pauses time automatically',
+        'A procedural map generator',
+        'A hidden developer debug screen'
+      ]
+    },
+    {
+      category: 'History',
+      difficulty: 'medium',
+      question: 'Founded around 859 CE in Fez, Morocco by Fatima al-Fihri, which institution is recognized as the oldest continuously operating university?',
+      correct: 'University of al-Qarawiyyin',
+      choices: ['University of al-Qarawiyyin', 'University of Bologna', 'Nalanda Mahavihara', 'University of Oxford']
+    }
+  ];
+
+  const FALLBACK_HISTORY = [
+    {
+      year: '1882',
+      text: 'Edward H. Johnson, a colleague of Thomas Edison, displayed the first string of electrically illuminated Christmas tree lights in New York City.',
+      url: 'https://en.wikipedia.org/wiki/Christmas_lights',
+      label: 'Electric Lights History'
+    },
+    {
+      year: '1938',
+      text: 'A living coelacanth—a lobe-finned fish thought extinct for 66 million years—was discovered off the coast of South Africa.',
+      url: 'https://en.wikipedia.org/wiki/Coelacanth',
+      label: 'Coelacanth'
+    },
+    {
+      year: '1968',
+      text: 'Apollo 8 astronauts entered lunar orbit, becoming the first humans to witness the far side of the Moon and capture the iconic "Earthrise" photograph.',
+      url: 'https://en.wikipedia.org/wiki/Apollo_8',
+      label: 'Apollo 8'
+    },
+    {
+      year: '1990',
+      text: 'Tim Berners-Lee completed the first web browser (WorldWideWeb) and web server at CERN, laying the foundation of the modern internet.',
+      url: 'https://en.wikipedia.org/wiki/WorldWideWeb',
+      label: 'First Web Browser'
+    }
+  ];
+
+  const FALLBACK_NEWS = [
+    {
+      title: 'Explore Today’s Top Science & Space Briefings',
+      summary: 'Connect to the internet and press Refresh Live Feed to pull live short headlines from Science/Space News and Hacker News.',
+      source: 'Spaceflight News',
+      url: 'https://www.space.com/news',
+      tag: 'Science'
+    },
+    {
+      title: 'Today’s Top Tech, Design & Maker Discussions',
+      summary: 'Curated community discussions on engineering, indie tools, creative coding, and deep essays.',
+      source: 'Hacker News',
+      url: 'https://news.ycombinator.com/',
+      tag: 'Tech'
+    },
+    {
+      title: 'Short World News Digest (Fast & Distraction-Free)',
+      summary: 'Read concise, text-first global headlines without clutter or infinite scroll.',
+      source: 'NPR Text Only',
+      url: 'https://text.npr.org/',
+      tag: 'World'
+    }
+  ];
+
+  const MUSIC_RECS = [
+    {
+      title: 'Modal Soul',
+      artist: 'Nujabes',
+      vibe: 'Jazz-Hop · Deep Focus',
+      note: 'Warm vinyl crackle, lush flutes, and effortless groove—ideal soundtrack for creative sprints or sunset walks.',
+      query: 'Nujabes Modal Soul'
+    },
+    {
+      title: 'Music for Airports',
+      artist: 'Brian Eno',
+      vibe: 'Ambient · Reading & Flow',
+      note: 'Pioneering generative ambient loops that turn any room into a calm creative studio.',
+      query: 'Brian Eno Music for Airports'
+    },
+    {
+      title: 'Discovery',
+      artist: 'Daft Punk',
+      vibe: 'French House · High Energy',
+      note: 'Joyful sampling mastery and infectious hooks—great for workouts or pushing past creative block.',
+      query: 'Daft Punk Discovery'
+    },
+    {
+      title: 'In Rainbows',
+      artist: 'Radiohead',
+      vibe: 'Art Rock · Craft Study',
+      note: 'Intimate, warm production with intricate rhythmic layers that reward close headphone listening.',
+      query: 'Radiohead In Rainbows'
+    },
+    {
+      title: 'Pacific',
+      artist: 'Haruomi Hosono, Shigeru Suzuki & Tatsuro Yamashita',
+      vibe: 'Japanese Fusion · Sunny Mood',
+      note: 'Breezy 1978 instrumental island grooves—instant mood lift for weekend mornings.',
+      query: 'Haruomi Hosono Pacific album'
+    },
+    {
+      title: 'C418 — Minecraft Volume Beta',
+      artist: 'C418',
+      vibe: 'Electronic Ambient · Writing',
+      note: 'Nostalgic, slowly blooming piano and synth textures that quietly fuel long focus blocks.',
+      query: 'C418 Minecraft Volume Beta'
+    },
+    {
+      title: 'Kind of Blue',
+      artist: 'Miles Davis',
+      vibe: 'Modal Jazz · Night Wind-Down',
+      note: 'Spacious, unhurried improvisation where every quiet note carries weight.',
+      query: 'Miles Davis Kind of Blue'
+    },
+    {
+      title: 'Random Access Memories',
+      artist: 'Daft Punk',
+      vibe: 'Funk / Electronic · Studio Polish',
+      note: 'A love letter to analog recording craft, live session musicians, and crisp arrangement.',
+      query: 'Daft Punk Random Access Memories'
+    },
+    {
+      title: 'Aja',
+      artist: 'Steely Dan',
+      vibe: 'Jazz Rock · Sonic Perfection',
+      note: 'Studio-engineering benchmark with razor-sharp chord progressions and legendary drum grooves.',
+      query: 'Steely Dan Aja'
+    },
+    {
+      title: 'Spirited Away (Original Soundtrack)',
+      artist: 'Joe Hisaishi',
+      vibe: 'Orchestral · Dreamy & Cinematic',
+      note: 'Masterclass in emotional leitmotifs—evokes wonder, stillness, and nostalgia in minutes.',
+      query: 'Joe Hisaishi Spirited Away Soundtrack'
+    }
+  ];
+
+  const MOVIE_RECS = [
+    {
+      title: 'The Secret Life of Walter Mitty',
+      year: '2013',
+      genre: 'Adventure · Drama',
+      director: 'Ben Stiller',
+      note: 'Gorgeous photography and an uplifting reminder to step outside, chase curiosity, and live your own story.',
+      imdbQuery: 'The Secret Life of Walter Mitty 2013'
+    },
+    {
+      title: 'Arrival',
+      year: '2016',
+      genre: 'Sci-Fi · Mind-Bender',
+      director: 'Denis Villeneuve',
+      note: 'Quiet, atmospheric storytelling paired with unforgettable sound design and a moving twist on time and language.',
+      imdbQuery: 'Arrival 2016 Denis Villeneuve'
+    },
+    {
+      title: 'Spider-Man: Into the Spider-Verse',
+      year: '2018',
+      genre: 'Animation · Visual Craft',
+      director: 'Persichetti, Ramsey, Rothman',
+      note: 'Every frame looks like a hand-crafted comic illustration; revolutionary pacing, color, and soundtrack synergy.',
+      imdbQuery: 'Spider-Man Into the Spider-Verse 2018'
+    },
+    {
+      title: 'Perfect Days',
+      year: '2023',
+      genre: 'Slice of Life · Contemplative',
+      director: 'Wim Wenders',
+      note: 'A meditative portrait of finding beauty in daily rituals, cassette tapes, paperbacks, and sunlight through trees.',
+      imdbQuery: 'Perfect Days 2023 Wim Wenders'
+    },
+    {
+      title: 'Blade Runner 2049',
+      year: '2017',
+      genre: 'Neo-Noir Sci-Fi',
+      director: 'Denis Villeneuve',
+      note: 'Roger Deakins’ masterclass in light, fog, and silhouette—pure visual reference gold for photographers and artists.',
+      imdbQuery: 'Blade Runner 2049'
+    },
+    {
+      title: 'Whiplash',
+      year: '2014',
+      genre: 'Music · Psychological Drama',
+      director: 'Damien Chazelle',
+      note: 'Razor-sharp editing and kinetic jazz energy exploring obsession, craft, and discipline.',
+      imdbQuery: 'Whiplash 2014'
+    },
+    {
+      title: 'Your Name (Kimi no Na wa)',
+      year: '2016',
+      genre: 'Anime · Romance / Fantasy',
+      director: 'Makoto Shinkai',
+      note: 'Breathtaking sky palettes, golden-hour lighting, and an emotionally soaring RADWIMPS score.',
+      imdbQuery: 'Your Name 2016 Makoto Shinkai'
+    },
+    {
+      title: 'The Grand Budapest Hotel',
+      year: '2014',
+      genre: 'Comedy · Visual Storytelling',
+      director: 'Wes Anderson',
+      note: 'Symmetrical framing, pastel color theory, and playful nested storytelling executed like clockwork.',
+      imdbQuery: 'The Grand Budapest Hotel 2014'
+    },
+    {
+      title: 'Kiki’s Delivery Service',
+      year: '1989',
+      genre: 'Anime · Cozy Coming-of-Age',
+      director: 'Hayao Miyazaki',
+      note: 'Surprisingly wise story about creative burnout, independence, and rediscovering your spark by taking a break.',
+      imdbQuery: 'Kikis Delivery Service 1989'
+    },
+    {
+      title: 'Soul',
+      year: '2020',
+      genre: 'Animation · Jazz & Philosophy',
+      director: 'Pete Docter',
+      note: 'Explores the difference between chasing one huge goal and actually savoring the spark of everyday living.',
+      imdbQuery: 'Soul 2020 Pixar'
+    },
+    {
+      title: 'Moneyball',
+      year: '2011',
+      genre: 'Sports · Stats & Underdog Drama',
+      director: 'Bennett Miller',
+      note: 'Aaron Sorkin dialogue meets real-life sports analytics—turning spreadsheets and overlooked players into high-stakes cinema.',
+      imdbQuery: 'Moneyball 2011'
+    },
+    {
+      title: 'Rush',
+      year: '2013',
+      genre: 'Sports · F1 Rivalry Biopic',
+      director: 'Ron Howard',
+      note: 'Visceral 1970s Formula 1 sound design and an electric clash of personalities between James Hunt and Niki Lauda.',
+      imdbQuery: 'Rush 2013 Ron Howard'
+    },
+    {
+      title: 'Free Solo',
+      year: '2018',
+      genre: 'Sports Documentary · Climbing',
+      director: 'Chai Vasarhelyi & Jimmy Chin',
+      note: 'Palms-sweating cinematography following Alex Honnold’s rope-free climb up El Capitan—pure focus and human psychology.',
+      imdbQuery: 'Free Solo 2018'
+    }
+  ];
+
+  const FUN_FACTS = [
+    'Octopuses have three hearts, nine brains (one central and one in each arm), and blue copper-based blood.',
+    'Honey never spoils—archaeologists have found 3,000-year-old pots of honey in ancient Egyptian tombs that were still edible.',
+    'The smell of rain hitting dry soil has a name: petrichor, caused mainly by a compound called geosmin that humans can detect at 5 parts per trillion.',
+    'On Venus, a single day (one full rotation on its axis) is longer than a full Venusian year (one orbit around the Sun).',
+    'Oxford University is older than the Aztec Empire—teaching began at Oxford around 1096, while Tenochtitlan was founded in 1325.',
+    'Sea otters hold hands while sleeping on their backs in the water so they don’t drift apart.',
+    'Bananas are botanically classified as berries, while strawberries are not.',
+    'Sound travels about four times faster in water than in air, allowing whale songs to carry across entire ocean basins.',
+    'The shortest war in recorded history lasted only 38 to 45 minutes (the Anglo-Zanzibar War of 1896).',
+    'Cleopatra lived closer in time to the invention of the iPhone and the Moon landing than to the building of the Great Pyramid of Giza.',
+    'Sharks have existed longer than trees—fossil records place early sharks over 400 million years ago, while the earliest trees appeared around 350 million years ago.',
+    'A day on Earth is slowly getting longer by about 1.7 milliseconds every century due to the Moon’s tidal friction.'
+  ];
+
+  const WRITING_PROMPTS = [
+    { tag: 'Surreal Fiction', prompt: 'Every Tuesday at twilight, gravity loosens by ten percent in the harbor district—just enough for forgotten promises and loose coins to drift up into the streetlamps.' },
+    { tag: 'Borgesian Myth', prompt: 'A cartographer discovers a room inside the city library whose shelves only hold maps of places that no longer exist—and today, a fresh map of her own street appeared, still damp with ink.' },
+    { tag: 'Dream Logic', prompt: 'Someone in your apartment building is quietly buying up everyone else’s secondhand dreams, storing them in labeled glass jars behind the radiator.' },
+    { tag: 'Abstract Sci-Fi', prompt: 'After the ocean stops reflecting the sky and begins reflecting a different century instead, two lighthouse keepers argue over whether to tell the mainland.' },
+    { tag: 'Poetic Noir', prompt: 'Write a scene where silence is a physical substance—heavy as wet snow, piling up in the corners of a late-night diner until two strangers have to shovel through it just to speak.' },
+    { tag: 'Liminal Fiction', prompt: 'You board a train that only stops at stations named after emotions you haven’t felt since childhood. The conductor punches your ticket and warns you not to get off at the third stop.' },
+    { tag: 'Speculative Myth', prompt: 'In a town where names slowly wear thin from overuse, an elderly clockmaker wakes up with only two letters left in his—and must borrow a stranger’s name before midnight.' },
+    { tag: 'Haunted Craft', prompt: 'A musician tunes an old upright piano found in a flooded theater, only to realize each broken key replays a sound from the exact day the theater sank.' },
+    { tag: 'Invisible City', prompt: 'Describe a city built vertically on the backs of sleeping stone giants, where the weather on each terrace depends on what the giant beneath is dreaming.' },
+    { tag: 'Time Glitch', prompt: 'Every mirror in the house runs four minutes behind reality—until tonight, when your reflection looks up early and shakes its head.' },
+    { tag: 'Strange Artifact', prompt: 'An antique dealer buys a compass whose needle does not point north; it points toward whatever the holder is trying hardest to forget.' },
+    { tag: 'Surreal Opening', prompt: 'Begin a story with: “The sea returned three things this morning: a brass key, an unopened letter addressed to nobody, and the shadow I lost in April.”' },
+    { tag: 'Weird Ecology', prompt: 'Strange translucent birds begin nesting in abandoned radio towers—and whenever they sing, nearby radios broadcast conversations from parallel timelines.' },
+    { tag: 'Alchemical', prompt: 'A botanist cultivates flowers that bloom only when someone tells a secret nearby. One morning, she walks into the greenhouse and finds every single petal has turned pitch black.' },
+    { tag: 'Mythic Crossroads', prompt: 'Two travelers meet at a desert crossroads where a rusted vending machine dispenses bottled minutes from random afternoons in history. They only have enough coin for one.' },
+    { tag: 'Abstract POV', prompt: 'Write from the perspective of a color that disappeared from the world a century ago, suddenly rediscovered in the glaze of a cracked teacup.' }
+  ];
+
+  const HISTORY_ARTICLES = [
+    {
+      era: '1667 · Spice Trade',
+      region: 'Banda Islands & New York',
+      title: 'When the Dutch Traded Manhattan for a Tiny Nutmeg Island',
+      body: 'In the 17th century, nutmeg grew in only one place on Earth: the tiny Banda Islands in present-day Indonesia. Worth more than gold by weight, the Dutch prized the 3-kilometer-wide island of Run so fiercely that in the 1667 Treaty of Breda, they gave up New Amsterdam (modern Manhattan) to the British just to keep a monopoly on Run.',
+      url: 'https://en.wikipedia.org/wiki/Run_(island)'
+    },
+    {
+      era: '1816 · Climate History',
+      region: 'Indonesia → Global',
+      title: 'The Year Without a Summer (and How a Volcano Birthed Frankenstein)',
+      body: 'When Mount Tambora in Indonesia erupted in 1815—the largest eruption in recorded history—ash veils cooled the entire planet. In 1816, snow fell in New England in June and Europe endured relentless gloom. Trapped indoors by stormy skies in Geneva, 18-year-old Mary Shelley wrote Frankenstein.',
+      url: 'https://en.wikipedia.org/wiki/Year_Without_a_Summer'
+    },
+    {
+      era: '1405–1433 · Maritime Era',
+      region: 'Indian Ocean',
+      title: 'Zheng He’s Giant Treasure Fleet',
+      body: 'Decades before Columbus crossed the Atlantic, Ming admiral Zheng He led seven colossal voyages across Southeast Asia, India, Arabia, and East Africa. His fleet carried hundreds of ships, tens of thousands of sailors, diplomats, and even brought back a giraffe from East Africa to the emperor’s court.',
+      url: 'https://en.wikipedia.org/wiki/Ming_treasure_voyages'
+    },
+    {
+      era: 'c. 100 BCE · Ancient Tech',
+      region: 'Aegean Sea, Greece',
+      title: 'The Antikythera Mechanism: A 2,000-Year-Old Analog Computer',
+      body: 'Pulled from a Roman-era shipwreck by sponge divers in 1901, this corroded lump of bronze turned out to contain over 30 precision-cut interlocking gears. Ancient Greek astronomers used it to predict eclipses, track planetary orbits, and even count down the four-year cycle of the Olympic Games.',
+      url: 'https://en.wikipedia.org/wiki/Antikythera_mechanism'
+    },
+    {
+      era: '14th–16th c. · Scholarship',
+      region: 'Timbuktu, Mali',
+      title: 'The Desert Libraries of Timbuktu',
+      body: 'Sitting at the crossroads of Saharan salt and gold routes, Timbuktu became a powerhouse of astronomy, law, poetry, and medicine—housing hundreds of thousands of handwritten manuscripts. Families guarded these books for centuries, and in 2012–2013 librarians secretly smuggled them out in metal trunks to save them.',
+      url: 'https://en.wikipedia.org/wiki/Timbuktu_Manuscripts'
+    },
+    {
+      era: '1518 · Unsolved Mystery',
+      region: 'Strasbourg, Alsace',
+      title: 'The Strange Dancing Plague of 1518',
+      body: 'In July 1518, a woman named Frau Troffea stepped into a street in Strasbourg and began dancing nonstop for days. Within a month, hundreds of townspeople joined her in an exhausted trance. Authorities even hired musicians hoping they would dance it out—a bizarre episode historians now link to extreme famine and stress-induced mass psychogenic illness.',
+      url: 'https://en.wikipedia.org/wiki/Dancing_plague_of_1518'
+    },
+    {
+      era: 'c. 1200 BCE · Ancient World',
+      region: 'Eastern Mediterranean',
+      title: 'The Late Bronze Age Collapse',
+      body: 'Within a single human lifetime around 1200 BCE, a deeply interconnected network of empires—Mycenaean Greece, the Hittites, and trading cities like Ugarit—collapsed almost simultaneously. Clay tablets baked hard by burning palaces preserve frantic final letters begging neighboring kings for grain and ships that never arrived.',
+      url: 'https://en.wikipedia.org/wiki/Late_Bronze_Age_collapse'
+    },
+    {
+      era: '14th c. · Silk Road',
+      region: 'Central Asia & Persia',
+      title: 'Caravanserais: The Ancient Roadside Inns That Wired Eurasia',
+      body: 'Spaced roughly one day’s camel walk apart (about 30 km) across deserts and mountain passes, fortified caravanserais offered free lodging, water, bathhouses, and stables for travelers. Inside their courtyards, merchants from China, Persia, India, and Venice swapped not only silk and spices, but languages, chess, paper, and recipes.',
+      url: 'https://en.wikipedia.org/wiki/Caravanserai'
+    },
+    {
+      era: '1932 · Absurd History',
+      region: 'Western Australia',
+      title: 'The Great Emu War of 1932',
+      body: 'When 20,000 migrating emus began flattening wheat crops in Western Australia, the government deployed soldiers armed with Lewis machine guns to stop them. The birds proved astonishingly fast, split into tiny guerrilla-like groups, and outmaneuvered the troops—leading the military to withdraw and declare the emus the unofficial winners.',
+      url: 'https://en.wikipedia.org/wiki/Emu_War'
+    },
+    {
+      era: '1858 · Urban History',
+      region: 'London, England',
+      title: 'The Great Stink That Built Modern Underground Sewers',
+      body: 'During a sweltering London summer in 1858, the sewage-choked River Thames smelled so unbearable that Parliament soaked its curtains in chloride of lime just to breathe. Within 18 days they funded Joseph Bazalgette’s vast brick sewer embankments—engineering that eradicated cholera outbreaks and still serves London today.',
+      url: 'https://en.wikipedia.org/wiki/Great_Stink'
+    },
+    {
+      era: '2015–16 · Sports Miracle',
+      region: 'Leicester, England',
+      title: 'Leicester City’s 5,000-to-1 Premier League Miracle',
+      body: 'Barely escaping relegation the year before, bookmakers gave Leicester City 5,000-to-1 odds—the same odds as Elvis being found alive. Powered by relentless counter-attacking, N’Golo Kanté’s tireless midfield cover, and Jamie Vardy’s record goal streak, the tiny underdog squad shocked world football and lifted the title.',
+      url: 'https://en.wikipedia.org/wiki/2015%E2%80%9316_Leicester_City_F.C._season'
+    },
+    {
+      era: '1904 · Wild Sports History',
+      region: 'St. Louis, USA',
+      title: 'The 1904 Olympic Marathon: The Most Chaotic Race Ever Run',
+      body: 'Run in blistering heat on dusty unpaved roads with only one water stop, the 1904 Olympic marathon descended into pure comedy: one runner took a nap in an orchard after eating rotten apples, another was chased a mile off course by wild dogs, one hitched a ride in a car for 11 miles, and the eventual winner was fed raw eggs and brandy along the route.',
+      url: 'https://en.wikipedia.org/wiki/Athletics_at_the_1904_Summer_Olympics_%E2%80%93_Men%27s_marathon'
+    }
+  ];
+
+  const NICHE_FACTS = [
+    {
+      kind: 'Geography',
+      lat: 51.443, lon: 4.931, zoom: 13,
+      title: 'The Town Split Across Living Rooms',
+      fact: 'In Baarle-Hertog / Baarle-Nassau, the border between Belgium and the Netherlands is a jigsaw of 26 tiny enclaves. White crosses painted on sidewalks run straight through cafés and houses—your nationality depends on which side your front door sits on.',
+      url: 'https://en.wikipedia.org/wiki/Baarle'
+    },
+    {
+      kind: 'Geography',
+      lat: 65.77, lon: -168.98, zoom: 10,
+      title: 'Tomorrow Island & Yesterday Island',
+      fact: 'Big Diomede (Russia) and Little Diomede (USA) sit just 3.8 km apart in the Bering Strait—yet the International Date Line runs between them, putting them 21 hours apart. In winter, an ice bridge forms so you could theoretically walk from today into tomorrow.',
+      url: 'https://en.wikipedia.org/wiki/Diomede_Islands'
+    },
+    {
+      kind: 'History & Geography',
+      lat: 43.343, lon: -1.765, zoom: 15,
+      title: 'The Island That Changes Countries Every 6 Months',
+      fact: 'Pheasant Island, sitting in the Bidasoa River between France and Spain, is the world’s smallest condominium: it officially belongs to Spain from February to July, and to France from August to January—and has swapped hands over 700 times since 1659.',
+      url: 'https://en.wikipedia.org/wiki/Pheasant_Island'
+    },
+    {
+      kind: 'Geography',
+      lat: 21.87, lon: 33.74, zoom: 8,
+      title: 'Bir Tawil: The Land Nobody Wants',
+      fact: 'Between Egypt and Sudan lies a 2,060 km² trapezoid of desert called Bir Tawil that neither country claims, because claiming it would mean giving up rights to the much larger, coastal Halaib Triangle nearby.',
+      url: 'https://en.wikipedia.org/wiki/Bir_Tawil'
+    },
+    {
+      kind: 'History',
+      lat: 49.916, lon: -6.312, zoom: 10,
+      title: 'The 335-Year War With Zero Casualties',
+      fact: 'During the English Civil War in 1651, the Dutch Republic declared war on the Isles of Scilly off Cornwall—and then everyone forgot to sign a peace treaty. Historians rediscovered the technical state of war and peace was finally signed in 1986, without a single shot ever fired.',
+      url: 'https://en.wikipedia.org/wiki/Three_Hundred_and_Thirty_Five_Years%27_War'
+    },
+    {
+      kind: 'Geography',
+      lat: -48.876, lon: -123.393, zoom: 3,
+      title: 'Point Nemo: Closer to Astronauts Than Land',
+      fact: 'Point Nemo in the South Pacific is the Oceanic Pole of Inaccessibility—2,688 km from the nearest tiny island. Whenever the International Space Station passes overhead (400 km up), astronauts in space are over six times closer than any human on land.',
+      url: 'https://en.wikipedia.org/wiki/Pole_of_inaccessibility#Oceanic_pole_of_inaccessibility'
+    },
+    {
+      kind: 'History',
+      lat: 49.75, lon: 6.64, zoom: 7,
+      title: 'The Mysterious Roman Dodecahedrons',
+      fact: 'Over 100 hollow bronze 12-sided objects with circular holes and little knobs on every corner have been unearthed across Roman Northern Europe. Not a single ancient Roman text mentions them, and archaeologists still debate whether they were survey tools, knitting gauges, or ritual items.',
+      url: 'https://en.wikipedia.org/wiki/Roman_dodecahedron'
+    },
+    {
+      kind: 'Geography',
+      lat: 21.124, lon: -11.402, zoom: 10,
+      title: 'The Eye of the Sahara',
+      fact: 'In Mauritania’s desert sits the Richat Structure—a 40-kilometer-wide bullseye of concentric rock rings formed by geological uplift and erosion. It’s so vivid from orbit that early Gemini astronauts used it as a visual landmark.',
+      url: 'https://en.wikipedia.org/wiki/Richat_Structure'
+    },
+    {
+      kind: 'History & Geography',
+      lat: -18.478, lon: -70.312, zoom: 8,
+      title: 'Mummies Older Than Egypt in Earth’s Driest Desert',
+      fact: 'Parts of Chile’s Atacama Desert haven’t recorded measurable rain in centuries—yet around 5050 BCE, the Chinchorro people living along its coast were already creating artificial mummies roughly 2,000 years before Egypt’s earliest pharaohs.',
+      url: 'https://en.wikipedia.org/wiki/Chinchorro_mummies'
+    },
+    {
+      kind: 'Geography',
+      lat: 53.55, lon: 108.16, zoom: 6,
+      title: 'Lake Baikal’s Freshwater Seals',
+      fact: 'Siberia’s Lake Baikal is the oldest (25 million years) and deepest (1,642 m) lake on Earth, holding about 20% of the planet’s unfrozen surface fresh water—and it’s home to the nerpa, the only exclusively freshwater seal species in the world.',
+      url: 'https://en.wikipedia.org/wiki/Lake_Baikal'
+    },
+    {
+      kind: 'History',
+      lat: 30.962, lon: 46.103, zoom: 12,
+      title: 'The Ancient Babylonian Customer Complaint Tablet',
+      fact: 'Carved in cuneiform around 1750 BCE in Ur, the complaint tablet to Ea-nāṣir is the oldest known customer review: a buyer named Nanni furiously scolded merchant Ea-nāṣir for delivering sub-standard copper ingots and treating his messenger rudely.',
+      url: 'https://en.wikipedia.org/wiki/Complaint_tablet_to_Ea-n%C4%81%E1%B9%A3ir'
+    },
+    {
+      kind: 'Geography',
+      lat: 14.009, lon: 120.996, zoom: 13,
+      title: 'An Island Inside a Lake on an Island Inside a Lake',
+      fact: 'Vulcan Point in the Philippines (and a tiny unnamed islet in Canada’s Victoria Island) are famous "recursive islands"—an island sitting inside a crater lake, which itself sits on an island, inside a larger lake, on a larger island.',
+      url: 'https://en.wikipedia.org/wiki/Recursive_islands_and_lakes'
+    }
+  ];
+
+  const UNIQUE_ARTICLES = [
+    {
+      topic: 'Biology & Design',
+      source: 'Atelier Curated',
+      title: 'How a Brainless Slime Mold Redesigned the Tokyo Subway System',
+      body: 'In 2010, Japanese researchers placed oat flakes on a map matching Tokyo’s major train stations and let a yellow slime mold (Physarum polycephalum) grow across them. Without a brain or blueprint, the organism pruned inefficient routes and built a nutrient web almost identical in efficiency and resilience to Tokyo’s actual rail network.',
+      url: 'https://en.wikipedia.org/wiki/Physarum_polycephalum'
+    },
+    {
+      topic: 'Music & Brain Science',
+      source: 'Atelier Curated',
+      title: 'Frisson: Why Certain Songs Literally Give You Goosebumps',
+      body: 'Only around half to two-thirds of people regularly experience "frisson"—that electric shiver down the spine when a chord resolves unexpectedly or a solo swells. Brain scans show it triggers a tiny flood of dopamine at the exact split-second your brain’s prediction gets lovingly surprised.',
+      url: 'https://en.wikipedia.org/wiki/Frisson'
+    },
+    {
+      topic: 'Craft & Philosophy',
+      source: 'Atelier Curated',
+      title: 'Kintsugi: Treating Breakage as Part of an Object’s Story',
+      body: 'Instead of hiding cracks in broken pottery, Japanese kintsugi artisans mend them with tree lacquer dusted in powdered gold or silver. The repaired bowl isn’t pretending it never broke—its golden seams make its survival and history the very thing that makes it priceless.',
+      url: 'https://en.wikipedia.org/wiki/Kintsugi'
+    },
+    {
+      topic: 'Psychology & Everyday Life',
+      source: 'Atelier Curated',
+      title: 'The Coffee Shop Effect: Why Moderate Ambient Chatter Sparks Ideas',
+      body: 'Studies show that dead silence can actually make creative brainstorming stiffer, while gentle background noise around 70 decibels (the exact hum of a busy café) adds just enough processing friction to nudge your mind into more abstract, associative thinking.',
+      url: 'https://en.wikipedia.org/wiki/Coffeehouse'
+    },
+    {
+      topic: 'Unsolved Mysteries',
+      source: 'Atelier Curated',
+      title: 'The Voynich Manuscript: A 600-Year-Old Book Nobody Can Read',
+      body: 'Carbon-dated to early 1400s Italy, this 240-page illustrated codex is filled with unfamiliar plants, astrological wheels, and flowing handwriting in an unknown script. Even world-class World War II cryptographers and modern AI models haven’t cracked whether it’s an extinct language, an elaborate cipher, or medieval art.',
+      url: 'https://en.wikipedia.org/wiki/Voynich_manuscript'
+    },
+    {
+      topic: 'Nature & Senses',
+      source: 'Atelier Curated',
+      title: 'How Migrating Birds Literally "See" Earth’s Magnetic Field',
+      body: 'Scientists have uncovered evidence that cryptochrome proteins inside the eyes of robins and pigeons undergo quantum-level chemical reactions sensitive to magnetism—meaning migrating birds may perceive Earth’s magnetic field as a faint shifting glow layered over the landscape.',
+      url: 'https://en.wikipedia.org/wiki/Magnetoreception'
+    },
+    {
+      topic: 'Literature & Math',
+      source: 'Atelier Curated',
+      title: 'The Library of Babel: A Universe Containing Every Possible Book',
+      body: 'In Jorge Luis Borges’ famous 1941 story, the universe is an infinite honeycomb of hexagonal rooms holding every possible 410-page combination of letters. Almost every book is gibberish—yet hidden somewhere inside sits the exact biography of your life and every book that will ever be written.',
+      url: 'https://en.wikipedia.org/wiki/The_Library_of_Babel'
+    },
+    {
+      topic: 'Game Design & Space',
+      source: 'Atelier Curated',
+      title: 'Why Cozy Video Game Towns Feel So Comforting to Explore',
+      body: 'Architectural designers point out that beloved game towns (from Pelican Town to Traverse Town) use "human-scale" urban planning: walkable alleys, warm pooled lighting, clear landmarks, distinct ambient audio per corner, and zero car traffic—spaces our brains instinctively read as safe and curious.',
+      url: 'https://en.wikipedia.org/wiki/Level_design'
+    }
+  ];
+
+  const ABSTRACT_SUBJECTS = [
+    'An insomniac cartographer', 'A retired clockmaker', 'Two quiet lighthouse keepers', 'A night-shift ferry conductor',
+    'A collector of extinct colors', 'A stray translator of bird songs', 'A rain-soaked street photographer', 'An apprentice archivist',
+    'A ghost who forgot what century it is', 'A tea brewer who remembers tomorrow'
+  ];
+  const ABSTRACT_PHENOMENA = [
+    'discovers that every shadow in the district arrives five seconds late',
+    'finds a staircase behind a vending machine that descends into an upside-down harbor',
+    'hears a radio broadcast repeating the exact thoughts of everyone asleep on the block',
+    'realizes the rain falling tonight is carrying tiny fragments of unwritten letters',
+    'uncovers a brass compass that spins toward lost childhood summers',
+    'notices that every clock in the neighborhood skips the same three minutes at dusk',
+    'buys a secondhand cassette tape that plays ambient sounds from a city that never existed',
+    'watches the ocean horizon briefly reflect a skyline made of stained glass'
+  ];
+  const ABSTRACT_TWISTS = [
+    '—and the only witness insists it has always been this way.',
+    '—except one person in the room starts quietly erasing the evidence.',
+    '—and someone leaves a warm cup of tea beside it with your name on the saucer.',
+    '—until a stranger asks to trade a single memory for the secret.',
+    '—forcing them to decide whether to map it or let it vanish by sunrise.',
+    '—and the phenomenon only responds when somebody tells an honest confession.'
+  ];
+
+  function generateAbstractRemix() {
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    return {
+      tag: '🎰 Abstract Remix',
+      prompt: `${pick(ABSTRACT_SUBJECTS)} ${pick(ABSTRACT_PHENOMENA)} ${pick(ABSTRACT_TWISTS)}`
+    };
+  }
+
+  function daySeed() {
+    const s = S.todayISO();
+    let hash = 0;
+    for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+    return hash;
+  }
+
+  // Runtime cache for live API fetches
+  const feedState = {
+    loaded: false,
+    loading: false,
+    newsLive: false,
+    historyLive: false,
+    triviaLive: false,
+    factLive: false,
+    news: FALLBACK_NEWS.slice(),
+    history: FALLBACK_HISTORY.slice(),
+    triviaList: FALLBACK_TRIVIA.slice(),
+    triviaIndex: 0,
+    triviaSelected: null,
+    triviaCategory: 'any',
+    customFeedItems: {}, // feedId -> items[]
+    linkCategory: 'All',
+    newsFilter: 'All',
+    newsSubTab: 'headlines', // 'headlines' | 'radar' | 'trivia' | 'rss' | 'links'
+    radarTopic: '',
+    radarLang: 'en', // 'en' | 'id'
+    radarCache: {}, // key -> { loading, items, error }
+    musicIndex: daySeed() % MUSIC_RECS.length,
+    movieIndex: daySeed() % MOVIE_RECS.length,
+    factIndex: daySeed() % FUN_FACTS.length,
+    promptIndex: daySeed() % WRITING_PROMPTS.length,
+    articleIndex: daySeed() % HISTORY_ARTICLES.length,
+    nicheIndex: daySeed() % NICHE_FACTS.length,
+    uniqueIndex: daySeed() % UNIQUE_ARTICLES.length,
+    uniquePool: UNIQUE_ARTICLES.slice(),
+    showGeoMap: true,
+    remixedPrompt: null,
+    writingDraft: '',
+    liveFactText: null
+  };
+
+  function decodeEntities(str) {
+    const el = document.createElement('textarea');
+    el.innerHTML = str || '';
+    return el.value;
+  }
+
+  function shuffle(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  async function fetchWithTimeout(url, ms = 6500) {
+    const ctrl = new AbortController();
+    const id = setTimeout(() => ctrl.abort(), ms);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } finally {
+      clearTimeout(id);
+    }
+  }
+
+  function stripHTMLTags(html) {
+    const doc = new DOMParser().parseFromString(html || '', 'text/html');
+    return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  async function fetchRssFeed(rssUrl, limit = 5) {
+    // Prefer local Python RSS bridge when served via server.py (zero rate-limit!)
+    if (location.protocol === 'http:' || location.protocol === 'https:') {
+      try {
+        const local = await fetchWithTimeout(`/api/rss?url=${encodeURIComponent(rssUrl)}&limit=${limit}`, 7500);
+        if (local && Array.isArray(local.items) && local.items.length) return local.items;
+      } catch {}
+    }
+    const pub = await fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`, 7500);
+    return (pub?.items || []).slice(0, limit).map((it) => ({
+      title: it.title,
+      url: it.link,
+      snippet: stripHTMLTags(it.description).slice(0, 180)
+    }));
+  }
+
+  async function loadLiveFeeds(force = false) {
+    if (feedState.loading) return;
+    if (feedState.loaded && !force) return;
+    feedState.loading = true;
+
+    const now = new Date();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+
+    const [bbcRes, bbcFootRes, nbaRes, mmaRes, hltvRes, bbcIdRes, tempoIdRes, atlasRes, quantaRes, spaceRes, hnRes, histRes, triviaRes, factRes] = await Promise.allSettled([
+      fetchRssFeed('https://feeds.bbci.co.uk/news/world/rss.xml', 4),
+      fetchRssFeed('https://feeds.bbci.co.uk/sport/football/rss.xml', 3),
+      fetchRssFeed('https://www.espn.com/espn/rss/nba/news', 2),
+      fetchRssFeed('https://www.espn.com/espn/rss/mma/news', 2),
+      fetchRssFeed('https://www.hltv.org/rss/news', 2),
+      fetchRssFeed('https://feeds.bbci.co.uk/indonesia/rss.xml', 3),
+      fetchRssFeed('https://rss.tempo.co/nasional', 3),
+      fetchRssFeed('https://www.atlasobscura.com/feeds/latest', 4),
+      fetchRssFeed('https://www.quantamagazine.org/feed/', 3),
+      fetchWithTimeout('https://api.spaceflightnewsapi.net/v4/articles/?limit=3'),
+      fetchWithTimeout('https://hacker-news.firebaseio.com/v0/topstories.json').then(async (ids) => {
+        const top = (ids || []).slice(0, 3);
+        const items = await Promise.all(
+          top.map((id) => fetchWithTimeout(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, 4500).catch(() => null))
+        );
+        return items.filter((x) => x && x.title);
+      }),
+      fetchWithTimeout(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/${mm}/${dd}`),
+      fetchWithTimeout('https://opentdb.com/api.php?amount=6&type=multiple'),
+      fetchWithTimeout('https://uselessfacts.jsph.pl/api/v2/facts/today?language=en')
+    ]);
+
+    // 1. Short Daily News — English World/Science/Tech/Sports first, then 🇮🇩 Indonesia
+    const combinedNews = [];
+    if (bbcRes.status === 'fulfilled' && Array.isArray(bbcRes.value)) {
+      bbcRes.value.forEach((item) => {
+        combinedNews.push({ title: item.title, summary: item.snippet || '', source: 'BBC World', url: item.url, tag: 'World' });
+      });
+    }
+    if (spaceRes.status === 'fulfilled' && Array.isArray(spaceRes.value?.results)) {
+      spaceRes.value.results.forEach((a) => {
+        combinedNews.push({
+          title: a.title,
+          summary: (a.summary || '').slice(0, 175) + ((a.summary || '').length > 175 ? '…' : ''),
+          source: a.news_site || 'Space & Science',
+          url: a.url,
+          tag: 'Science'
+        });
+      });
+    }
+    if (hnRes.status === 'fulfilled' && Array.isArray(hnRes.value)) {
+      hnRes.value.forEach((item) => {
+        const link = item.url || `https://news.ycombinator.com/item?id=${item.id}`;
+        let host = 'Hacker News';
+        try { host = new URL(link).hostname.replace(/^www\./, ''); } catch {}
+        combinedNews.push({
+          title: item.title,
+          summary: `${item.score || 0} points · ${item.descendants || 0} comments on Hacker News.`,
+          source: host,
+          url: link,
+          tag: 'Tech'
+        });
+      });
+    }
+    const pushSports = (res, src, sportSub) => {
+      if (res.status === 'fulfilled' && Array.isArray(res.value)) {
+        res.value.forEach((item) => {
+          combinedNews.push({ title: item.title, summary: item.snippet || '', source: `${src} · ${sportSub}`, url: item.url, tag: '⚽ Sports' });
+        });
+      }
+    };
+    pushSports(bbcFootRes, 'BBC Football', 'Soccer');
+    pushSports(nbaRes, 'ESPN', 'NBA');
+    pushSports(mmaRes, 'ESPN', 'MMA');
+    pushSports(hltvRes, 'HLTV', 'Esports');
+
+    if (bbcIdRes.status === 'fulfilled' && Array.isArray(bbcIdRes.value)) {
+      bbcIdRes.value.forEach((item) => {
+        combinedNews.push({ title: item.title, summary: item.snippet || '', source: 'BBC Indonesia', url: item.url, tag: '🇮🇩 Indonesia' });
+      });
+    }
+    if (tempoIdRes.status === 'fulfilled' && Array.isArray(tempoIdRes.value)) {
+      tempoIdRes.value.forEach((item) => {
+        combinedNews.push({ title: item.title, summary: item.snippet || '', source: 'Tempo.co', url: item.url, tag: '🇮🇩 Indonesia' });
+      });
+    }
+    if (combinedNews.length > 0) {
+      feedState.news = combinedNews;
+      feedState.newsLive = true;
+    }
+
+    // Merge live Atlas Obscura & Quanta Magazine essays into Unique Articles pool!
+    const liveUnique = [];
+    if (atlasRes.status === 'fulfilled' && Array.isArray(atlasRes.value)) {
+      atlasRes.value.forEach((it) => {
+        liveUnique.push({ topic: 'Hidden Wonders', source: 'Atlas Obscura · Live', title: it.title, body: it.snippet || 'Discover a strange and fascinating corner of the world.', url: it.url });
+      });
+    }
+    if (quantaRes.status === 'fulfilled' && Array.isArray(quantaRes.value)) {
+      quantaRes.value.forEach((it) => {
+        liveUnique.push({ topic: 'Deep Science', source: 'Quanta Magazine · Live', title: it.title, body: it.snippet || 'Mind-stretching ideas across math, physics, and biology.', url: it.url });
+      });
+    }
+    feedState.uniquePool = [...liveUnique, ...UNIQUE_ARTICLES];
+
+    // 2. On This Day in History (Wikipedia REST API)
+    if (histRes.status === 'fulfilled' && Array.isArray(histRes.value?.selected) && histRes.value.selected.length) {
+      const picks = histRes.value.selected.slice(0, 6).map((ev) => {
+        const page = ev.pages && ev.pages[0];
+        return {
+          year: String(ev.year),
+          text: ev.text,
+          url: page?.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${mm}_${dd}`,
+          label: page?.titles?.normalized || 'Read on Wikipedia'
+        };
+      });
+      feedState.history = picks;
+      feedState.historyLive = true;
+    }
+
+    // 3. Daily Trivia (Open Trivia DB)
+    if (triviaRes.status === 'fulfilled' && Array.isArray(triviaRes.value?.results) && triviaRes.value.results.length) {
+      const liveTrivia = triviaRes.value.results.map((q) => {
+        const correct = decodeEntities(q.correct_answer);
+        const choices = shuffle([correct, ...q.incorrect_answers.map(decodeEntities)]);
+        return {
+          category: decodeEntities(q.category),
+          difficulty: q.difficulty || 'medium',
+          question: decodeEntities(q.question),
+          correct,
+          choices
+        };
+      });
+      feedState.triviaList = liveTrivia;
+      feedState.triviaIndex = 0;
+      feedState.triviaSelected = null;
+      feedState.triviaLive = true;
+    }
+
+    // 4. Daily Fun Fact (Useless Facts API)
+    if (factRes.status === 'fulfilled' && factRes.value?.text) {
+      feedState.liveFactText = factRes.value.text;
+      feedState.factLive = true;
+    }
+
+    feedState.loaded = true;
+    feedState.loading = false;
+
+    // Re-render current active view cleanly
+    if (window.AtelierUI && typeof window.AtelierUI.refreshCurrentView === 'function') {
+      window.AtelierUI.refreshCurrentView();
+    }
+  }
+
+  function sendToSparks(text, source, medium = 'Writing') {
+    S.mutate((s) => {
+      s.sparks.unshift({
+        id: S.uid('spk'),
+        text,
+        medium,
+        source,
+        date: S.todayISO()
+      });
+    });
+    if (window.AtelierUI) {
+      window.AtelierUI.toast(`Saved to Creative Studio Sparks!`);
+    }
+  }
+
+  function getRandomVibeCombo() {
+    return {
+      music: MUSIC_RECS[Math.floor(Math.random() * MUSIC_RECS.length)],
+      movie: MOVIE_RECS[Math.floor(Math.random() * MOVIE_RECS.length)]
+    };
+  }
+
+  function heartBtnHTML(key, id) {
+    const saved = S.isScrapbooked(key);
+    return `<button class="btn btn-xs heart-btn ${saved ? 'is-saved' : ''}" id="${id}" title="${saved ? 'Saved in Scrapbook' : 'Save to Scrapbook'}">${saved ? '♥ Saved' : '♡ Save'}</button>`;
+  }
+
+  function osmEmbedUrl(lat, lon, zoom = 8) {
+    const delta = 180 / Math.pow(2, zoom);
+    const left = Math.max(-180, lon - delta);
+    const right = Math.min(180, lon + delta);
+    const bottom = Math.max(-85, lat - delta * 0.55);
+    const top = Math.min(85, lat + delta * 0.55);
+    return `https://www.openstreetmap.org/export/embed.html?bbox=${left.toFixed(4)},${bottom.toFixed(4)},${right.toFixed(4)},${top.toFixed(4)}&layer=mapnik&marker=${lat.toFixed(4)},${lon.toFixed(4)}`;
+  }
+
+  function renderUniqueArticleCard(prefix = 'dash') {
+    const pool = feedState.uniquePool.length ? feedState.uniquePool : UNIQUE_ARTICLES;
+    const u = pool[feedState.uniqueIndex % pool.length];
+    return `
+      <article class="item-card pick-unique">
+        <span class="washi-tape tape-mind" aria-hidden="true"></span>
+        <div class="item-top" style="align-items:center;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="pill pill-mind">🌀 Unique Read About Anything</span>
+            <span class="pill pill-culture">${esc(u.topic)}</span>
+            <span class="pill">${esc(u.source)}</span>
+          </div>
+          <button type="button" class="btn btn-xs" id="${prefix}-roll-unique">🎲 Surprise Me</button>
+        </div>
+        <h3 class="item-title" style="font-size:18.5px;">${esc(u.title)}</h3>
+        <p class="item-note" style="color:var(--text);font-size:14px;line-height:1.65;">${esc(u.body)}</p>
+        <div class="item-footer">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-xs" id="${prefix}-read-unique">📖 Read Here</button>
+            <a class="ext-link-sm" href="${esc(u.url)}" target="_blank" rel="noopener noreferrer">Original ↗</a>
+            ${T ? T.renderStarsHTML({ key: 'unique:' + u.title, kind: 'Unique Read', title: u.title, tags: [u.topic, u.source], url: u.url }) : ''}
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${heartBtnHTML('unique:' + u.title, `${prefix}-heart-unique`)}
+            <button type="button" class="btn btn-xs" id="${prefix}-discuss-unique">💬 Discuss</button>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function bindUniqueArticleCard(scopeEl, prefix, rerenderFn) {
+    const pool = feedState.uniquePool.length ? feedState.uniquePool : UNIQUE_ARTICLES;
+    const u = pool[feedState.uniqueIndex % pool.length];
+    const readBtn = scopeEl.querySelector(`#${prefix}-read-unique`);
+    if (readBtn) {
+      readBtn.addEventListener('click', () => {
+        if (window.AtelierReader) window.AtelierReader.open(u.url, u.title, u.body);
+      });
+    }
+    const rollBtn = scopeEl.querySelector(`#${prefix}-roll-unique`);
+    if (rollBtn) {
+      rollBtn.addEventListener('click', () => {
+        feedState.uniqueIndex = T
+          ? T.pickSmartNextIndex(pool, feedState.uniqueIndex, (x) => [x.topic, x.source], (x) => 'unique:' + x.title, 'Unique Read')
+          : (feedState.uniqueIndex + 1) % pool.length;
+        rerenderFn();
+      });
+    }
+    const heartBtn = scopeEl.querySelector(`#${prefix}-heart-unique`);
+    if (heartBtn) {
+      heartBtn.addEventListener('click', () => {
+        const added = S.toggleScrapbook({ key: 'unique:' + u.title, kind: 'Unique Read', title: u.title, subtitle: `${u.topic} · ${u.source}`, body: u.body, url: u.url });
+        window.AtelierUI.toast(added ? 'Saved to Scrapbook ♥' : 'Removed from Scrapbook');
+      });
+    }
+    const discBtn = scopeEl.querySelector(`#${prefix}-discuss-unique`);
+    if (discBtn) {
+      discBtn.addEventListener('click', () => {
+        if (window.AtelierBubble) {
+          window.AtelierBubble.openWithPrompt(`Let's discuss this fascinating article: "${u.title}" (${u.topic}). ${u.body}`);
+        }
+      });
+    }
+  }
+
+  function getFilteredNews(limit = null) {
+    const list = feedState.news.slice();
+    let out;
+    if (feedState.newsFilter === 'For You') {
+      out = list.sort((a, b) => (T ? T.scoreNewsItem(b) - T.scoreNewsItem(a) : 0));
+    } else if (feedState.newsFilter === 'All') {
+      out = list;
+    } else {
+      out = list.filter((n) => n.tag === feedState.newsFilter);
+    }
+    return limit ? out.slice(0, limit) : out;
+  }
+
+  /* -------------------------------------------------------
+     COMPACT DAILY NEWS HEADLINE STRIP + DISCUSS NEWS BAR
+     ------------------------------------------------------- */
+  function renderDailyNewsStrip(hostEl) {
+    if (!hostEl) return;
+    if (!feedState.loaded && !feedState.loading) loadLiveFeeds(false);
+
+    const tags = ['All', 'For You', ...Array.from(new Set(feedState.news.map((n) => n.tag || 'World')))];
+    const filtered = getFilteredNews(4);
+
+    hostEl.innerHTML = `
+      <div class="news-strip-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="pill pill-wealth">🗞 Daily News · ${S.prettyDate()}</span>
+            ${tags.map((tg) => `<button type="button" class="filter-chip ${feedState.newsFilter === tg ? 'active' : ''}" data-strip-tag="${esc(tg)}" style="padding:3px 10px;font-size:11.5px;">${tg === 'For You' ? '★ For You' : esc(tg)}</button>`).join('')}
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-ghost btn-xs" id="strip-refresh-news" ${feedState.loading ? 'disabled' : ''}>${feedState.loading ? 'Syncing…' : '↻ Refresh'}</button>
+            <button type="button" class="btn btn-xs" id="strip-open-paper">Full Paper →</button>
+          </div>
+        </div>
+        <div class="grid-2" style="gap:10px;">
+          ${filtered.map((n, i) => {
+            const matchScore = T ? T.scoreNewsItem(n) : 0;
+            return `
+              <div class="news-mini-row">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+                    <span class="pill ${n.tag === 'World' ? 'pill-wealth' : n.tag === 'Regional' ? 'pill-craft' : n.tag === 'Science' ? 'pill-body' : 'pill-mind'}" style="font-size:10.5px;padding:1px 8px;">${esc(n.tag)} · ${esc(n.source)}</span>
+                    ${matchScore >= 1.5 ? '<span class="pill pill-craft" style="font-size:10px;padding:1px 7px;">★ Matches your taste</span>' : ''}
+                  </div>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="btn btn-ghost btn-xs" data-strip-read="${i}" title="Read ad-free right here">📖 Read</button>
+                    <button type="button" class="btn btn-ghost btn-xs" data-strip-discuss="${i}" title="Discuss this story in the Bubble">💬 Discuss</button>
+                  </div>
+                </div>
+                <a class="ext-link" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer" style="font-size:14px;">${esc(n.title)} ↗</a>
+                <p class="item-note" style="font-size:12px;">${esc(n.summary)}</p>
+                <div style="margin-top:auto;padding-top:4px;">
+                  ${T ? T.renderStarsHTML({ key: 'news:' + n.title, kind: 'News', title: n.title, tags: [n.tag, n.source], url: n.url }) : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <!-- Direct Ask & Discuss Today's News Bar -->
+        <form id="form-discuss-news" class="news-discuss-bar">
+          <input class="input" name="q" placeholder="💬 Ask a question or discuss today’s news (e.g., Explain the AI chip news simply, what’s the context?)..." style="flex:1;padding:7px 12px;" required />
+          <button class="btn btn-primary btn-xs" type="submit">Ask &amp; Discuss</button>
+        </form>
+      </div>
+    `;
+
+    if (T) T.bindStarBars(hostEl);
+
+    hostEl.querySelectorAll('[data-strip-tag]').forEach((b) => {
+      b.addEventListener('click', () => {
+        feedState.newsFilter = b.dataset.stripTag;
+        renderDailyNewsStrip(hostEl);
+      });
+    });
+    hostEl.querySelectorAll('[data-strip-read]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const story = filtered[Number(b.dataset.stripRead)];
+        if (story && window.AtelierReader) window.AtelierReader.open(story.url, story.title, story.summary);
+      });
+    });
+    hostEl.querySelectorAll('[data-strip-discuss]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const story = filtered[Number(b.dataset.stripDiscuss)];
+        if (story && window.AtelierBubble) {
+          window.AtelierBubble.openWithPrompt(`Let's discuss this news story (${story.source}): "${story.title}". Summary: ${story.summary}. Break down the background, why it matters, and key angles.`);
+        }
+      });
+    });
+    hostEl.querySelector('#form-discuss-news').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = new FormData(e.target).get('q').trim();
+      if (!q) return;
+      const headlines = filtered.map((n) => `• ${n.title} (${n.source})`).join('\n');
+      if (window.AtelierBubble) {
+        window.AtelierBubble.openWithPrompt(`Question about today’s news: ${q}\n\nToday’s headlines for context:\n${headlines}`);
+      }
+      e.target.reset();
+    });
+    hostEl.querySelector('#strip-refresh-news').addEventListener('click', () => {
+      loadLiveFeeds(true).then(() => window.AtelierUI.toast('Daily News refreshed!'));
+    });
+    hostEl.querySelector('#strip-open-paper').addEventListener('click', () => {
+      window.AtelierUI.navigate('discover');
+    });
+  }
+
+  /* -------------------------------------------------------
+     COMPACT DASHBOARD WIDGET (Command Center)
+     ------------------------------------------------------- */
+  function renderDashboardBriefWidget(hostEl) {
+    if (!hostEl) return;
+    if (!feedState.loaded && !feedState.loading) {
+      loadLiveFeeds(false);
+    }
+
+    const topHist = feedState.history[0];
+    const article = HISTORY_ARTICLES[feedState.articleIndex % HISTORY_ARTICLES.length];
+    const niche = NICHE_FACTS[feedState.nicheIndex % NICHE_FACTS.length];
+
+    hostEl.innerHTML = `
+      <div class="open-section">
+        <!-- Daily History Article + Niche History & Geography Fact -->
+        <div class="grid-dashboard">
+          <article class="item-card pick-article">
+            <span class="washi-tape tape-craft" aria-hidden="true"></span>
+            <div class="item-top" style="align-items:center;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <span class="pill pill-craft">📜 Daily History</span>
+                <span class="pill">${esc(article.era)}</span>
+              </div>
+              <button class="btn btn-ghost btn-xs" id="btn-roll-article" title="Read another history article">Next ↻</button>
+            </div>
+            <h3 class="item-title" style="font-size:18px;">${esc(article.title)}</h3>
+            <p class="item-note" style="color:var(--text);font-size:14px;line-height:1.65;">${esc(article.body)}</p>
+            <div class="item-footer">
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                <a class="ext-link-sm" href="${esc(article.url)}" target="_blank" rel="noopener noreferrer">Wikipedia ↗</a>
+                ${T ? T.renderStarsHTML({ key: 'article:' + article.title, kind: 'History Article', title: article.title, tags: [article.era, article.region], url: article.url }) : ''}
+              </div>
+              <div style="display:flex;gap:6px;">
+                ${heartBtnHTML('article:' + article.title, 'btn-heart-article')}
+                <button class="btn btn-ghost btn-xs" id="btn-spark-article" title="Save story idea to Creative Studio">→ Spark</button>
+              </div>
+            </div>
+          </article>
+
+          <aside class="item-card pick-niche">
+            <span class="washi-tape tape-body" aria-hidden="true"></span>
+            <div class="item-top" style="align-items:center;">
+              <span class="pill pill-body">🧭 Niche ${esc(niche.kind)}</span>
+              <div style="display:flex;gap:4px;">
+                <button class="btn btn-ghost btn-xs" id="btn-toggle-geomap">${feedState.showGeoMap ? '🗺 Hide Map' : '🗺 Map'}</button>
+                <button class="btn btn-ghost btn-xs" id="btn-roll-niche">Another ↻</button>
+              </div>
+            </div>
+            <h3 class="item-title">${esc(niche.title)}</h3>
+            <p class="item-note" style="color:var(--text);font-size:13.5px;line-height:1.6;">${esc(niche.fact)}</p>
+            ${feedState.showGeoMap && niche.lat != null ? `
+              <div class="geo-map-wrap">
+                <iframe class="geo-map-frame" loading="lazy" title="Map pin for ${esc(niche.title)}" src="${osmEmbedUrl(niche.lat, niche.lon, niche.zoom || 8)}"></iframe>
+              </div>
+            ` : ''}
+            <div class="item-footer">
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                <a class="ext-link-sm" href="${esc(niche.url)}" target="_blank" rel="noopener noreferrer">Rabbit hole ↗</a>
+                ${T ? T.renderStarsHTML({ key: 'niche:' + niche.title, kind: 'Niche Fact', title: niche.title, tags: [niche.kind], url: niche.url }) : ''}
+              </div>
+              <div style="display:flex;gap:6px;">
+                ${heartBtnHTML('niche:' + niche.title, 'btn-heart-niche')}
+                <button class="btn btn-ghost btn-xs" id="btn-spark-niche">→ Spark</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Unique Read About Anything -->
+        ${renderUniqueArticleCard('dash')}
+
+        <!-- Compact On This Day Strip -->
+        <div class="card" style="padding:14px 18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <span class="pill pill-culture">⏳ On This Day · ${esc(topHist.year)}</span>
+            <a class="ext-link-sm" href="${esc(topHist.url)}" target="_blank" rel="noopener noreferrer">${esc(topHist.label)} ↗</a>
+          </div>
+          <p class="item-note" style="color:var(--text);font-size:13.5px;">${esc(topHist.text)}</p>
+        </div>
+      </div>
+    `;
+
+    if (T) T.bindStarBars(hostEl);
+
+    hostEl.querySelector('#btn-toggle-geomap').addEventListener('click', () => {
+      feedState.showGeoMap = !feedState.showGeoMap;
+      renderDashboardBriefWidget(hostEl);
+    });
+    bindUniqueArticleCard(hostEl, 'dash', () => renderDashboardBriefWidget(hostEl));
+
+    hostEl.querySelector('#btn-roll-article').addEventListener('click', () => {
+      feedState.articleIndex = T
+        ? T.pickSmartNextIndex(HISTORY_ARTICLES, feedState.articleIndex, (a) => [a.era, a.region], (a) => 'article:' + a.title, 'History Article')
+        : (feedState.articleIndex + 1) % HISTORY_ARTICLES.length;
+      renderDashboardBriefWidget(hostEl);
+    });
+    hostEl.querySelector('#btn-heart-article').addEventListener('click', () => {
+      const added = S.toggleScrapbook({ key: 'article:' + article.title, kind: 'History Article', title: article.title, subtitle: `${article.era} · ${article.region}`, body: article.body, url: article.url });
+      window.AtelierUI.toast(added ? 'Saved to your Scrapbook ♥' : 'Removed from Scrapbook');
+    });
+    hostEl.querySelector('#btn-spark-article').addEventListener('click', () => {
+      sendToSparks(`${article.title} (${article.era}): ${article.body}`, 'Daily History Article', 'Writing');
+    });
+
+    hostEl.querySelector('#btn-roll-niche').addEventListener('click', () => {
+      feedState.nicheIndex = T
+        ? T.pickSmartNextIndex(NICHE_FACTS, feedState.nicheIndex, (x) => [x.kind], (x) => 'niche:' + x.title, 'Niche Fact')
+        : (feedState.nicheIndex + 1) % NICHE_FACTS.length;
+      renderDashboardBriefWidget(hostEl);
+    });
+    hostEl.querySelector('#btn-heart-niche').addEventListener('click', () => {
+      const added = S.toggleScrapbook({ key: 'niche:' + niche.title, kind: `Niche ${niche.kind}`, title: niche.title, subtitle: niche.kind, body: niche.fact, url: niche.url });
+      window.AtelierUI.toast(added ? 'Saved to your Scrapbook ♥' : 'Removed from Scrapbook');
+    });
+    hostEl.querySelector('#btn-spark-niche').addEventListener('click', () => {
+      sendToSparks(`[${niche.kind}] ${niche.title} — ${niche.fact}`, 'Niche History & Geography', 'Writing');
+    });
+  }
+
+  const TRIVIA_CATS = [
+    { id: 'any', label: 'Any Topic' },
+    { id: '23',  label: 'History' },
+    { id: '22',  label: 'Geography' },
+    { id: '15',  label: 'Video Games' },
+    { id: '11',  label: 'Film' },
+    { id: '12',  label: 'Music' },
+    { id: '17',  label: 'Science & Nature' }
+  ];
+
+  async function fetchTriviaBatch(catId) {
+    feedState.triviaCategory = catId;
+    const catParam = catId && catId !== 'any' ? `&category=${catId}` : '';
+    try {
+      const res = await fetchWithTimeout(`https://opentdb.com/api.php?amount=6&type=multiple${catParam}`, 6500);
+      if (Array.isArray(res?.results) && res.results.length) {
+        feedState.triviaList = res.results.map((q) => {
+          const correct = decodeEntities(q.correct_answer);
+          return {
+            category: decodeEntities(q.category),
+            difficulty: q.difficulty || 'medium',
+            question: decodeEntities(q.question),
+            correct,
+            choices: shuffle([correct, ...q.incorrect_answers.map(decodeEntities)])
+          };
+        });
+        feedState.triviaIndex = 0;
+        feedState.triviaSelected = null;
+        feedState.triviaLive = true;
+      }
+    } catch {}
+    if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
+  }
+
+  async function loadRadarTopic(topic, lang = 'en') {
+    const t = (topic || '').trim();
+    if (!t) return;
+    const key = `${lang}:${t.toLowerCase()}`;
+    feedState.radarTopic = t;
+    feedState.radarCache[key] = { loading: true, items: [] };
+    if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
+    try {
+      let items = [];
+      if (location.protocol === 'http:' || location.protocol === 'https:') {
+        const res = await fetchWithTimeout(`/api/websearch?q=${encodeURIComponent(t)}&lang=${lang}&limit=8`, 7500);
+        if (Array.isArray(res?.results)) items = res.results;
+      }
+      feedState.radarCache[key] = { loading: false, items };
+    } catch {
+      feedState.radarCache[key] = { loading: false, items: [], error: 'Could not reach live topic radar right now.' };
+    }
+    if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
+  }
+
+  function turnHeadlineIntoHook(title, source) {
+    const twists = [
+      'except nobody in town admits it happened twice.',
+      'and a secret faction is quietly profiting from the chaos.',
+      'leaving a single coded clue at the harbor tavern.',
+      'while an unlikely underdog prepares the comeback of the century.'
+    ];
+    const tw = twists[Math.floor(Math.random() * twists.length)];
+    const hookText = `Story Hook (from "${title}"): What if this real headline happened in a hidden world — ${tw}`;
+    S.mutate((s) => {
+      const camp = Array.isArray(s.ttrpg?.campaigns)
+        ? (s.ttrpg.campaigns.find((c) => c.id === s.ttrpg.activeCampaignId) || s.ttrpg.campaigns[0])
+        : s.ttrpg;
+      if (camp && Array.isArray(camp.journal)) {
+        camp.journal.push({ id: S.uid('jrn'), kind: 'gen', time: '🎲 News Hook', text: hookText });
+      }
+      s.sparks.unshift({ id: S.uid('spk'), text: hookText, medium: 'Writing', source: source || 'Daily News', date: S.todayISO() });
+    });
+    if (window.AtelierUI) window.AtelierUI.toast('Turned into a Story Hook → TTRPG Journal & Studio Sparks 🎲');
+  }
+
+  async function loadCustomFeed(feedObj) {
+    feedState.customFeedItems[feedObj.id] = { loading: true, items: [] };
+    if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
+    try {
+      const items = await fetchRssFeed(feedObj.url, 5);
+      feedState.customFeedItems[feedObj.id] = { loading: false, items };
+    } catch {
+      feedState.customFeedItems[feedObj.id] = { loading: false, items: [], error: 'Could not load feed.' };
+    }
+    if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
+  }
+
+  /* -------------------------------------------------------
+     FULL VIEW: NEWSSTAND, CUSTOM RSS & ENDLESS TRIVIA DESK
+     (Zero duplication with Home's Daily Paper highlights!)
+     ------------------------------------------------------- */
+  function renderDiscover(container) {
+    if (!feedState.loaded && !feedState.loading) {
+      loadLiveFeeds(false);
+    }
+
+    const st = S.getState();
+    const nowLabel = new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
+    const trivia = feedState.triviaList[feedState.triviaIndex % feedState.triviaList.length];
+    const links = st.newsLinks || [];
+    const customFeeds = st.customFeeds || [];
+    const categories = ['All', ...Array.from(new Set(links.map((l) => l.category)))];
+    const filteredLinks = links.filter((l) => feedState.linkCategory === 'All' || l.category === feedState.linkCategory);
+
+    // News cards (filterable by All / ★ For You / World / Regional / Science / Tech)
+    const newsTags = ['All', 'For You', ...Array.from(new Set(feedState.news.map((n) => n.tag || 'World')))];
+    const filteredNews = getFilteredNews();
+    const newsHTML = filteredNews.map((item, idx) => {
+      const matchScore = T ? T.scoreNewsItem(item) : 0;
+      return `
+        <article class="news-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <span class="pill ${item.tag === 'World' ? 'pill-wealth' : item.tag === 'Regional' ? 'pill-craft' : item.tag === 'Science' ? 'pill-body' : 'pill-mind'}">${esc(item.tag || 'Brief')}</span>
+              ${matchScore >= 1.5 ? '<span class="pill pill-craft" style="font-size:10.5px;">★ Matches your taste</span>' : ''}
+            </div>
+            <span class="text-muted" style="font-size:11.5px;">${esc(item.source)}</span>
+          </div>
+          <a class="ext-link" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${esc(item.title)} ↗</a>
+          <p class="item-note">${esc(item.summary)}</p>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;flex-wrap:wrap;gap:8px;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="btn btn-xs" data-news-read="${idx}">📖 Read Here</button>
+              <a class="ext-link-sm" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">Original ↗</a>
+              ${T ? T.renderStarsHTML({ key: 'news:' + item.title, kind: 'News', title: item.title, tags: [item.tag, item.source], url: item.url }) : ''}
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="btn btn-ghost btn-xs" data-news-tldr="${idx}" title="Quick 3-bullet TL;DR">⚡ TL;DR</button>
+              <button class="btn btn-ghost btn-xs" data-news-discuss="${idx}" title="Ask questions & discuss this news">💬 Discuss</button>
+              <button class="btn btn-ghost btn-xs" data-news-hook="${idx}" title="Turn headline into a Fiction / Solo TTRPG hook">🎲 Hook</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    // Trivia choices
+    const answered = feedState.triviaSelected !== null;
+    const choicesHTML = trivia.choices.map((ch, idx) => {
+      let cls = 'trivia-choice';
+      if (answered) {
+        if (ch === trivia.correct) cls += ' is-correct';
+        else if (ch === feedState.triviaSelected) cls += ' is-wrong';
+      }
+      return `<button class="${cls}" data-trivia-choice="${idx}" ${answered ? 'disabled' : ''}>${esc(ch)}</button>`;
+    }).join('');
+
+    // History timeline
+    const historyHTML = feedState.history.map((ev, idx) => `
+      <div class="history-row">
+        <div class="history-year">${esc(ev.year)}</div>
+        <div class="history-body">
+          <div style="font-size:13.5px;">${esc(ev.text)}</div>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:5px;flex-wrap:wrap;">
+            <a class="ext-link-sm" href="${esc(ev.url)}" target="_blank" rel="noopener noreferrer">${esc(ev.label)} ↗</a>
+            <button class="btn btn-ghost btn-xs" data-hist-spark="${idx}" title="Save historical moment as inspiration">→ Spark</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    // Custom RSS Feeds section
+    const customFeedsHTML = customFeeds.length ? customFeeds.map((f) => {
+      const slot = feedState.customFeedItems[f.id];
+      const itemsHTML = slot?.loading
+        ? '<div class="text-muted" style="font-size:12px;">Loading feed…</div>'
+        : (slot?.items?.length
+            ? slot.items.map((it, idx) => `
+                <div class="log-row" style="padding:8px 11px;">
+                  <div class="log-left" style="flex:1;">
+                    <a class="ext-link-sm" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" style="font-size:13.5px;">${esc(it.title)} ↗</a>
+                    ${it.snippet ? `<div class="text-muted" style="font-size:11.5px;">${esc(it.snippet.slice(0, 120))}…</div>` : ''}
+                  </div>
+                  <button type="button" class="btn btn-xs" data-cf-read="${f.id}|${idx}">📖 Read</button>
+                </div>
+              `).join('')
+            : `<div class="text-muted" style="font-size:12px;">${esc(slot?.error || 'Click Load to fetch latest posts.')}</div>`);
+
+      return `
+        <div class="item-card" style="gap:8px;">
+          <div class="item-top" style="align-items:center;">
+            <strong>📡 ${esc(f.name)}</strong>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-xs" data-cf-load="${f.id}">↻ Load</button>
+              <button type="button" class="btn btn-ghost btn-xs text-danger" data-cf-del="${f.id}">✕</button>
+            </div>
+          </div>
+          <div class="stack" style="gap:6px;">${itemsHTML}</div>
+        </div>
+      `;
+    }).join('') : '<div class="text-muted" style="font-size:13px;">No custom RSS feeds yet—add any blog, gaming site, or magazine RSS URL below (or click a 1-click starter)!</div>';
+
+    // Curated Hyperlinks Directory
+    const linksHTML = filteredLinks.map((l) => `
+      <div class="link-tile">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <span class="pill pill-craft">${esc(l.category)}</span>
+          <button class="btn btn-ghost btn-xs text-danger" data-del-link="${l.id}" title="Remove link">✕</button>
+        </div>
+        <a class="ext-link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.title)} ↗</a>
+        <p class="item-note">${esc(l.desc || l.url)}</p>
+      </div>
+    `).join('') || '<div class="empty-state">No links in this category yet. Add one below!</div>';
+
+    const sub = feedState.newsSubTab || 'headlines';
+    const radarTopics = st.newsRadar || ['Premier League', 'NBA', 'Indie Games', 'History'];
+    const activeRadar = feedState.radarTopic || radarTopics[0] || '';
+    const radarKey = `${feedState.radarLang}:${activeRadar.toLowerCase()}`;
+    if (sub === 'radar' && activeRadar && !feedState.radarCache[radarKey]) {
+      loadRadarTopic(activeRadar, feedState.radarLang);
+    }
+    const radarSlot = feedState.radarCache[radarKey] || { loading: false, items: [] };
+
+    container.innerHTML = `
+      <!-- Clean Sub-Switcher so only 1 focused section shows at a time -->
+      <div class="filter-bar" style="justify-content:space-between;">
+        <div class="filter-bar">
+          <button type="button" class="filter-chip ${sub === 'headlines' ? 'active' : ''}" data-news-sub="headlines">🗞 Headlines (${filteredNews.length})</button>
+          <button type="button" class="filter-chip ${sub === 'radar' ? 'active' : ''}" data-news-sub="radar">📡 My Radar (${radarTopics.length})</button>
+          <button type="button" class="filter-chip ${sub === 'trivia' ? 'active' : ''}" data-news-sub="trivia">❓ Trivia (${st.triviaSolved || 0})</button>
+          <button type="button" class="filter-chip ${sub === 'rss' ? 'active' : ''}" data-news-sub="rss">📻 Custom RSS (${customFeeds.length})</button>
+          <button type="button" class="filter-chip ${sub === 'links' ? 'active' : ''}" data-news-sub="links">🔗 Links (${links.length})</button>
+        </div>
+        <button class="btn btn-ghost btn-xs" id="btn-refresh-feeds" ${feedState.loading ? 'disabled' : ''}>
+          ${feedState.loading ? 'Refreshing…' : '↻ Refresh'}
+        </button>
+      </div>
+
+      ${sub === 'radar' ? `
+        <section class="card" style="border-color:var(--craft);">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <h2 class="card-title">📡 Custom Topic Radar</h2>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" class="btn btn-xs" id="btn-radar-lang">${feedState.radarLang === 'id' ? '🇮🇩 Indonesia' : '🇬🇧 English First'}</button>
+              ${activeRadar ? `<button type="button" class="btn btn-ghost btn-xs" id="btn-radar-reload">↻</button>` : ''}
+            </div>
+          </div>
+          <div class="filter-bar" style="margin-bottom:12px;">
+            ${radarTopics.map((tp) => `
+              <span class="filter-chip ${tp === activeRadar ? 'active' : ''}" style="display:inline-flex;align-items:center;gap:5px;padding-right:7px;">
+                <button type="button" data-pick-radar="${esc(tp)}" style="background:none;border:none;color:inherit;font:inherit;cursor:pointer;padding:0;">${esc(tp)}</button>
+                <button type="button" class="tag-x" data-del-radar="${esc(tp)}" title="Remove topic">×</button>
+              </span>
+            `).join('')}
+          </div>
+          <form id="form-add-radar" class="inline-form" style="margin-bottom:14px;">
+            <input class="input" name="topic" placeholder="Pin any topic (e.g., F1, Bouldering, Jakarta Food, Elden Ring, MMA)..." style="flex:1;padding:7px 12px;" required />
+            <button class="btn btn-primary btn-xs" type="submit">+ Pin Topic</button>
+          </form>
+          ${radarSlot.loading
+            ? `<div class="empty-state">Scanning live headlines for “${esc(activeRadar)}”…</div>`
+            : (radarSlot.items?.length
+                ? `<div class="grid-2" style="gap:10px;">
+                    ${radarSlot.items.map((it, idx) => `
+                      <div class="news-mini-row">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                          <span class="pill pill-craft" style="font-size:10.5px;padding:1px 8px;">${esc(it.host || 'Web')}</span>
+                          <div style="display:flex;gap:4px;">
+                            <button type="button" class="btn btn-ghost btn-xs" data-radar-read="${idx}">📖 Read</button>
+                            <button type="button" class="btn btn-ghost btn-xs" data-radar-tldr="${idx}">⚡ TL;DR</button>
+                            <button type="button" class="btn btn-ghost btn-xs" data-radar-hook="${idx}">🎲 Hook</button>
+                          </div>
+                        </div>
+                        <a class="ext-link" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" style="font-size:14px;">${esc(it.title)} ↗</a>
+                        ${it.snippet ? `<p class="item-note" style="font-size:12px;">${esc(it.snippet)}</p>` : ''}
+                      </div>
+                    `).join('')}
+                  </div>`
+                : `<div class="empty-state">${esc(radarSlot.error || 'Pick or pin a topic above to scan live headlines!')}</div>`)}
+        </section>
+      ` : ''}
+
+      ${sub === 'headlines' ? `
+        <section class="card">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <h2 class="card-title">🗞 Daily News · ${esc(nowLabel)}</h2>
+            <div class="filter-bar">
+              ${newsTags.map((tg) => `<button type="button" class="filter-chip ${feedState.newsFilter === tg ? 'active' : ''}" data-disc-news-tag="${esc(tg)}" style="padding:3px 10px;font-size:11.5px;">${tg === 'For You' ? '★ For You' : esc(tg)}</button>`).join('')}
+            </div>
+          </div>
+          <form id="disc-discuss-news" class="news-discuss-bar" style="margin:0 0 12px;padding-top:0;border-top:none;">
+            <input class="input" name="q" placeholder="💬 Ask a question or discuss today’s news..." style="flex:1;padding:7px 12px;" required />
+            <button class="btn btn-primary btn-xs" type="submit">Ask &amp; Discuss</button>
+          </form>
+          <div class="grid-2" style="gap:10px;">${newsHTML}</div>
+        </section>
+      ` : ''}
+
+      ${sub === 'trivia' ? `
+        <section class="grid-2">
+          <div class="card" style="border-color:var(--mind);">
+            <div class="card-header" style="flex-wrap:wrap;">
+              <h2 class="card-title">🧠 Endless Trivia</h2>
+              <select class="select" id="sel-trivia-cat" style="width:155px;padding:4px 8px;font-size:12px;">
+                ${TRIVIA_CATS.map((tc) => `<option value="${tc.id}" ${feedState.triviaCategory === tc.id ? 'selected' : ''}>${tc.label}</option>`).join('')}
+              </select>
+            </div>
+            <div style="margin-bottom:8px;"><span class="pill pill-mind">${esc(trivia.category)} · ${esc(trivia.difficulty)}</span></div>
+            <div style="font-size:15px;font-weight:700;margin-bottom:12px;line-height:1.45;">
+              ${esc(trivia.question)}
+            </div>
+            <div class="stack" style="gap:8px;margin-bottom:12px;">${choicesHTML}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="text-muted" style="font-size:12px;">
+                ${answered
+                  ? (feedState.triviaSelected === trivia.correct ? 'Nice! Spot on!' : `Correct answer: ${esc(trivia.correct)}`)
+                  : `Total solved: ${st.triviaSolved || 0}`}
+              </span>
+              <button class="btn btn-primary btn-sm" id="btn-next-trivia">Next Trivia →</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">⏳ On This Day (${esc(nowLabel)})</h2>
+              <span class="pill pill-culture">${feedState.history.length} moments</span>
+            </div>
+            <div class="stack" style="gap:10px;max-height:380px;overflow-y:auto;">${historyHTML}</div>
+          </div>
+        </section>
+      ` : ''}
+
+      ${sub === 'rss' ? `
+        <section class="card" style="border-color:var(--wealth);">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <h2 class="card-title">📡 Your Custom RSS Feeds</h2>
+            <div class="filter-bar">
+              <span class="text-muted" style="font-size:11.5px;">1-click add:</span>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="BBC Football|https://feeds.bbci.co.uk/sport/football/rss.xml">+ ⚽ Football</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="ESPN NBA|https://www.espn.com/espn/rss/nba/news">+ 🏀 NBA</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="ESPN MMA|https://www.espn.com/espn/rss/mma/news">+ 🥊 MMA</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="HLTV Esports|https://www.hltv.org/rss/news">+ 🎮 Esports</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="PC Gamer|https://www.pcgamer.com/rss/">+ PC Gamer</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="BBC Indonesia|https://feeds.bbci.co.uk/indonesia/rss.xml">+ 🇮🇩 BBC ID</button>
+            </div>
+          </div>
+          <div class="stack" style="gap:12px;margin-bottom:14px;">${customFeedsHTML}</div>
+          <form id="form-add-rss" class="inline-form">
+            <input class="input" name="name" placeholder="Feed name (e.g., GameSpot, Aeon)" style="width:200px;" required />
+            <input class="input" type="url" name="url" placeholder="https://example.com/rss.xml" style="flex:1;min-width:220px;" required />
+            <button class="btn btn-primary btn-sm" type="submit">+ Add RSS Feed</button>
+          </form>
+        </section>
+      ` : ''}
+
+      ${sub === 'links' ? `
+        <section class="card">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <h2 class="card-title">🔗 Curated News &amp; Curiosity Links</h2>
+            <div class="filter-bar">
+              ${categories.map((c) => `<button class="filter-chip ${feedState.linkCategory === c ? 'active' : ''}" data-link-cat="${esc(c)}">${esc(c)}</button>`).join('')}
+            </div>
+          </div>
+          <div class="grid-3" style="margin-bottom:16px;">${linksHTML}</div>
+
+          <form id="form-add-link" class="form-grid" style="padding-top:12px;border-top:2px dashed var(--border);">
+            <div class="field-group"><label class="field-label">Site / News Name</label><input class="input" name="title" placeholder="e.g., Quanta Magazine, Ars Technica" required /></div>
+            <div class="field-group"><label class="field-label">URL</label><input class="input" type="url" name="url" placeholder="https://..." required /></div>
+            <div class="field-group">
+              <label class="field-label">Category</label>
+              <select class="select" name="category">
+                <option>Short News</option>
+                <option>Science &amp; Tech</option>
+                <option>History &amp; Deep Reads</option>
+                <option>Creative &amp; Art</option>
+                <option>Culture &amp; Games</option>
+                <option>🇮🇩 Indonesia</option>
+              </select>
+            </div>
+            <div class="field-group"><label class="field-label">Short Note</label><input class="input" name="desc" placeholder="Why it's worth reading..." /></div>
+            <div class="field-group" style="justify-content:flex-end;"><button class="btn btn-primary" type="submit">+ Add Link</button></div>
+          </form>
+        </section>
+      ` : ''}
+    `;
+
+    // Events (guarded cleanly per active sub-tab)
+    if (T) T.bindStarBars(container);
+
+    container.querySelectorAll('[data-news-sub]').forEach((b) => {
+      b.addEventListener('click', () => { feedState.newsSubTab = b.dataset.newsSub; renderDiscover(container); });
+    });
+
+    const triviaSel = container.querySelector('#sel-trivia-cat');
+    if (triviaSel) triviaSel.addEventListener('change', (e) => fetchTriviaBatch(e.target.value));
+
+    const discForm = container.querySelector('#disc-discuss-news');
+    if (discForm) {
+      discForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const q = new FormData(e.target).get('q').trim();
+        if (!q) return;
+        const headlines = filteredNews.slice(0, 5).map((n) => `• ${n.title} (${n.source})`).join('\n');
+        if (window.AtelierBubble) window.AtelierBubble.openWithPrompt(`Question about today’s news: ${q}\n\nToday’s headlines:\n${headlines}`);
+        e.target.reset();
+      });
+    }
+
+    container.querySelectorAll('[data-news-read]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const story = filteredNews[Number(b.dataset.newsRead)];
+        if (story && window.AtelierReader) window.AtelierReader.open(story.url, story.title, story.summary);
+      });
+    });
+
+    container.querySelectorAll('[data-news-tldr]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const story = filteredNews[Number(b.dataset.newsTldr)];
+        if (story && window.AtelierBubble) {
+          window.AtelierBubble.openWithPrompt(`Give me a crisp 3-bullet TL;DR in plain language for (${story.source}): "${story.title}". Summary: ${story.summary}`);
+        }
+      });
+    });
+
+    container.querySelectorAll('[data-news-hook]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const story = filteredNews[Number(b.dataset.newsHook)];
+        if (story) turnHeadlineIntoHook(story.title, story.source);
+      });
+    });
+
+    // Custom Topic Radar handlers
+    container.querySelectorAll('[data-pick-radar]').forEach((b) => {
+      b.addEventListener('click', () => loadRadarTopic(b.dataset.pickRadar, feedState.radarLang));
+    });
+    container.querySelectorAll('[data-del-radar]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const rm = b.dataset.delRadar;
+        if (feedState.radarTopic === rm) feedState.radarTopic = '';
+        S.mutate((s) => { s.newsRadar = (s.newsRadar || radarTopics).filter((x) => x !== rm); });
+      });
+    });
+    const radarLangBtn = container.querySelector('#btn-radar-lang');
+    if (radarLangBtn) {
+      radarLangBtn.addEventListener('click', () => {
+        feedState.radarLang = feedState.radarLang === 'en' ? 'id' : 'en';
+        if (activeRadar) loadRadarTopic(activeRadar, feedState.radarLang);
+        else renderDiscover(container);
+      });
+    }
+    const radarReloadBtn = container.querySelector('#btn-radar-reload');
+    if (radarReloadBtn) radarReloadBtn.addEventListener('click', () => loadRadarTopic(activeRadar, feedState.radarLang));
+    const radarForm = container.querySelector('#form-add-radar');
+    if (radarForm) {
+      radarForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const topic = new FormData(e.target).get('topic').trim();
+        if (!topic) return;
+        S.mutate((s) => {
+          if (!Array.isArray(s.newsRadar)) s.newsRadar = radarTopics.slice();
+          if (!s.newsRadar.includes(topic)) s.newsRadar.unshift(topic);
+        });
+        loadRadarTopic(topic, feedState.radarLang);
+      });
+    }
+    container.querySelectorAll('[data-radar-read]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const it = radarSlot.items?.[Number(b.dataset.radarRead)];
+        if (it && window.AtelierReader) window.AtelierReader.open(it.url, it.title, it.snippet || '');
+      });
+    });
+    container.querySelectorAll('[data-radar-tldr]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const it = radarSlot.items?.[Number(b.dataset.radarTldr)];
+        if (it && window.AtelierBubble) window.AtelierBubble.openWithPrompt(`Give me a crisp 3-bullet TL;DR on "${it.title}" (${it.host || 'Web'}). ${it.snippet || ''}`);
+      });
+    });
+    container.querySelectorAll('[data-radar-hook]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const it = radarSlot.items?.[Number(b.dataset.radarHook)];
+        if (it) turnHeadlineIntoHook(it.title, it.host || 'Radar');
+      });
+    });
+
+    container.querySelectorAll('[data-news-discuss]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const story = filteredNews[Number(b.dataset.newsDiscuss)];
+        if (story && window.AtelierBubble) {
+          window.AtelierBubble.openWithPrompt(`Let's discuss this news story (${story.source}): "${story.title}". Summary: ${story.summary}. Break down the context, why it matters, and key perspectives.`);
+        }
+      });
+    });
+
+    const addFeed = (name, url) => {
+      const fObj = { id: S.uid('rss'), name, url };
+      S.mutate((s) => {
+        if (!s.customFeeds) s.customFeeds = [];
+        s.customFeeds.unshift(fObj);
+      });
+      loadCustomFeed(fObj);
+    };
+    const rssForm = container.querySelector('#form-add-rss');
+    if (rssForm) {
+      rssForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        addFeed(fd.get('name').trim(), fd.get('url').trim());
+        window.AtelierUI.toast('Custom RSS feed added!');
+      });
+    }
+    container.querySelectorAll('[data-quick-rss]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const [name, url] = b.dataset.quickRss.split('|');
+        addFeed(name, url);
+        window.AtelierUI.toast(`Added ${name} RSS feed!`);
+      });
+    });
+    container.querySelectorAll('[data-cf-load]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const f = customFeeds.find((x) => x.id === b.dataset.cfLoad);
+        if (f) loadCustomFeed(f);
+      });
+    });
+    container.querySelectorAll('[data-cf-del]').forEach((b) => {
+      b.addEventListener('click', () => {
+        S.mutate((s) => { s.customFeeds = (s.customFeeds || []).filter((x) => x.id !== b.dataset.cfDel); });
+      });
+    });
+    container.querySelectorAll('[data-cf-read]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const [fid, idx] = b.dataset.cfRead.split('|');
+        const it = feedState.customFeedItems[fid]?.items?.[Number(idx)];
+        if (it && window.AtelierReader) window.AtelierReader.open(it.url, it.title, it.snippet);
+      });
+    });
+
+    container.querySelector('#btn-refresh-feeds').addEventListener('click', () => {
+      loadLiveFeeds(true).then(() => window.AtelierUI.toast('Newsstand feeds refreshed!'));
+    });
+
+    container.querySelectorAll('[data-disc-news-tag]').forEach((b) => {
+      b.addEventListener('click', () => { feedState.newsFilter = b.dataset.discNewsTag; renderDiscover(container); });
+    });
+
+    container.querySelectorAll('[data-news-spark]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const item = filteredNews[Number(b.dataset.newsSpark)];
+        if (item) sendToSparks(`${item.title} — ${item.summary}`, item.source, 'Writing');
+      });
+    });
+
+    container.querySelectorAll('[data-hist-spark]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const ev = feedState.history[Number(b.dataset.histSpark)];
+        if (ev) sendToSparks(`[${ev.year}] ${ev.text}`, 'On This Day in History', 'Writing');
+      });
+    });
+
+    container.querySelectorAll('[data-trivia-choice]').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (feedState.triviaSelected !== null) return;
+        const chosen = trivia.choices[Number(b.dataset.triviaChoice)];
+        feedState.triviaSelected = chosen;
+        const isCorrect = chosen === trivia.correct;
+        S.mutate((s) => { s.triviaSolved = (s.triviaSolved || 0) + 1; });
+        window.AtelierUI.toast(isCorrect ? 'Spot on! Nicely done!' : `Good try! Answer: ${trivia.correct}`);
+      });
+    });
+
+    const nextTriviaBtn = container.querySelector('#btn-next-trivia');
+    if (nextTriviaBtn) {
+      nextTriviaBtn.addEventListener('click', () => {
+        feedState.triviaIndex += 1;
+        feedState.triviaSelected = null;
+        if (feedState.triviaIndex >= feedState.triviaList.length) {
+          fetchTriviaBatch(feedState.triviaCategory);
+        } else {
+          renderDiscover(container);
+        }
+      });
+    }
+
+    container.querySelectorAll('[data-link-cat]').forEach((b) => {
+      b.addEventListener('click', () => { feedState.linkCategory = b.dataset.linkCat; renderDiscover(container); });
+    });
+
+    container.querySelectorAll('[data-del-link]').forEach((b) => {
+      b.addEventListener('click', () => {
+        S.mutate((s) => { s.newsLinks = (s.newsLinks || []).filter((x) => x.id !== b.dataset.delLink); });
+      });
+    });
+
+    const addLinkForm = container.querySelector('#form-add-link');
+    if (addLinkForm) {
+      addLinkForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        S.mutate((s) => {
+          if (!s.newsLinks) s.newsLinks = [];
+          s.newsLinks.unshift({ id: S.uid('lnk'), title: fd.get('title').trim(), url: fd.get('url').trim(), category: fd.get('category'), desc: fd.get('desc').trim() });
+        });
+        window.AtelierUI.toast('Link added to your Newsstand!');
+      });
+    }
+  }
+
+  /* -------------------------------------------------------
+     DAILY PICKS WIDGET FOR HOME (Music · Movie · Fun Fact)
+     ------------------------------------------------------- */
+  function renderDashboardPicksWidget(hostEl) {
+    if (!hostEl) return;
+    if (!feedState.loaded && !feedState.loading) {
+      loadLiveFeeds(false);
+    }
+
+    const music = MUSIC_RECS[feedState.musicIndex % MUSIC_RECS.length];
+    const movie = MOVIE_RECS[feedState.movieIndex % MOVIE_RECS.length];
+    const factText = feedState.liveFactText || FUN_FACTS[feedState.factIndex % FUN_FACTS.length];
+    const writing = feedState.remixedPrompt || WRITING_PROMPTS[feedState.promptIndex % WRITING_PROMPTS.length];
+    const wordCount = (feedState.writingDraft.trim() ? feedState.writingDraft.trim().split(/\s+/).length : 0);
+
+    const ytMusicUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(music.query)}`;
+    const spMusicUrl = `https://open.spotify.com/search/${encodeURIComponent(music.query)}`;
+    const lbMovieUrl = `https://letterboxd.com/search/${encodeURIComponent(movie.title)}/`;
+    const imdbMovieUrl = `https://www.imdb.com/find/?q=${encodeURIComponent(movie.imdbQuery)}`;
+
+    hostEl.innerHTML = `
+      <div class="open-section">
+        <div class="section-head">
+          <h2 class="section-heading">Today’s picks for you</h2>
+          <span class="pill pill-craft">${S.prettyDate()}</span>
+        </div>
+        <div class="grid-3" style="padding-top:6px;">
+          <!-- Daily Music Recommendation -->
+          <div class="item-card pick-music">
+            <span class="washi-tape tape-craft" aria-hidden="true"></span>
+            <div class="item-top">
+              <span class="pill pill-craft">♫ Listen</span>
+              <button class="btn btn-ghost btn-xs" id="btn-roll-music" title="Next music pick">Next ↻</button>
+            </div>
+            <div>
+              <h3 class="item-title">${esc(music.title)}</h3>
+              <div class="text-muted" style="font-size:12.5px;">${esc(music.artist)} · ${esc(music.vibe)}</div>
+            </div>
+            <p class="item-note">${esc(music.note)}</p>
+            ${T ? T.renderStarsHTML({ key: 'music:' + music.title, kind: 'Music', title: `${music.title} — ${music.artist}`, tags: [music.vibe, music.artist], url: ytMusicUrl }) : ''}
+            <div class="item-footer">
+              <div style="display:flex;gap:10px;">
+                <a class="ext-link-sm" href="${ytMusicUrl}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+                <a class="ext-link-sm" href="${spMusicUrl}" target="_blank" rel="noopener noreferrer">Spotify ↗</a>
+              </div>
+              <div style="display:flex;gap:5px;">
+                ${heartBtnHTML('music:' + music.title, 'btn-heart-music')}
+                <button class="btn btn-xs" id="btn-spark-music" title="Save music vibe to Creative Studio">→ Spark</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Daily Movie Recommendation -->
+          <div class="item-card pick-movie">
+            <span class="washi-tape tape-culture" aria-hidden="true"></span>
+            <div class="item-top">
+              <span class="pill pill-culture">✿ Watch</span>
+              <button class="btn btn-ghost btn-xs" id="btn-roll-movie" title="Next movie pick">Next ↻</button>
+            </div>
+            <div>
+              <h3 class="item-title">${esc(movie.title)} <span class="text-muted" style="font-size:13px;font-weight:500;">(${esc(movie.year)})</span></h3>
+              <div class="text-muted" style="font-size:12.5px;">${esc(movie.director)} · ${esc(movie.genre)}</div>
+            </div>
+            <p class="item-note">${esc(movie.note)}</p>
+            ${T ? T.renderStarsHTML({ key: 'movie:' + movie.title, kind: 'Movie', title: `${movie.title} (${movie.year})`, tags: [movie.genre, movie.director], url: lbMovieUrl }) : ''}
+            <div class="item-footer">
+              <div style="display:flex;gap:10px;">
+                <a class="ext-link-sm" href="${lbMovieUrl}" target="_blank" rel="noopener noreferrer">Letterboxd ↗</a>
+                <a class="ext-link-sm" href="${imdbMovieUrl}" target="_blank" rel="noopener noreferrer">IMDb ↗</a>
+              </div>
+              <div style="display:flex;gap:5px;">
+                ${heartBtnHTML('movie:' + movie.title, 'btn-heart-movie')}
+                <button class="btn btn-primary btn-xs" id="btn-vault-movie">+ List</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Daily Fun Fact -->
+          <div class="item-card pick-fact">
+            <span class="washi-tape tape-body" aria-hidden="true"></span>
+            <div class="item-top">
+              <span class="pill pill-body">✦ Fun Fact${feedState.factLive && feedState.liveFactText ? ' · Live' : ''}</span>
+              <button class="btn btn-ghost btn-xs" id="btn-roll-fact" title="Show another fun fact">Another ↻</button>
+            </div>
+            <p class="item-note" style="color:var(--text);font-size:14px;line-height:1.6;">${esc(factText)}</p>
+            ${T ? T.renderStarsHTML({ key: 'fact:' + factText.slice(0, 48), kind: 'Fun Fact', title: factText.slice(0, 72) + (factText.length > 72 ? '…' : ''), tags: ['Curiosity', 'Fun Fact'] }) : ''}
+            <div class="item-footer">
+              <span class="text-muted" style="font-size:12px;">Little brain snack</span>
+              <div style="display:flex;gap:5px;">
+                ${heartBtnHTML('fact:' + factText.slice(0, 48), 'btn-heart-fact')}
+                <button class="btn btn-xs" id="btn-spark-fact" title="Save fact as a Creative Spark">→ Spark</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daily Writing Prompt (Lined Notebook Card) -->
+        <div class="item-card pick-writing" style="margin-top:8px;">
+          <span class="washi-tape tape-mind" aria-hidden="true"></span>
+          <div class="item-top" style="align-items:center;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span class="pill pill-mind">✎ Daily Writing Prompt</span>
+              <span class="pill pill-craft">${esc(writing.tag)}</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-xs" id="btn-remix-prompt" title="Generate a brand-new procedural abstract fiction premise">🎰 Remix Abstract</button>
+              <button class="btn btn-ghost btn-xs" id="btn-roll-prompt" title="Next curated prompt">New Prompt ↻</button>
+            </div>
+          </div>
+          <div class="writing-prompt-text">“${esc(writing.prompt)}”</div>
+          <textarea class="textarea writing-pad" id="daily-writing-input" placeholder="Write a few sentences, a wild scene, or just a quick thought—no pressure to be perfect...">${esc(feedState.writingDraft)}</textarea>
+          <div class="item-footer" style="border-top:none;padding-top:2px;">
+            <span class="text-muted" id="writing-word-count" style="font-size:12px;">${wordCount} ${wordCount === 1 ? 'word' : 'words'} · saves straight to Creative Studio</span>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-ghost btn-xs" id="btn-clear-writing">Clear</button>
+              <button class="btn btn-primary btn-xs" id="btn-save-writing">Save to Studio (+20 pts)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Food Recommendation Near Me (+ Why!) -->
+        <div id="home-food-host"></div>
+      </div>
+    `;
+
+    if (T) T.bindStarBars(hostEl);
+
+    hostEl.querySelector('#btn-roll-music').addEventListener('click', () => {
+      feedState.musicIndex = T
+        ? T.pickSmartNextIndex(MUSIC_RECS, feedState.musicIndex, (m) => [m.vibe, m.artist], (m) => 'music:' + m.title, 'Music')
+        : (feedState.musicIndex + 1) % MUSIC_RECS.length;
+      renderDashboardPicksWidget(hostEl);
+    });
+
+    hostEl.querySelector('#btn-heart-music').addEventListener('click', () => {
+      const added = S.toggleScrapbook({ key: 'music:' + music.title, kind: 'Music', title: music.title, subtitle: `${music.artist} · ${music.vibe}`, body: music.note, url: ytMusicUrl });
+      window.AtelierUI.toast(added ? 'Saved album to Scrapbook ♥' : 'Removed from Scrapbook');
+    });
+
+    hostEl.querySelector('#btn-spark-music').addEventListener('click', () => {
+      sendToSparks(`Listening inspiration: "${music.title}" by ${music.artist} (${music.vibe}) — ${music.note}`, 'Daily Music Pick', 'Music');
+    });
+
+    hostEl.querySelector('#btn-heart-movie').addEventListener('click', () => {
+      const added = S.toggleScrapbook({ key: 'movie:' + movie.title, kind: 'Movie', title: `${movie.title} (${movie.year})`, subtitle: `${movie.director} · ${movie.genre}`, body: movie.note, url: lbMovieUrl });
+      window.AtelierUI.toast(added ? 'Saved movie to Scrapbook ♥' : 'Removed from Scrapbook');
+    });
+
+    hostEl.querySelector('#btn-roll-movie').addEventListener('click', () => {
+      feedState.movieIndex = T
+        ? T.pickSmartNextIndex(MOVIE_RECS, feedState.movieIndex, (m) => [m.genre, m.director], (m) => 'movie:' + m.title, 'Movie')
+        : (feedState.movieIndex + 1) % MOVIE_RECS.length;
+      renderDashboardPicksWidget(hostEl);
+    });
+
+    hostEl.querySelector('#btn-vault-movie').addEventListener('click', () => {
+      const st = S.getState();
+      const exists = st.vault.some((v) => v.title.toLowerCase() === movie.title.toLowerCase());
+      if (exists) {
+        window.AtelierUI.toast(`"${movie.title}" is already in your Mind & Culture Vault!`);
+        return;
+      }
+      S.mutate((s) => {
+        s.vault.unshift({
+          id: S.uid('vlt'),
+          type: 'Movie',
+          pillar: 'culture',
+          title: movie.title,
+          status: 'Backlog',
+          progress: `${movie.year} · ${movie.director}`,
+          rating: 0,
+          takeaway: movie.note
+        });
+        s.xp.culture += 10;
+      });
+      window.AtelierUI.toast(`Added "${movie.title}" to Vault (+10 Culture XP)!`);
+    });
+
+    hostEl.querySelector('#btn-roll-fact').addEventListener('click', async () => {
+      // Cycle local deck immediately for snappy UX, and try fetching a fresh live random fact
+      feedState.liveFactText = null;
+      feedState.factIndex = (feedState.factIndex + 1) % FUN_FACTS.length;
+      renderDashboardPicksWidget(hostEl);
+      try {
+        const res = await fetchWithTimeout('https://uselessfacts.jsph.pl/api/v2/facts/random?language=en', 3500);
+        if (res && res.text) {
+          feedState.liveFactText = res.text;
+          feedState.factLive = true;
+          renderDashboardPicksWidget(hostEl);
+        }
+      } catch {
+        // Fallback already rendered cleanly
+      }
+    });
+
+    hostEl.querySelector('#btn-heart-fact').addEventListener('click', () => {
+      const added = S.toggleScrapbook({ key: 'fact:' + factText.slice(0, 48), kind: 'Fun Fact', title: 'Daily Fun Fact', subtitle: S.prettyDate(), body: factText });
+      window.AtelierUI.toast(added ? 'Saved fun fact to Scrapbook ♥' : 'Removed from Scrapbook');
+    });
+
+    hostEl.querySelector('#btn-spark-fact').addEventListener('click', () => {
+      sendToSparks(`Fun Fact: ${factText}`, 'Daily Fun Fact', 'Writing');
+    });
+
+    // Daily Writing Prompt interactions
+    const writingInput = hostEl.querySelector('#daily-writing-input');
+    const countEl = hostEl.querySelector('#writing-word-count');
+    writingInput.addEventListener('input', () => {
+      feedState.writingDraft = writingInput.value;
+      const wc = feedState.writingDraft.trim() ? feedState.writingDraft.trim().split(/\s+/).length : 0;
+      countEl.textContent = `${wc} ${wc === 1 ? 'word' : 'words'} · saves straight to Creative Studio`;
+    });
+
+    hostEl.querySelector('#btn-remix-prompt').addEventListener('click', () => {
+      feedState.remixedPrompt = generateAbstractRemix();
+      renderDashboardPicksWidget(hostEl);
+    });
+
+    hostEl.querySelector('#btn-roll-prompt').addEventListener('click', () => {
+      feedState.remixedPrompt = null;
+      feedState.promptIndex = (feedState.promptIndex + 1) % WRITING_PROMPTS.length;
+      renderDashboardPicksWidget(hostEl);
+    });
+
+    hostEl.querySelector('#btn-clear-writing').addEventListener('click', () => {
+      feedState.writingDraft = '';
+      writingInput.value = '';
+      countEl.textContent = '0 words · saves straight to Creative Studio';
+    });
+
+    hostEl.querySelector('#btn-save-writing').addEventListener('click', () => {
+      const text = writingInput.value.trim();
+      if (!text) {
+        window.AtelierUI.toast('Write a sentence or two first, then save!');
+        writingInput.focus();
+        return;
+      }
+      S.mutate((s) => {
+        s.sparks.unshift({
+          id: S.uid('spk'),
+          text,
+          medium: 'Writing',
+          source: `Prompt (${writing.tag}): ${writing.prompt.slice(0, 64)}${writing.prompt.length > 64 ? '…' : ''}`,
+          date: S.todayISO()
+        });
+        s.xp.craft += 20;
+      });
+      feedState.writingDraft = '';
+      window.AtelierUI.toast('+20 Craft pts — Saved your writing to Creative Studio!');
+    });
+
+    // Mount Food Near Me card inside Today's Picks
+    if (window.AtelierFoodView) {
+      window.AtelierFoodView.renderFoodWidget(hostEl.querySelector('#home-food-host'));
+    }
+  }
+
+  window.AtelierDiscoverView = {
+    renderDiscover,
+    renderDashboardBriefWidget,
+    renderDashboardPicksWidget,
+    renderDailyNewsStrip,
+    loadLiveFeeds,
+    getRandomVibeCombo,
+    setNewsSubTab: (t) => { feedState.newsSubTab = t; }
+  };
+})();

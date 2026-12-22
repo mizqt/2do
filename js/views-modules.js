@@ -1,0 +1,2016 @@
+/* =========================================================
+   Atelier OS — The 5 Life Pillar Modules
+   Studio (Craft) · Body & Outdoors · Mind & Culture Vault · Finance
+   ========================================================= */
+
+(function () {
+  const S = window.AtelierStore;
+  const esc = S.escapeHTML;
+
+  // Local UI filter state (remembers active tabs per device!)
+  const filters = {
+    studioMedium: 'All',
+    bodyTab: S.getNavPref('bodyTab', 'movement'), // 'movement' | 'sports' | 'tactics' | 'learn'
+    sportFeedCat: 'Soccer',
+    learnSportIdx: 0,
+    vaultTab: S.getNavPref('vaultTab', 'library'), // 'library' | 'guides'
+    vaultType: 'All',
+    vaultStatus: 'All',
+    vaultQuery: '',
+    vaultRoulettePick: null
+  };
+
+  const SPORTS_FEEDS = {
+    Soccer:     { label: '⚽ Soccer',     url: 'https://feeds.bbci.co.uk/sport/football/rss.xml' },
+    Basketball: { label: '🏀 Basketball', url: 'https://www.espn.com/espn/rss/nba/news' },
+    MMA:        { label: '🥊 MMA',        url: 'https://www.espn.com/espn/rss/mma/news' },
+    Esports:    { label: '🎮 Esports',    url: 'https://www.hltv.org/rss/news' },
+    Other:      { label: '🌍 All Sports', url: 'https://feeds.bbci.co.uk/sport/rss.xml' }
+  };
+
+  const LEARN_SPORTS_DECK = [
+    {
+      name: 'Formula 1 (Motorsport Strategy)',
+      tag: 'High-Speed Chess',
+      basics: '20 drivers race ~305 km across circuits worldwide. Cars must use at least two dry tire compounds (Soft = fast but wears out, Medium = balanced, Hard = durable).',
+      tactics: 'The real battle is the "undercut" and "overcut"—pitting a lap earlier for fresh tires to jump a rival, managing battery deployment (ERS), and gambling on sudden rain or Safety Cars.',
+      watch: 'Watch: Senna (2010) or Rush (2013)'
+    },
+    {
+      name: 'Bouldering (Indoor Climbing)',
+      tag: 'Physical Puzzle-Solving',
+      basics: 'Short, rope-free climbing walls (up to ~4.5 m) above thick crash pads. Routes are color-coded by difficulty (V0 beginner → V10+ pro) and called "problems."',
+      tactics: 'Pure build-crafting for your body: weight shifting, heel hooks, flagging a leg for balance, and "reading beta" (planning your sequence before leaving the mat).',
+      watch: 'Watch: Free Solo (2018) or The Dawn Wall (2017)'
+    },
+    {
+      name: 'Badminton (Doubles & Singles Tactics)',
+      tag: 'Fastest Racket Sport',
+      basics: 'Best of 3 games to 21 points (rally scoring). Shuttlecocks leave the racket at over 400 km/h—faster than any ball sport—yet decelerate sharply in midair.',
+      tactics: 'Singles is a marathon of four-corner deception (clear, drop, net-kill); doubles is lightning front-and-back attack vs. side-by-side defense.',
+      watch: 'Search: Hendra Setiawan / Kevin Sanjaya highlights'
+    },
+    {
+      name: 'Rugby Union',
+      tag: 'Controlled Chaos & Territory',
+      basics: '15 vs 15; you can run forward and kick forward, but you may ONLY pass the ball backwards! Touching the ball down past the try line scores 5 pts (+2 conversion kick).',
+      tactics: 'A constant trade-off between territory (kicking for field position), breakdown battles ("rucks") over possession, and set-piece chess in scrums and lineouts.',
+      watch: 'Watch: Invictus (2009) or All Blacks Haka highlights'
+    },
+    {
+      name: 'Tennis (Mental & Geometry Battle)',
+      tag: '1v1 Psychological Duel',
+      basics: 'Points go 15 → 30 → 40 → Game (must win by 2 at Deuce), 6 games win a Set, best of 3 or 5 sets. Played on Clay (slow/high bounce), Grass (fast/low), or Hard courts.',
+      tactics: 'Every rally is angle geometry and pattern-breaking—targeting backhands, disguising drop shots, and surviving razor-thin momentum swings alone with zero timeout coaching.',
+      watch: 'Watch: Challengers (2024) or Borg vs McEnroe'
+    },
+    {
+      name: 'Baseball (Moneyball & Pitching Chess)',
+      tag: 'Stats & Micro-Duels',
+      basics: '9 innings; offense tries to circle 4 bases before 3 outs. Every single pitch is a mind game between Pitcher (fastball, slider, curveball, changeup) and Batter.',
+      tactics: 'The ultimate analytics sport—pitch tunneling (making two pitches look identical for the first 40 feet), defensive shifts, and bullpen matchup management.',
+      watch: 'Watch: Moneyball (2011) or Jon Bois "History of the Seattle Mariners"'
+    },
+    {
+      name: 'Sumo Wrestling',
+      tag: 'Ancient Ritual & 5-Second Explosions',
+      basics: 'Two rikishi clash inside a 4.55 m clay ring (dohyo). First person to step out OR touch the ground with anything other than the soles of their feet loses immediately.',
+      tactics: 'Zero weight classes! Tiny nimble wrestlers use throws, sidesteps (henka), and belt grips (mawashi) to topple 200 kg giants in explosive 4-second bouts.',
+      watch: 'Search: Hakuho or Enho sumo highlights'
+    },
+    {
+      name: 'Table Tennis (Spin Physics)',
+      tag: 'Microsecond Spin Warfare',
+      basics: 'Games to 11 points; players alternate 2 serves each. Modern rubber paddles generate insane topspin, backspin, and sidespin that bend the ball sharply through the air.',
+      tactics: 'Reading your opponent’s wrist angle at serve contact determines everything—misread heavy underspin by 5 degrees and your return shoots straight into the net.',
+      watch: 'Watch: Ping Pong the Animation (anime!)'
+    }
+  ];
+
+  const sportsFeedCache = {}; // cat -> { loading, items }
+
+  // Tactics Chalkboard local state (draggable tokens + drawn arrows)
+  const tacticsUI = {
+    field: 'soccer', // 'soccer' | 'basketball' | 'esports'
+    formation: '4-3-3',
+    tokens: [],
+    arrows: [],
+    dragIdx: -1
+  };
+
+  function getPresetTokens(field, formation) {
+    if (field === 'basketball') {
+      return [
+        { n: 'PG', x: 0.50, y: 0.78, team: 'a' }, { n: 'SG', x: 0.18, y: 0.58, team: 'a' },
+        { n: 'SF', x: 0.82, y: 0.58, team: 'a' }, { n: 'PF', x: 0.30, y: 0.32, team: 'a' },
+        { n: 'C',  x: 0.68, y: 0.28, team: 'a' },
+        { n: '1',  x: 0.50, y: 0.64, team: 'b' }, { n: '2',  x: 0.26, y: 0.50, team: 'b' },
+        { n: '3',  x: 0.74, y: 0.50, team: 'b' }, { n: '4',  x: 0.38, y: 0.35, team: 'b' },
+        { n: '5',  x: 0.60, y: 0.24, team: 'b' }
+      ];
+    }
+    if (field === 'esports') {
+      return [
+        { n: 'A1', x: 0.22, y: 0.78, team: 'a' }, { n: 'A2', x: 0.34, y: 0.68, team: 'a' },
+        { n: 'MID', x: 0.50, y: 0.52, team: 'a' }, { n: 'B1', x: 0.72, y: 0.72, team: 'a' },
+        { n: 'IGL', x: 0.50, y: 0.84, team: 'a' },
+        { n: 'E1', x: 0.24, y: 0.24, team: 'b' }, { n: 'E2', x: 0.48, y: 0.28, team: 'b' },
+        { n: 'E3', x: 0.76, y: 0.25, team: 'b' }
+      ];
+    }
+    // Soccer formations
+    if (formation === '3-5-2') {
+      return [
+        { n: 'GK', x: 0.50, y: 0.90, team: 'a' },
+        { n: 'CB', x: 0.28, y: 0.74, team: 'a' }, { n: 'CB', x: 0.50, y: 0.76, team: 'a' }, { n: 'CB', x: 0.72, y: 0.74, team: 'a' },
+        { n: 'WB', x: 0.14, y: 0.50, team: 'a' }, { n: 'CM', x: 0.35, y: 0.54, team: 'a' }, { n: 'DM', x: 0.50, y: 0.60, team: 'a' }, { n: 'CM', x: 0.65, y: 0.54, team: 'a' }, { n: 'WB', x: 0.86, y: 0.50, team: 'a' },
+        { n: 'ST', x: 0.38, y: 0.24, team: 'a' }, { n: 'ST', x: 0.62, y: 0.24, team: 'a' }
+      ];
+    }
+    // Default 4-3-3 High Press
+    return [
+      { n: 'GK', x: 0.50, y: 0.90, team: 'a' },
+      { n: 'LB', x: 0.16, y: 0.72, team: 'a' }, { n: 'CB', x: 0.38, y: 0.76, team: 'a' }, { n: 'CB', x: 0.62, y: 0.76, team: 'a' }, { n: 'RB', x: 0.84, y: 0.72, team: 'a' },
+      { n: 'CM', x: 0.32, y: 0.50, team: 'a' }, { n: 'DM', x: 0.50, y: 0.58, team: 'a' }, { n: 'CM', x: 0.68, y: 0.50, team: 'a' },
+      { n: 'LW', x: 0.20, y: 0.26, team: 'a' }, { n: 'ST', x: 0.50, y: 0.20, team: 'a' }, { n: 'RW', x: 0.80, y: 0.26, team: 'a' }
+    ];
+  }
+
+  function drawTacticsBoard(canvas) {
+    if (!canvas) return;
+    if (!tacticsUI.tokens.length) tacticsUI.tokens = getPresetTokens(tacticsUI.field, tacticsUI.formation);
+    const w = canvas.width, h = canvas.height;
+    const ctx = canvas.getContext('2d');
+
+    if (tacticsUI.field === 'basketball') {
+      ctx.fillStyle = '#33251d';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(255, 224, 178, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(16, 16, w - 32, h - 32);
+      // Key / paint & 3-point arc
+      ctx.strokeRect(w * 0.35, 16, w * 0.30, h * 0.42);
+      ctx.beginPath(); ctx.arc(w * 0.5, 16 + h * 0.42, w * 0.11, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(w * 0.5, 42, w * 0.38, 0.12 * Math.PI, 0.88 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(w * 0.5, 40, 9, 0, Math.PI * 2); ctx.stroke();
+    } else if (tacticsUI.field === 'esports') {
+      ctx.fillStyle = '#181a2a';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(130, 148, 255, 0.35)';
+      ctx.lineWidth = 2;
+      // 3-lane tactical map sketch (A Site, Mid, B Site)
+      ctx.strokeRect(16, 16, w - 32, h - 32);
+      ctx.strokeRect(40, 40, 120, 95);
+      ctx.strokeRect(w - 160, 40, 120, 95);
+      ctx.strokeRect(w / 2 - 55, h / 2 - 40, 110, 80);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.font = 'bold 13px "Comic Sans MS", sans-serif';
+      ctx.fillText('SITE A', 75, 92);
+      ctx.fillText('MID', w / 2 - 14, h / 2 + 5);
+      ctx.fillText('SITE B', w - 124, 92);
+    } else {
+      // Soccer pitch
+      ctx.fillStyle = '#183828';
+      ctx.fillRect(0, 0, w, h);
+      // Subtle mowed grass stripes
+      ctx.fillStyle = 'rgba(255,255,255,0.035)';
+      for (let i = 0; i < 8; i += 2) ctx.fillRect(0, (i * h) / 8, w, h / 8);
+      ctx.strokeStyle = 'rgba(235, 255, 240, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(16, 16, w - 32, h - 32);
+      ctx.beginPath(); ctx.moveTo(16, h / 2); ctx.lineTo(w - 16, h / 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(w / 2, h / 2, 42, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeRect(w * 0.28, 16, w * 0.44, 58);
+      ctx.strokeRect(w * 0.28, h - 74, w * 0.44, 58);
+    }
+
+    // Draw player tokens
+    tacticsUI.tokens.forEach((tk) => {
+      const px = tk.x * w, py = tk.y * h;
+      ctx.beginPath();
+      ctx.arc(px, py, 16, 0, Math.PI * 2);
+      ctx.fillStyle = tk.team === 'b' ? '#ff6fa5' : '#ff9b4a';
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#18141e';
+      ctx.stroke();
+      ctx.fillStyle = '#18141e';
+      ctx.font = 'bold 11px "Comic Sans MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tk.n, px, py + 1);
+    });
+  }
+
+  const SIM_OPPONENTS = ['Ironport United', 'Crown City', 'Harbor Wolves', 'Northvale Athletic', 'Red Lantern FC', 'Skyline Titans', 'Saltwind Rovers', 'Gilded Eagles'];
+  const SIM_DRAMA = [
+    'Your 19-year-old academy sub came off the bench and pulled off a stunned last-minute miracle play!',
+    'Torrential rain turned the arena chaotic—your high-press underdog tactic completely rattled the favorites.',
+    'Controversial late referee call sparked a roaring home-crowd comeback!',
+    'Exhaustion caught up in the final ten minutes, but your rookie goalkeeper/anchor earned cult-hero status.',
+    'A bizarre tactical experiment (inverted wingbacks / small-ball lineup) worked like pure Moneyball magic!',
+    'The traveling fans sang nonstop in the rain; local papers are calling this a Cinderella run.'
+  ];
+
+  async function loadSportsFeed(cat) {
+    const cfg = SPORTS_FEEDS[cat];
+    if (!cfg) return;
+    sportsFeedCache[cat] = { loading: true, items: [] };
+    if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
+    try {
+      let items = [];
+      if (location.protocol === 'http:' || location.protocol === 'https:') {
+        const res = await fetch(`/api/rss?url=${encodeURIComponent(cfg.url)}&limit=6`);
+        const data = await res.json();
+        if (Array.isArray(data.items)) items = data.items;
+      }
+      sportsFeedCache[cat] = { loading: false, items };
+    } catch {
+      sportsFeedCache[cat] = { loading: false, items: [], error: 'Could not reach sports feed right now.' };
+    }
+    if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
+  }
+
+  const sketchUI = {
+    color: '#fff7ec',
+    size: 4,
+    erasing: false,
+    strokes: [] // array of { color, size, pts: [[x,y]...] }
+  };
+
+  /* --- Cozy 8-Step Lo-Fi Beat Toy (100% offline Web Audio API) --- */
+  const BEAT_PRESETS = {
+    lofi:  { bpm: 78, grid: [[1,0,0,0,1,0,1,0], [0,0,1,0,0,0,1,0], [1,1,1,1,1,1,1,1], [1,0,0,0,0,0,1,0]] },
+    jazz:  { bpm: 88, grid: [[1,0,0,1,0,0,1,0], [0,0,1,0,0,1,0,0], [1,0,1,1,1,0,1,1], [1,0,0,1,0,0,0,0]] },
+    drift: { bpm: 70, grid: [[1,0,0,0,0,0,0,0], [0,0,0,0,1,0,0,0], [0,1,0,1,0,1,0,1], [1,0,1,0,1,0,1,0]] }
+  };
+  const BEAT_ROWS = [
+    { name: '🥁 Kick',  color: '#ff9b4a' },
+    { name: '👏 Snare', color: '#ff6fa5' },
+    { name: '✨ Hat',   color: '#4ae3a8' },
+    { name: '🎹 Chord', color: '#8fa2ff' }
+  ];
+  const CHORD_VOICINGS = [
+    [261.63, 329.63, 392.00, 493.88], // Cmaj7
+    [220.00, 261.63, 329.63, 392.00], // Am7
+    [174.61, 220.00, 261.63, 329.63], // Fmaj7
+    [196.00, 246.94, 293.66, 349.23]  // G7
+  ];
+  const beatUI = {
+    playing: false,
+    bpm: 78,
+    step: -1,
+    bar: 0,
+    timer: null,
+    ctx: null,
+    grid: BEAT_PRESETS.lofi.grid.map((r) => r.slice())
+  };
+
+  function getBeatCtx() {
+    if (!beatUI.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) beatUI.ctx = new AC();
+    }
+    if (beatUI.ctx && beatUI.ctx.state === 'suspended') beatUI.ctx.resume();
+    return beatUI.ctx;
+  }
+
+  function playBeatStep(stepIdx) {
+    const ctx = getBeatCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Kick
+    if (beatUI.grid[0][stepIdx]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(140, now);
+      o.frequency.exponentialRampToValueAtTime(42, now + 0.13);
+      g.gain.setValueAtTime(0.36, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(now); o.stop(now + 0.18);
+    }
+    // Snare
+    if (beatUI.grid[1][stepIdx]) {
+      const buf = ctx.createBuffer(1, ctx.sampleRate * 0.12, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+      const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      n.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1450;
+      g.gain.setValueAtTime(0.22, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      n.connect(f); f.connect(g); g.connect(ctx.destination);
+      n.start(now);
+    }
+    // Hi-Hat
+    if (beatUI.grid[2][stepIdx]) {
+      const buf = ctx.createBuffer(1, ctx.sampleRate * 0.045, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+      const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      n.buffer = buf; f.type = 'highpass'; f.frequency.value = 6500;
+      g.gain.setValueAtTime(0.11, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      n.connect(f); f.connect(g); g.connect(ctx.destination);
+      n.start(now);
+    }
+    // Warm Lo-Fi Electric Piano Chord
+    if (beatUI.grid[3][stepIdx]) {
+      const chord = CHORD_VOICINGS[beatUI.bar % CHORD_VOICINGS.length];
+      chord.forEach((freq) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(freq, now);
+        f.type = 'lowpass'; f.frequency.value = 950;
+        g.gain.setValueAtTime(0.055, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+        o.connect(f); f.connect(g); g.connect(ctx.destination);
+        o.start(now); o.stop(now + 0.56);
+      });
+    }
+  }
+
+  function highlightBeatCol(stepIdx) {
+    document.querySelectorAll('.beat-pad').forEach((el) => {
+      el.classList.toggle('is-playhead', Number(el.dataset.beatCol) === stepIdx);
+    });
+  }
+
+  function startBeatLoop() {
+    stopBeatLoop();
+    beatUI.playing = true;
+    const ms = Math.round((60 / beatUI.bpm / 2) * 1000);
+    const tick = () => {
+      beatUI.step = (beatUI.step + 1) % 8;
+      if (beatUI.step === 0) beatUI.bar += 1;
+      playBeatStep(beatUI.step);
+      highlightBeatCol(beatUI.step);
+    };
+    tick();
+    beatUI.timer = setInterval(tick, ms);
+  }
+
+  function stopBeatLoop() {
+    beatUI.playing = false;
+    if (beatUI.timer) { clearInterval(beatUI.timer); beatUI.timer = null; }
+    beatUI.step = -1;
+    highlightBeatCol(-1);
+  }
+
+  function redrawSketchCanvas(canvas) {
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#14101b';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // Subtle chalkboard dot grid
+    ctx.fillStyle = 'rgba(255, 240, 220, 0.08)';
+    for (let y = 18; y < canvas.height; y += 22) {
+      for (let x = 18; x < canvas.width; x += 22) {
+        ctx.fillRect(x, y, 1.5, 1.5);
+      }
+    }
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    sketchUI.strokes.forEach((st) => {
+      if (!st.pts.length) return;
+      ctx.strokeStyle = st.color;
+      ctx.lineWidth = st.size;
+      ctx.beginPath();
+      ctx.moveTo(st.pts[0][0], st.pts[0][1]);
+      for (let i = 1; i < st.pts.length; i++) ctx.lineTo(st.pts[i][0], st.pts[i][1]);
+      ctx.stroke();
+    });
+  }
+
+  /* -------------------------------------------------------
+     3. CREATIVE STUDIO (CRAFT + CHALK SKETCHPAD)
+     ------------------------------------------------------- */
+  function renderStudio(container) {
+    const st = S.getState();
+    const mediums = ['All', 'Writing', 'Music', 'Art', 'Photography', 'Video'];
+    const filteredProjects = st.projects.filter(
+      (p) => filters.studioMedium === 'All' || p.medium === filters.studioMedium
+    );
+    const sketches = st.sketches || [];
+    const CHALK_COLORS = [
+      { hex: '#fff7ec', name: 'Cream Chalk' },
+      { hex: '#ff9b4a', name: 'Tangerine' },
+      { hex: '#ff6fa5', name: 'Berry Pink' },
+      { hex: '#4ae3a8', name: 'Mint' },
+      { hex: '#8fa2ff', name: 'Periwinkle' },
+      { hex: '#ffd166', name: 'Warm Gold' },
+      { hex: '#49e0d4', name: 'Teal' }
+    ];
+
+    const projectCards = filteredProjects.map((p) => `
+      <div class="item-card">
+        <div class="item-top">
+          <div>
+            <span class="pill pill-craft">${esc(p.medium)}</span>
+            <span class="pill" style="margin-left:4px;">${esc(p.status)}</span>
+          </div>
+          <button class="btn btn-ghost btn-xs text-danger" data-del-proj="${p.id}" title="Delete project">✕</button>
+        </div>
+        <h3 class="item-title">${esc(p.title)}</h3>
+        <p class="item-note">${esc(p.notes || 'No project notes yet.')}</p>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:4px;">
+            <span class="text-muted">Progress</span>
+            <span class="mono">${p.progress}% · ${p.sessions} sessions</span>
+          </div>
+          <input type="range" min="0" max="100" step="5" value="${p.progress}" data-prog-proj="${p.id}" style="width:100%;" />
+        </div>
+        <div class="item-footer">
+          <select class="select" data-status-proj="${p.id}" style="width:130px;padding:4px 8px;font-size:12px;">
+            ${['Idea', 'In Progress', 'Polishing', 'Shipped'].map((opt) => `<option ${p.status === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+          </select>
+          <button class="btn btn-primary btn-xs" data-log-session="${p.id}">+ Log Session (+30 XP)</button>
+        </div>
+      </div>
+    `).join('') || '<div class="empty-state">No projects in this medium yet. Start one below!</div>';
+
+    const sparksList = st.sparks.map((sp) => `
+      <div class="log-row">
+        <div class="log-left">
+          <div style="font-weight:600;">${esc(sp.text)}</div>
+          <div class="text-muted" style="font-size:11.5px;">
+            <span class="pill pill-craft" style="padding:1px 7px;">${esc(sp.medium)}</span>
+            <span style="margin-left:6px;">Source: ${esc(sp.source || 'Original')} · ${esc(sp.date)}</span>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-xs text-danger" data-del-spark="${sp.id}">✕</button>
+      </div>
+    `).join('') || '<div class="empty-state">No creative sparks captured yet.</div>';
+
+    container.innerHTML = `
+      <!-- Filter & New Project -->
+      <section class="card">
+        <div class="card-header" style="flex-wrap:wrap;">
+          <h2 class="card-title">Creative Projects Board</h2>
+          <div class="filter-bar">
+            ${mediums.map((m) => `<button class="filter-chip ${filters.studioMedium === m ? 'active' : ''}" data-medium-filter="${m}">${m}</button>`).join('')}
+            <button type="button" class="btn btn-primary btn-xs" id="studio-compile-zine">📘 Compile Zine</button>
+          </div>
+        </div>
+        <div class="grid-3">${projectCards}</div>
+      </section>
+
+      <section class="grid-2">
+        <!-- Add Project -->
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">Start a New Project</h2></div>
+          <form id="form-add-project" class="stack" style="gap:10px;">
+            <div class="field-group">
+              <label class="field-label">Project Title</label>
+              <input class="input" name="title" placeholder="e.g., Midnight Rain Short Film / 5-Track Beat Tape" required />
+            </div>
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label">Medium</label>
+                <select class="select" name="medium">
+                  ${mediums.slice(1).map((m) => `<option>${m}</option>`).join('')}
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label">Status</label>
+                <select class="select" name="status">
+                  <option>Idea</option>
+                  <option selected>In Progress</option>
+                  <option>Polishing</option>
+                  <option>Shipped</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Concept / Notes</label>
+              <textarea class="textarea" name="notes" placeholder="Mood, references, next milestone..."></textarea>
+            </div>
+            <button class="btn btn-primary" type="submit">+ Create Project (+15 Craft XP)</button>
+          </form>
+        </div>
+
+        <!-- Creative Sparks & Inspiration Feed -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Idea Scratchpad &amp; Sparks</h2>
+            <span class="pill pill-craft">${st.sparks.length} sparks</span>
+          </div>
+          <form id="form-add-spark" class="stack" style="gap:8px;margin-bottom:14px;">
+            <textarea class="textarea" name="text" placeholder="Capture a lyric, photo idea, plot hook, or design inspiration..." required></textarea>
+            <div class="inline-form">
+              <select class="select" name="medium" style="width:130px;">
+                ${mediums.slice(1).map((m) => `<option>${m}</option>`).join('')}
+              </select>
+              <input class="input" name="source" placeholder="Inspired by (e.g., Photo-walk, Book, Anime)" style="flex:1;" />
+              <button class="btn btn-primary" type="submit">Save Spark</button>
+            </div>
+          </form>
+          <div class="stack" style="gap:8px;max-height:330px;overflow-y:auto;">${sparksList}</div>
+        </div>
+      </section>
+
+      <!-- Cozy Chalk & Ink Sketchpad -->
+      <section class="card" style="border-color:var(--culture);">
+        <div class="card-header" style="flex-wrap:wrap;">
+          <h2 class="card-title">🖌️ Cozy Chalk &amp; Ink Sketchpad</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-xs" id="sk-undo">↩ Undo</button>
+            <button type="button" class="btn btn-ghost btn-xs text-danger" id="sk-clear">Clear</button>
+            <button type="button" class="btn btn-xs" id="sk-png">⬇ PNG</button>
+            <button type="button" class="btn btn-primary btn-xs" id="sk-save">💾 Save to Gallery</button>
+          </div>
+        </div>
+        <div class="filter-bar" style="margin-bottom:10px;">
+          ${CHALK_COLORS.map((c) => `
+            <button type="button" class="swatch-btn ${!sketchUI.erasing && sketchUI.color === c.hex ? 'active' : ''}" data-sk-color="${c.hex}" title="${c.name}" style="background:${c.hex};"></button>
+          `).join('')}
+          <button type="button" class="filter-chip ${sketchUI.erasing ? 'active' : ''}" id="sk-eraser" style="padding:3px 10px;">Eraser</button>
+          <span class="text-muted" style="margin:0 4px;">|</span>
+          ${[[2, 'Fine'], [5, 'Marker'], [11, 'Chalk']].map(([sz, lbl]) => `
+            <button type="button" class="filter-chip ${sketchUI.size === sz ? 'active' : ''}" data-sk-size="${sz}" style="padding:3px 10px;">${lbl}</button>
+          `).join('')}
+        </div>
+        <div class="map-canvas-wrap" style="border-color:var(--culture);">
+          <canvas id="studio-sketch-canvas" width="760" height="340" class="sketch-canvas"></canvas>
+        </div>
+        ${sketches.length ? `
+          <div style="margin-top:14px;">
+            <div class="field-label" style="margin-bottom:8px;">Saved Sketches (${sketches.length})</div>
+            <div class="grid-3">
+              ${sketches.map((sk) => `
+                <div class="item-card" style="padding:10px;gap:6px;transform:none;">
+                  <img src="${esc(sk.dataUrl)}" alt="${esc(sk.title)}" class="zine-photo" style="height:130px;" />
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                    <span class="text-muted" style="font-size:11.5px;">${esc(sk.title)} · ${esc(sk.date)}</span>
+                    <button class="btn btn-ghost btn-xs text-danger" data-del-sketch="${sk.id}">✕</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      </section>
+
+      <!-- Cozy 8-Step Lo-Fi Beat Toy -->
+      <section class="card" style="border-color:var(--mind);">
+        <div class="card-header" style="flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <h2 class="card-title">🎛️ Cozy Lo-Fi Beat Toy</h2>
+            <span class="pill pill-mind">${beatUI.bpm} BPM</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-primary btn-xs" id="beat-toggle">${beatUI.playing ? '⏹ Stop' : '▶ Play Loop'}</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-beat-preset="lofi">🌧️ Lo-Fi</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-beat-preset="jazz">🎷 Boom-Bap</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-beat-preset="drift">🌙 Drift</button>
+            <button type="button" class="btn btn-ghost btn-xs text-danger" id="beat-clear">Clear</button>
+          </div>
+        </div>
+        <div class="beat-grid">
+          ${BEAT_ROWS.map((row, rIdx) => `
+            <div class="beat-row">
+              <span class="beat-label">${row.name}</span>
+              <div class="beat-steps">
+                ${beatUI.grid[rIdx].map((on, cIdx) => `
+                  <button type="button" class="beat-pad ${on ? 'is-on' : ''} ${beatUI.step === cIdx ? 'is-playhead' : ''}" data-beat-row="${rIdx}" data-beat-col="${cIdx}" style="--pad-color:${row.color};" aria-label="${row.name} step ${cIdx + 1}"></button>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap;">
+          <span class="text-muted" style="font-size:12px;">Tempo:</span>
+          <input type="range" id="beat-bpm" min="60" max="124" step="2" value="${beatUI.bpm}" style="width:150px;" />
+          <span class="text-muted" style="font-size:11.5px;">Tap glowing pads to build a chill beat while sketching or writing (100% offline!).</span>
+        </div>
+      </section>
+    `;
+
+    const compBtn = container.querySelector('#studio-compile-zine');
+    if (compBtn) compBtn.addEventListener('click', () => window.AtelierZine?.openPrintableZine());
+
+    container.querySelectorAll('[data-medium-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        filters.studioMedium = btn.dataset.mediumFilter;
+        renderStudio(container);
+      });
+    });
+
+    container.querySelectorAll('[data-prog-proj]').forEach((rng) => {
+      rng.addEventListener('change', () => {
+        const id = rng.dataset.progProj;
+        S.mutate((s) => {
+          const p = s.projects.find((x) => x.id === id);
+          if (p) p.progress = Number(rng.value);
+        });
+      });
+    });
+
+    container.querySelectorAll('[data-status-proj]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const id = sel.dataset.statusProj;
+        S.mutate((s) => {
+          const p = s.projects.find((x) => x.id === id);
+          if (!p) return;
+          p.status = sel.value;
+          if (p.status === 'Shipped') {
+            p.progress = 100;
+            s.xp.craft += 50;
+            window.AtelierUI.toast(`Shipped "${p.title}"! +50 Craft XP!`);
+          }
+        });
+      });
+    });
+
+    container.querySelectorAll('[data-log-session]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.logSession;
+        S.mutate((s) => {
+          const p = s.projects.find((x) => x.id === id);
+          if (!p) return;
+          p.sessions += 1;
+          p.progress = Math.min(100, p.progress + 10);
+          s.xp.craft += 30;
+        });
+        window.AtelierUI.toast('+30 Craft XP — Creative session logged!');
+      });
+    });
+
+    container.querySelectorAll('[data-del-proj]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        S.mutate((s) => { s.projects = s.projects.filter((x) => x.id !== btn.dataset.delProj); });
+      });
+    });
+
+    container.querySelectorAll('[data-del-spark]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        S.mutate((s) => { s.sparks = s.sparks.filter((x) => x.id !== btn.dataset.delSpark); });
+      });
+    });
+
+    container.querySelector('#form-add-project').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      S.mutate((s) => {
+        s.projects.unshift({
+          id: S.uid('prj'),
+          title: fd.get('title').trim(),
+          medium: fd.get('medium'),
+          status: fd.get('status'),
+          progress: 5,
+          sessions: 0,
+          notes: fd.get('notes').trim()
+        });
+        s.xp.craft += 15;
+      });
+      window.AtelierUI.toast('+15 Craft XP — New project added!');
+    });
+
+    container.querySelector('#form-add-spark').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      S.mutate((s) => {
+        s.sparks.unshift({
+          id: S.uid('spk'),
+          text: fd.get('text').trim(),
+          medium: fd.get('medium'),
+          source: fd.get('source').trim() || 'Scratchpad',
+          date: S.todayISO()
+        });
+        s.xp.craft += 10;
+      });
+      window.AtelierUI.toast('+10 Craft XP — Creative spark saved!');
+    });
+
+    // Wire Chalk & Ink Sketchpad
+    const skCanvas = container.querySelector('#studio-sketch-canvas');
+    if (skCanvas) {
+      redrawSketchCanvas(skCanvas);
+      let drawing = false;
+      const getPos = (e) => {
+        const rect = skCanvas.getBoundingClientRect();
+        return [
+          ((e.clientX - rect.left) / rect.width) * skCanvas.width,
+          ((e.clientY - rect.top) / rect.height) * skCanvas.height
+        ];
+      };
+      skCanvas.addEventListener('pointerdown', (e) => {
+        skCanvas.setPointerCapture(e.pointerId);
+        drawing = true;
+        sketchUI.strokes.push({
+          color: sketchUI.erasing ? '#14101b' : sketchUI.color,
+          size: sketchUI.erasing ? sketchUI.size * 2.4 : sketchUI.size,
+          pts: [getPos(e)]
+        });
+        redrawSketchCanvas(skCanvas);
+      });
+      skCanvas.addEventListener('pointermove', (e) => {
+        if (!drawing) return;
+        const cur = sketchUI.strokes[sketchUI.strokes.length - 1];
+        if (cur) { cur.pts.push(getPos(e)); redrawSketchCanvas(skCanvas); }
+      });
+      const stopDraw = () => { drawing = false; };
+      skCanvas.addEventListener('pointerup', stopDraw);
+      skCanvas.addEventListener('pointercancel', stopDraw);
+
+      container.querySelectorAll('[data-sk-color]').forEach((b) => {
+        b.addEventListener('click', () => { sketchUI.color = b.dataset.skColor; sketchUI.erasing = false; renderStudio(container); });
+      });
+      container.querySelector('#sk-eraser').addEventListener('click', () => { sketchUI.erasing = !sketchUI.erasing; renderStudio(container); });
+      container.querySelectorAll('[data-sk-size]').forEach((b) => {
+        b.addEventListener('click', () => { sketchUI.size = Number(b.dataset.skSize); renderStudio(container); });
+      });
+      container.querySelector('#sk-undo').addEventListener('click', () => { sketchUI.strokes.pop(); redrawSketchCanvas(skCanvas); });
+      container.querySelector('#sk-clear').addEventListener('click', () => { sketchUI.strokes = []; redrawSketchCanvas(skCanvas); });
+      container.querySelector('#sk-png').addEventListener('click', () => {
+        const a = document.createElement('a');
+        a.download = `atelier-sketch-${S.todayISO()}.png`;
+        a.href = skCanvas.toDataURL('image/png');
+        a.click();
+        window.AtelierUI.toast('Sketch PNG downloaded!');
+      });
+      container.querySelector('#sk-save').addEventListener('click', () => {
+        if (!sketchUI.strokes.length) { window.AtelierUI.toast('Doodle something first!'); return; }
+        const dataUrl = skCanvas.toDataURL('image/jpeg', 0.8);
+        const title = prompt('Sketch title (optional):', `Doodle #${(st.sketches || []).length + 1}`) || 'Quick Doodle';
+        S.mutate((s) => {
+          if (!s.sketches) s.sketches = [];
+          s.sketches.unshift({ id: S.uid('sk'), title: title.trim() || 'Quick Doodle', dataUrl, date: S.prettyDate() });
+        });
+        window.AtelierUI.toast('Sketch saved to Creative Studio gallery!');
+      });
+      container.querySelectorAll('[data-del-sketch]').forEach((b) => {
+        b.addEventListener('click', () => S.mutate((s) => { s.sketches = (s.sketches || []).filter((x) => x.id !== b.dataset.delSketch); }));
+      });
+    }
+
+    // Wire Cozy Lo-Fi Beat Toy
+    const beatToggle = container.querySelector('#beat-toggle');
+    if (beatToggle) {
+      beatToggle.addEventListener('click', () => {
+        if (beatUI.playing) stopBeatLoop(); else startBeatLoop();
+        beatToggle.textContent = beatUI.playing ? '⏹ Stop' : '▶ Play Loop';
+      });
+    }
+    container.querySelectorAll('.beat-pad').forEach((pad) => {
+      pad.addEventListener('click', () => {
+        const r = Number(pad.dataset.beatRow), c = Number(pad.dataset.beatCol);
+        beatUI.grid[r][c] = beatUI.grid[r][c] ? 0 : 1;
+        pad.classList.toggle('is-on', !!beatUI.grid[r][c]);
+        if (beatUI.grid[r][c] && !beatUI.playing) playBeatStep(c);
+      });
+    });
+    container.querySelectorAll('[data-beat-preset]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const p = BEAT_PRESETS[b.dataset.beatPreset];
+        if (!p) return;
+        beatUI.bpm = p.bpm;
+        beatUI.grid = p.grid.map((r) => r.slice());
+        if (beatUI.playing) startBeatLoop();
+        renderStudio(container);
+      });
+    });
+    const beatClear = container.querySelector('#beat-clear');
+    if (beatClear) {
+      beatClear.addEventListener('click', () => {
+        beatUI.grid = BEAT_ROWS.map(() => [0,0,0,0,0,0,0,0]);
+        renderStudio(container);
+      });
+    }
+    const beatBpm = container.querySelector('#beat-bpm');
+    if (beatBpm) {
+      beatBpm.addEventListener('change', () => {
+        beatUI.bpm = Number(beatBpm.value);
+        if (beatUI.playing) startBeatLoop();
+        renderStudio(container);
+      });
+    }
+  }
+
+  /* -------------------------------------------------------
+     4. BODY, OUTDOORS & SPORTS HUB
+     ------------------------------------------------------- */
+  function renderBody(container) {
+    const st = S.getState();
+    if (!st.sports) st.sports = { following: [], matchLog: [], prs: [], gear: [] };
+    if (!st.sports.prs) st.sports.prs = [];
+    if (!st.sports.gear) st.sports.gear = [];
+    if (!st.sports.clubSim) st.sports.clubSim = { name: 'Brinehaven Athletic', sport: 'Soccer', season: 1, matchday: 0, w: 0, d: 0, l: 0, events: [] };
+    const sp = st.sports;
+    const sim = sp.clubSim;
+
+    const bodyTabsHTML = `
+      <div class="home-tabs">
+        <button class="home-tab ${filters.bodyTab === 'movement' ? 'active' : ''}" data-body-tab="movement">🏃 Movement &amp; PRs</button>
+        <button class="home-tab ${filters.bodyTab === 'sports' ? 'active' : ''}" data-body-tab="sports">🏆 Sports News</button>
+        <button class="home-tab ${filters.bodyTab === 'tactics' ? 'active' : ''}" data-body-tab="tactics">📋 Tactics &amp; Sim</button>
+        <button class="home-tab ${filters.bodyTab === 'learn' ? 'active' : ''}" data-body-tab="learn">🎓 Learn a Sport</button>
+      </div>
+    `;
+
+    /* --- TAB B: SPORTS NEWS, TEAMS FOLLOWED & MATCHDAY LOG --- */
+    if (filters.bodyTab === 'sports') {
+      const cat = filters.sportFeedCat;
+      if (!sportsFeedCache[cat]) loadSportsFeed(cat);
+      const feedSlot = sportsFeedCache[cat] || { loading: true, items: [] };
+
+      const feedHTML = feedSlot.loading
+        ? '<div class="empty-state">Loading live headlines…</div>'
+        : (feedSlot.items?.length
+            ? feedSlot.items.map((it, idx) => `
+                <div class="news-mini-row">
+                  <a class="ext-link" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" style="font-size:14px;">${esc(it.title)} ↗</a>
+                  ${it.snippet ? `<p class="item-note" style="font-size:12px;">${esc(it.snippet)}</p>` : ''}
+                  <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-xs" data-sp-read="${idx}">📖 Read Here</button>
+                    <button type="button" class="btn btn-ghost btn-xs" data-sp-discuss="${idx}">💬 Discuss Tactics</button>
+                  </div>
+                </div>
+              `).join('')
+            : `<div class="empty-state">${esc(feedSlot.error || 'No headlines loaded.')}</div>`);
+
+      container.innerHTML = `
+        ${bodyTabsHTML}
+
+        <section class="card" style="border-color:var(--body);">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <h2 class="card-title">🏆 Live Sports Headlines</h2>
+            <div class="filter-bar">
+              ${Object.entries(SPORTS_FEEDS).map(([k, v]) => `
+                <button type="button" class="filter-chip ${cat === k ? 'active' : ''}" data-sp-cat="${k}">${v.label}</button>
+              `).join('')}
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-sp-refresh">↻</button>
+            </div>
+          </div>
+          <div class="grid-2" style="gap:10px;">${feedHTML}</div>
+        </section>
+
+        <section class="grid-2">
+          <div class="card" style="border-color:var(--craft);">
+            <div class="card-header"><h2 class="card-title">⭐ Teams, Fighters &amp; Players</h2></div>
+            <div class="stack" style="gap:8px;margin-bottom:12px;">
+              ${(sp.following || []).map((f) => `
+                <div class="log-row" style="padding:8px 11px;">
+                  <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+                    <span class="pill pill-craft">${esc(f.sport)}</span>
+                    <strong>${esc(f.name)}</strong>
+                  </div>
+                  <div style="display:flex;gap:5px;">
+                    <button class="btn btn-xs" data-sp-search="${esc(f.name + ' ' + f.sport + ' news')}">🔍 Latest</button>
+                    <button class="btn btn-ghost btn-xs text-danger" data-del-follow="${f.id}">✕</button>
+                  </div>
+                </div>
+              `).join('') || '<div class="text-muted" style="font-size:12.5px;">Pin your favorite soccer club, NBA team, UFC fighter, or esports roster!</div>'}
+            </div>
+            <form id="form-add-follow" class="inline-form">
+              <select class="select" name="sport" style="width:125px;">
+                <option>Soccer</option><option>Basketball</option><option>MMA</option><option>Esports</option><option>F1</option><option>Badminton</option><option>Other</option>
+              </select>
+              <input class="input" name="name" placeholder="Team / Fighter / Player..." style="flex:1;" required />
+              <button class="btn btn-primary btn-xs" type="submit">+ Follow</button>
+            </form>
+          </div>
+
+          <div class="card" style="border-color:var(--mind);">
+            <div class="card-header"><h2 class="card-title">📈 Matchday Notes</h2></div>
+            <div class="stack" style="gap:8px;margin-bottom:12px;max-height:240px;overflow-y:auto;">
+              ${(sp.matchLog || []).map((m) => `
+                <div class="log-row" style="align-items:flex-start;">
+                  <div class="log-left">
+                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                      <span class="pill pill-mind">${esc(m.sport)}</span>
+                      <strong>${esc(m.title)}</strong>
+                    </div>
+                    ${m.note ? `<div class="text-muted" style="font-size:12px;">${esc(m.note)}</div>` : ''}
+                  </div>
+                  <button class="btn btn-ghost btn-xs text-danger" data-del-match="${m.id}">✕</button>
+                </div>
+              `).join('') || '<div class="text-muted" style="font-size:12.5px;">Log a wild match, fight, or tournament takeaway!</div>'}
+            </div>
+            <form id="form-add-match" class="stack" style="gap:8px;">
+              <div class="inline-form">
+                <select class="select" name="sport" style="width:125px;">
+                  <option>Soccer</option><option>Basketball</option><option>MMA</option><option>Esports</option><option>Other</option>
+                </select>
+                <input class="input" name="title" placeholder="Match or fight (e.g., Arsenal 2-1)" style="flex:1;" required />
+              </div>
+              <div class="inline-form">
+                <input class="input" name="note" placeholder="Tactical takeaway or favorite moment..." style="flex:1;" />
+                <button class="btn btn-primary btn-xs" type="submit">+ Log</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      `;
+
+      container.querySelectorAll('[data-body-tab]').forEach((b) => b.addEventListener('click', () => { filters.bodyTab = b.dataset.bodyTab; S.saveNavPref('bodyTab', filters.bodyTab); renderBody(container); }));
+      container.querySelectorAll('[data-sp-cat]').forEach((b) => b.addEventListener('click', () => { filters.sportFeedCat = b.dataset.spCat; renderBody(container); }));
+      container.querySelector('#btn-sp-refresh').addEventListener('click', () => loadSportsFeed(cat));
+      container.querySelectorAll('[data-sp-read]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const it = feedSlot.items?.[Number(b.dataset.spRead)];
+          if (it && window.AtelierReader) window.AtelierReader.open(it.url, it.title, it.snippet);
+        });
+      });
+      container.querySelectorAll('[data-sp-discuss]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const it = feedSlot.items?.[Number(b.dataset.spDiscuss)];
+          if (it && window.AtelierBubble) window.AtelierBubble.openWithPrompt(`Let's discuss this ${cat} headline: "${it.title}". ${it.snippet || ''} Break down the context, tactics, and why it's big.`);
+        });
+      });
+      container.querySelectorAll('[data-sp-search]').forEach((b) => {
+        b.addEventListener('click', () => {
+          window.AtelierUI.navigate('search');
+          window.AtelierSearchView?.runSearch(b.dataset.spSearch);
+        });
+      });
+      container.querySelector('#form-add-follow').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        S.mutate((s) => { s.sports.following.unshift({ id: S.uid('flw'), sport: fd.get('sport'), name: fd.get('name').trim() }); });
+      });
+      container.querySelectorAll('[data-del-follow]').forEach((b) => b.addEventListener('click', () => S.mutate((s) => { s.sports.following = s.sports.following.filter((x) => x.id !== b.dataset.delFollow); })));
+      container.querySelector('#form-add-match').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        S.mutate((s) => { s.sports.matchLog.unshift({ id: S.uid('mch'), sport: fd.get('sport'), title: fd.get('title').trim(), note: fd.get('note').trim(), date: S.todayISO() }); });
+        window.AtelierUI.toast('Logged to Matchday Notes!');
+      });
+      container.querySelectorAll('[data-del-match]').forEach((b) => b.addEventListener('click', () => S.mutate((s) => { s.sports.matchLog = s.sports.matchLog.filter((x) => x.id !== b.dataset.delMatch); })));
+      return;
+    }
+
+    /* --- TAB C: INTERACTIVE TACTICS CHALKBOARD & UNDERDOG CLUB SIM --- */
+    if (filters.bodyTab === 'tactics') {
+      container.innerHTML = `
+        ${bodyTabsHTML}
+
+        <section class="grid-2">
+          <div class="card" style="border-color:var(--body);">
+            <div class="card-header" style="flex-wrap:wrap;">
+              <h2 class="card-title">📋 Tactics Chalkboard</h2>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                ${[['soccer', '⚽ 4-3-3'], ['soccer352', '⚽ 3-5-2'], ['basketball', '🏀 Court'], ['esports', '🎮 Map']].map(([k, lbl]) => {
+                  const isAct = (k === 'soccer' && tacticsUI.field === 'soccer' && tacticsUI.formation === '4-3-3')
+                    || (k === 'soccer352' && tacticsUI.field === 'soccer' && tacticsUI.formation === '3-5-2')
+                    || (k !== 'soccer' && k !== 'soccer352' && tacticsUI.field === k);
+                  return `<button type="button" class="btn btn-xs ${isAct ? 'btn-primary' : ''}" data-tac-preset="${k}">${lbl}</button>`;
+                }).join('')}
+              </div>
+            </div>
+            <div class="map-canvas-wrap" style="border-color:var(--body);">
+              <canvas id="tactics-canvas" width="520" height="330" class="sketch-canvas"></canvas>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap;">
+              <span class="text-muted" style="font-size:11.5px;">Drag any token to sketch formations or plays!</span>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-tac-discuss">💬 Discuss Tactics</button>
+            </div>
+          </div>
+
+          <div class="card" style="border-color:var(--culture);">
+            <div class="card-header" style="flex-wrap:wrap;">
+              <div>
+                <span class="pill pill-culture">🎮 Season ${sim.season} · Matchday ${sim.matchday}</span>
+                <h2 class="card-title" style="margin-top:4px;">${esc(sim.name)} (${sim.w}W-${sim.d}D-${sim.l}L)</h2>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn btn-primary btn-xs" id="btn-sim-match">▶ Sim Matchday</button>
+                <button type="button" class="btn btn-ghost btn-xs" id="btn-sim-reset">New Season</button>
+              </div>
+            </div>
+            <div class="inline-form" style="margin-bottom:10px;">
+              <input class="input" id="sim-club-name" value="${esc(sim.name)}" placeholder="Your underdog team name..." style="flex:1;padding:6px 10px;font-size:12.5px;" />
+              <select class="select" id="sim-club-sport" style="width:125px;padding:6px 8px;font-size:12.5px;">
+                ${['Soccer', 'Basketball', 'Esports'].map((sOpt) => `<option ${sim.sport === sOpt ? 'selected' : ''}>${sOpt}</option>`).join('')}
+              </select>
+            </div>
+            <div class="stack" style="gap:7px;max-height:280px;overflow-y:auto;">
+              ${(sim.events || []).map((ev) => `
+                <div class="journal-entry ${ev.res === 'W' ? 'jrn-scene' : ev.res === 'D' ? 'jrn-oracle' : 'jrn-gen'}" style="padding:9px 11px;">
+                  <div style="font-weight:700;font-size:13px;">${esc(ev.headline)}</div>
+                  <div class="text-muted" style="font-size:12px;">${esc(ev.drama)}</div>
+                </div>
+              `).join('') || '<div class="empty-state" style="padding:18px;">Hit <strong>▶ Sim Matchday</strong> to start your underdog season story!</div>'}
+            </div>
+          </div>
+        </section>
+      `;
+
+      container.querySelectorAll('[data-body-tab]').forEach((b) => b.addEventListener('click', () => { filters.bodyTab = b.dataset.bodyTab; S.saveNavPref('bodyTab', filters.bodyTab); renderBody(container); }));
+
+      const tacCanvas = container.querySelector('#tactics-canvas');
+      if (tacCanvas) {
+        drawTacticsBoard(tacCanvas);
+        const getXY = (e) => {
+          const r = tacCanvas.getBoundingClientRect();
+          return { x: Math.max(0.05, Math.min(0.95, (e.clientX - r.left) / r.width)), y: Math.max(0.06, Math.min(0.94, (e.clientY - r.top) / r.height)) };
+        };
+        tacCanvas.addEventListener('pointerdown', (e) => {
+          const p = getXY(e);
+          const idx = tacticsUI.tokens.findIndex((t) => Math.hypot((t.x - p.x) * tacCanvas.width, (t.y - p.y) * tacCanvas.height) < 22);
+          if (idx >= 0) { tacticsUI.dragIdx = idx; tacCanvas.setPointerCapture(e.pointerId); }
+        });
+        tacCanvas.addEventListener('pointermove', (e) => {
+          if (tacticsUI.dragIdx < 0) return;
+          const p = getXY(e);
+          tacticsUI.tokens[tacticsUI.dragIdx].x = p.x;
+          tacticsUI.tokens[tacticsUI.dragIdx].y = p.y;
+          drawTacticsBoard(tacCanvas);
+        });
+        const stopDrag = () => { tacticsUI.dragIdx = -1; };
+        tacCanvas.addEventListener('pointerup', stopDrag);
+        tacCanvas.addEventListener('pointercancel', stopDrag);
+
+        container.querySelectorAll('[data-tac-preset]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const k = b.dataset.tacPreset;
+            if (k === 'soccer352') { tacticsUI.field = 'soccer'; tacticsUI.formation = '3-5-2'; }
+            else if (k === 'soccer') { tacticsUI.field = 'soccer'; tacticsUI.formation = '4-3-3'; }
+            else { tacticsUI.field = k; tacticsUI.formation = ''; }
+            tacticsUI.tokens = getPresetTokens(tacticsUI.field, tacticsUI.formation);
+            renderBody(container);
+          });
+        });
+        const tacDisc = container.querySelector('#btn-tac-discuss');
+        if (tacDisc) {
+          tacDisc.addEventListener('click', () => {
+            const label = tacticsUI.field === 'soccer' ? `Soccer ${tacticsUI.formation}` : tacticsUI.field === 'basketball' ? 'Basketball half-court offense & defense' : 'Esports 3-lane map control';
+            window.AtelierBubble?.openWithPrompt(`Let's talk tactics for ${label}! Explain the strengths, weaknesses, counter-strategies, and a famous real-world team that mastered it.`);
+          });
+        }
+      }
+
+      container.querySelector('#sim-club-name').addEventListener('change', (e) => S.mutate((s) => { s.sports.clubSim.name = e.target.value.trim() || 'Underdog FC'; }));
+      container.querySelector('#sim-club-sport').addEventListener('change', (e) => S.mutate((s) => { s.sports.clubSim.sport = e.target.value; }));
+      container.querySelector('#btn-sim-match').addEventListener('click', () => {
+        S.mutate((s) => {
+          const cs = s.sports.clubSim;
+          cs.matchday += 1;
+          const opp = SIM_OPPONENTS[Math.floor(Math.random() * SIM_OPPONENTS.length)];
+          const roll = Math.random();
+          let res = 'W', scoreStr = '';
+          if (cs.sport === 'Basketball') {
+            const us = 92 + Math.floor(Math.random() * 28);
+            const them = roll < 0.52 ? us - (1 + Math.floor(Math.random() * 14)) : us + (1 + Math.floor(Math.random() * 14));
+            res = us > them ? 'W' : 'L';
+            scoreStr = `${us}–${them}`;
+          } else if (cs.sport === 'Esports') {
+            res = roll < 0.54 ? 'W' : 'L';
+            scoreStr = res === 'W' ? '2–1 Maps' : '1–2 Maps';
+          } else {
+            const us = Math.floor(Math.random() * 4);
+            const them = Math.floor(Math.random() * 3);
+            res = us > them ? 'W' : us === them ? 'D' : 'L';
+            scoreStr = `${us}–${them}`;
+          }
+          if (res === 'W') cs.w += 1; else if (res === 'D') cs.d += 1; else cs.l += 1;
+          const drama = SIM_DRAMA[Math.floor(Math.random() * SIM_DRAMA.length)];
+          cs.events.unshift({ res, headline: `MD ${cs.matchday}: ${cs.name} ${scoreStr} vs ${opp} (${res})`, drama });
+          cs.events = cs.events.slice(0, 12);
+        });
+      });
+      container.querySelector('#btn-sim-reset').addEventListener('click', () => {
+        S.mutate((s) => {
+          const cs = s.sports.clubSim;
+          cs.season += 1; cs.matchday = 0; cs.w = 0; cs.d = 0; cs.l = 0; cs.events = [];
+        });
+        window.AtelierUI.toast('Started a fresh underdog season!');
+      });
+      return;
+    }
+
+    /* --- TAB C: LEARN A NEW SPORT IN 3 MINUTES --- */
+    if (filters.bodyTab === 'learn') {
+      const pick = LEARN_SPORTS_DECK[filters.learnSportIdx % LEARN_SPORTS_DECK.length];
+      container.innerHTML = `
+        ${bodyTabsHTML}
+
+        <section class="card" style="border-color:var(--culture);">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div>
+              <span class="pill pill-culture">🎓 Learn a New Sport · ${esc(pick.tag)}</span>
+              <h2 class="card-title" style="margin-top:6px;font-size:22px;">${esc(pick.name)}</h2>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btn-next-learn-sport">Next Sport ↻</button>
+          </div>
+          <div class="grid-2" style="gap:16px;margin-bottom:14px;">
+            <div class="item-card" style="transform:none;">
+              <span class="pill pill-body" style="align-self:flex-start;">30-Second Rules</span>
+              <p class="item-note" style="color:var(--text);font-size:14px;">${esc(pick.basics)}</p>
+            </div>
+            <div class="item-card" style="transform:none;">
+              <span class="pill pill-craft" style="align-self:flex-start;">The Hidden Chess Match (Tactics)</span>
+              <p class="item-note" style="color:var(--text);font-size:14px;">${esc(pick.tactics)}</p>
+            </div>
+          </div>
+          <div class="item-footer">
+            <span class="text-muted" style="font-size:13px;">🎬 <strong>${esc(pick.watch)}</strong></span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-xs" id="btn-search-learn-sport">🔍 Beginner Guide</button>
+              <button class="btn btn-primary btn-xs" id="btn-bubble-learn-sport">💬 Teach Me More</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header"><h3 class="card-title">Browse All Sports to Explore</h3></div>
+          <div class="filter-bar">
+            ${LEARN_SPORTS_DECK.map((spItem, idx) => `
+              <button type="button" class="filter-chip ${idx === (filters.learnSportIdx % LEARN_SPORTS_DECK.length) ? 'active' : ''}" data-pick-learn="${idx}">${esc(spItem.name)}</button>
+            `).join('')}
+          </div>
+        </section>
+      `;
+
+      container.querySelectorAll('[data-body-tab]').forEach((b) => b.addEventListener('click', () => { filters.bodyTab = b.dataset.bodyTab; S.saveNavPref('bodyTab', filters.bodyTab); renderBody(container); }));
+      container.querySelector('#btn-next-learn-sport').addEventListener('click', () => { filters.learnSportIdx = (filters.learnSportIdx + 1) % LEARN_SPORTS_DECK.length; renderBody(container); });
+      container.querySelectorAll('[data-pick-learn]').forEach((b) => b.addEventListener('click', () => { filters.learnSportIdx = Number(b.dataset.pickLearn); renderBody(container); }));
+      container.querySelector('#btn-search-learn-sport').addEventListener('click', () => {
+        window.AtelierUI.navigate('search');
+        window.AtelierSearchView?.runSearch(`${pick.name} beginner guide rules tactics`);
+      });
+      container.querySelector('#btn-bubble-learn-sport').addEventListener('click', () => {
+        window.AtelierBubble?.openWithPrompt(`Teach me ${pick.name} like a fun friend! Explain the key strategies, famous rivalries, and what to watch for in my very first match.`);
+      });
+      return;
+    }
+
+    const totalMin = st.activities.reduce((sum, a) => sum + (Number(a.duration) || 0), 0);
+    const outdoorCount = st.activities.filter((a) => a.outdoor).length;
+    const goalMin = st.weeklyMovementGoalMin || 240;
+    const goalPct = Math.min(100, Math.round((totalMin / goalMin) * 100));
+
+    const activityRows = st.activities.map((a) => `
+      <div class="log-row">
+        <div class="log-left">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <strong>${esc(a.title)}</strong>
+            <span class="pill pill-body">${esc(a.category)}</span>
+            ${a.outdoor ? '<span class="pill pill-craft">Outdoor</span>' : '<span class="pill">Indoor</span>'}
+            <span class="mono text-muted" style="font-size:12px;">${a.duration}m · ${esc(a.intensity)}</span>
+          </div>
+          ${a.notes ? `<div class="text-muted" style="font-size:12px;margin-top:3px;">${esc(a.notes)}</div>` : ''}
+        </div>
+        <div class="log-right">
+          <span class="mono text-muted" style="font-size:11.5px;">${esc(a.date)}</span>
+          ${a.notes ? `<button class="btn btn-xs" data-spark-act="${a.id}" title="Send field notes to Creative Studio">→ Spark</button>` : ''}
+          <button class="btn btn-ghost btn-xs text-danger" data-del-act="${a.id}">✕</button>
+        </div>
+      </div>
+    `).join('') || '<div class="empty-state">No workouts or outdoor sessions logged yet.</div>';
+
+    container.innerHTML = `
+      ${bodyTabsHTML}
+      <!-- Summary Stats -->
+      <section class="grid-3">
+        <div class="stat-card">
+          <div class="stat-label">Logged Movement</div>
+          <div class="stat-value" style="color:var(--body)">${totalMin} min</div>
+          <div class="xp-bar" style="margin-top:8px;"><div class="xp-fill" style="width:${goalPct}%;background:var(--body);"></div></div>
+          <div class="text-muted" style="font-size:11.5px;">${goalPct}% of ${goalMin}m weekly target</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Outdoor Adventures</div>
+          <div class="stat-value">${outdoorCount}</div>
+          <div class="text-muted" style="font-size:12px;margin-top:4px;">Walks, hikes, photo-walks &amp; fresh air</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Sessions</div>
+          <div class="stat-value">${st.activities.length}</div>
+          <div class="text-muted" style="font-size:12px;margin-top:4px;">Consistency builds energy</div>
+        </div>
+      </section>
+
+      <section class="grid-dashboard">
+        <!-- Log History -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Movement &amp; Outdoor Field Log</h2>
+            <span class="pill pill-body">${st.activities.length} entries</span>
+          </div>
+          <div class="stack" style="gap:8px;">${activityRows}</div>
+        </div>
+
+        <!-- Add Session Form -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Log Workout or Outdoor Session</h2>
+          </div>
+          <form id="form-add-activity" class="stack" style="gap:10px;">
+            <div class="field-group">
+              <label class="field-label">Activity Title</label>
+              <input class="input" name="title" placeholder="e.g., Trail Hike / Evening Photo-Walk / Gym Push Day" required />
+            </div>
+            <div class="form-grid">
+            <div class="field-group">
+              <label class="field-label">Category</label>
+              <select class="select" name="category">
+                <option>Pickup Sports</option>
+                <option>Bouldering / Climbing</option>
+                <option>Photo-Walk</option>
+                <option>Hike / Nature</option>
+                <option>Strength</option>
+                <option>Run / Cardio</option>
+                <option>Cycling</option>
+                <option>Mobility / Yoga</option>
+              </select>
+            </div>
+              <div class="field-group">
+                <label class="field-label">Duration (min)</label>
+                <input class="input" type="number" name="duration" value="40" min="5" max="480" required />
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label">Intensity</label>
+                <select class="select" name="intensity">
+                  <option>Light</option>
+                  <option selected>Moderate</option>
+                  <option>High</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label">Environment</label>
+                <select class="select" name="outdoor">
+                  <option value="true" selected>Outdoors</option>
+                  <option value="false">Indoors</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Field Notes / Creative Ideas Captured</label>
+              <textarea class="textarea" name="notes" placeholder="How did you feel? Any photos, sounds, or ideas noticed along the way?"></textarea>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary" type="submit" style="flex:1;">+ Log Session</button>
+              <button class="btn" type="button" id="btn-postgame-food" title="Jump to Food Field Zine for your post-game meal!">🍜 Post-Game Food</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Personal Records (PRs) & Gear Locker -->
+      <section class="grid-2">
+        <div class="card" style="border-color:var(--wealth);">
+          <div class="card-header"><h2 class="card-title">🏃 Personal Records (PRs)</h2></div>
+          <div class="stack" style="gap:7px;margin-bottom:12px;">
+            ${(sp.prs || []).map((pr) => `
+              <div class="log-row" style="padding:8px 11px;">
+                <div class="log-left">
+                  <strong>${esc(pr.metric)}</strong>
+                  <span class="text-muted" style="font-size:12px;">Best: <strong style="color:var(--body);">${esc(pr.value)}</strong> · ${esc(pr.date)}</span>
+                </div>
+                <div style="display:flex;gap:5px;">
+                  <button class="btn btn-xs" data-beat-pr="${pr.id}">🏆 New PR</button>
+                  <button class="btn btn-ghost btn-xs text-danger" data-del-pr="${pr.id}">✕</button>
+                </div>
+              </div>
+            `).join('') || '<div class="text-muted" style="font-size:12.5px;">Track your 5K run time, bouldering V-grade, free throws, or gym lifts!</div>'}
+          </div>
+          <form id="form-add-pr" class="inline-form">
+            <input class="input" name="metric" placeholder="Metric (e.g., 5K Run, Bouldering)" style="flex:1;padding:7px 10px;" required />
+            <input class="input" name="value" placeholder="Best (e.g., 26:30 / V3)" style="width:130px;padding:7px 10px;" required />
+            <button class="btn btn-primary btn-xs" type="submit">+ PR</button>
+          </form>
+        </div>
+
+        <div class="card" style="border-color:var(--craft);">
+          <div class="card-header"><h2 class="card-title">🎒 Gear &amp; Setup Locker</h2></div>
+          <div class="stack" style="gap:7px;margin-bottom:12px;">
+            ${(sp.gear || []).map((g) => `
+              <div class="log-row" style="padding:8px 11px;">
+                <div class="log-left">
+                  <strong>${esc(g.item)}</strong>
+                  ${g.note ? `<span class="text-muted" style="font-size:12px;">${esc(g.note)}</span>` : ''}
+                </div>
+                <button class="btn btn-ghost btn-xs text-danger" data-del-gear="${g.id}">✕</button>
+              </div>
+            `).join('') || '<div class="text-muted" style="font-size:12.5px;">Note your running shoes, racket tension, climbing shoes, or mouse DPI!</div>'}
+          </div>
+          <form id="form-add-gear" class="inline-form">
+            <input class="input" name="item" placeholder="Gear (e.g., Racket, Shoes)" style="flex:1;padding:7px 10px;" required />
+            <input class="input" name="note" placeholder="Specs / Tension / DPI" style="width:155px;padding:7px 10px;" />
+            <button class="btn btn-xs" type="submit">+ Add</button>
+          </form>
+        </div>
+      </section>
+    `;
+
+    container.querySelectorAll('[data-body-tab]').forEach((b) => b.addEventListener('click', () => { filters.bodyTab = b.dataset.bodyTab; S.saveNavPref('bodyTab', filters.bodyTab); renderBody(container); }));
+    const pgFood = container.querySelector('#btn-postgame-food');
+    if (pgFood) {
+      pgFood.addEventListener('click', () => {
+        window.AtelierWorldcraftView?.setTab?.('zine');
+        window.AtelierUI.navigate('worldcraft');
+        window.AtelierUI.toast('Post-game meal time! Log your food spot in the Field Zine 🍜');
+      });
+    }
+
+    container.querySelector('#form-add-pr').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      S.mutate((s) => { s.sports.prs.unshift({ id: S.uid('pr'), metric: fd.get('metric').trim(), value: fd.get('value').trim(), date: S.prettyDate() }); });
+      window.AtelierUI.toast('New Personal Record saved! 🏆');
+    });
+    container.querySelectorAll('[data-beat-pr]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const pr = (sp.prs || []).find((x) => x.id === b.dataset.beatPr);
+        if (!pr) return;
+        const nv = prompt(`New Personal Best for ${pr.metric} (previous: ${pr.value}):`, pr.value);
+        if (!nv || !nv.trim()) return;
+        S.mutate((s) => {
+          const item = s.sports.prs.find((x) => x.id === pr.id);
+          if (item) { item.value = nv.trim(); item.date = S.prettyDate(); }
+        });
+        window.AtelierUI.toast(`🏆 Smashed your ${pr.metric} PR!`);
+      });
+    });
+    container.querySelectorAll('[data-del-pr]').forEach((b) => b.addEventListener('click', () => S.mutate((s) => { s.sports.prs = s.sports.prs.filter((x) => x.id !== b.dataset.delPr); })));
+
+    container.querySelector('#form-add-gear').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      S.mutate((s) => { s.sports.gear.unshift({ id: S.uid('gr'), item: fd.get('item').trim(), note: fd.get('note').trim() }); });
+    });
+    container.querySelectorAll('[data-del-gear]').forEach((b) => b.addEventListener('click', () => S.mutate((s) => { s.sports.gear = s.sports.gear.filter((x) => x.id !== b.dataset.delGear); })));
+
+    container.querySelector('#form-add-activity').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const duration = Number(fd.get('duration')) || 30;
+      const outdoor = fd.get('outdoor') === 'true';
+      const xpEarned = Math.min(75, Math.max(15, Math.round(duration * 0.75) + (outdoor ? 10 : 0)));
+      S.mutate((s) => {
+        s.activities.unshift({
+          id: S.uid('act'),
+          date: S.todayISO(),
+          title: fd.get('title').trim(),
+          category: fd.get('category'),
+          duration,
+          outdoor,
+          intensity: fd.get('intensity'),
+          notes: fd.get('notes').trim()
+        });
+        s.xp.body += xpEarned;
+      });
+      window.AtelierUI.toast(`+${xpEarned} Body XP — Session logged!`);
+    });
+
+    container.querySelectorAll('[data-spark-act]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const act = st.activities.find((x) => x.id === btn.dataset.sparkAct);
+        if (!act) return;
+        S.mutate((s) => {
+          s.sparks.unshift({
+            id: S.uid('spk'),
+            text: act.notes,
+            medium: 'Photography',
+            source: act.title,
+            date: S.todayISO()
+          });
+          s.xp.craft += 10;
+        });
+        window.AtelierUI.toast('Field notes sent to Creative Studio Sparks (+10 Craft XP)!');
+      });
+    });
+
+    container.querySelectorAll('[data-del-act]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        S.mutate((s) => { s.activities = s.activities.filter((x) => x.id !== btn.dataset.delAct); });
+      });
+    });
+  }
+
+  /* -------------------------------------------------------
+     5. BOOKS, FILM & GAMES (+ GAME BUILD & GUIDE COMPANION)
+     ------------------------------------------------------- */
+  function renderVault(container) {
+    const st = S.getState();
+    const decks = st.gameDecks || [];
+
+    const tabsBarHTML = `
+      <div class="filter-bar">
+        <button class="filter-chip ${filters.vaultTab === 'library' ? 'active' : ''}" data-vault-tab="library">📚 My Library (${st.vault.length})</button>
+        <button class="filter-chip ${filters.vaultTab === 'guides' ? 'active' : ''}" data-vault-tab="guides">⚔️ Game Build &amp; Guide Deck (${decks.length})</button>
+      </div>
+    `;
+
+    if (filters.vaultTab === 'guides') {
+      const decksHTML = decks.map((d) => `
+        <div class="card" style="border-color:var(--craft);">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div>
+              <span class="pill pill-craft">⚔️ ${esc(d.game)}</span>
+              <h3 class="card-title" style="margin-top:6px;">${esc(d.buildTitle)}</h3>
+              <div class="text-muted" style="font-size:12.5px;">${esc(d.classInfo)}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${d.buildUrl ? `<a class="btn btn-primary btn-xs" href="${esc(d.buildUrl)}" target="_blank" rel="noopener noreferrer">Open Build Guide ↗</a>` : ''}
+              <button class="btn btn-xs" data-search-game="${esc(d.game + ' ' + d.classInfo + ' guide')}">🔍 Search Guides</button>
+              <button class="btn btn-ghost btn-xs text-danger" data-del-deck="${d.id}">✕</button>
+            </div>
+          </div>
+
+          <div class="grid-2" style="gap:14px;margin-bottom:14px;">
+            <div class="field-group">
+              <label class="field-label">Skills, Gems &amp; Gear Notes</label>
+              <textarea class="textarea" data-edit-deck="${d.id}" data-field="skillsNotes" rows="3">${esc(d.skillsNotes || '')}</textarea>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Boss Tips &amp; Reminders</label>
+              <textarea class="textarea" data-edit-deck="${d.id}" data-field="bossTips" rows="3">${esc(d.bossTips || '')}</textarea>
+            </div>
+          </div>
+
+          <div>
+            <div class="field-label" style="margin-bottom:8px;">Progression / Leveling Checklist</div>
+            <div class="routine-list" style="margin-bottom:10px;">
+              ${(d.checklist || []).map((step) => `
+                <div class="routine-item ${step.done ? 'done' : ''}">
+                  <button class="check-box ${step.done ? 'checked' : ''}" data-toggle-step="${d.id}|${step.id}">${step.done ? '✓' : ''}</button>
+                  <div class="routine-body"><div class="routine-title">${esc(step.text)}</div></div>
+                  <button class="btn btn-ghost btn-xs text-danger" data-del-step="${d.id}|${step.id}">✕</button>
+                </div>
+              `).join('') || '<div class="text-muted" style="font-size:12px;">No checklist steps yet.</div>'}
+            </div>
+            <form class="inline-form" data-add-step="${d.id}">
+              <input class="input" name="text" placeholder="Add leveling milestone, boss, or gear goal..." style="flex:1;padding:7px 11px;" required />
+              <button class="btn btn-xs" type="submit">+ Add Step</button>
+            </form>
+          </div>
+        </div>
+      `).join('') || '<div class="empty-state">No game decks yet—pick a template or track any game, sim career, or build below!</div>';
+
+      const QUICK_TEMPLATES = [
+        { game: 'Football Manager / Sports Sim', buildTitle: 'Underdog Club Tactics & Career Log', classInfo: 'Formation · Mentality · Season', buildUrl: 'https://www.guidetofm.com/', skillsNotes: 'Core formation, pressing triggers, wonderkid watchlist, and transfer targets.', bossTips: 'Adapt defensive line vs. pacey counter-attacking sides away from home.' },
+        { game: 'Balatro / Roguelike', buildTitle: 'Synergy & Run Theorycraft', classInfo: 'Deck / Archetype / Stake', buildUrl: 'https://balatrogame.fandom.com/wiki/Balatro_Wiki', skillsNotes: 'Core economy engine → scaling flat bonus → multiplicative finisher order.', bossTips: 'Always scout the upcoming Boss condition before spending all currency.' },
+        { game: 'Action RPG / Souls-like', buildTitle: 'Character Build & Boss Progression', classInfo: 'Class / Weapon / Playstyle', buildUrl: 'https://fextralife.com/', skillsNotes: 'Core weapon/skills, stat breakpoints, resistances, and key gear upgrades.', bossTips: 'Learn phase-2 openings and stay patient on delayed attacks.' },
+        { game: 'Slay the Spire / Deckbuilder', buildTitle: 'Ascension Archetype Notes', classInfo: 'Hero / Strategy', buildUrl: 'https://slay-the-spire.fandom.com/wiki/Slay_the_Spire_Wiki', skillsNotes: 'Keep deck lean; draft front-loaded damage early before late-game scaling.', bossTips: 'Save potions specifically for Act 1 Elites and key Boss turns.' },
+        { game: 'Competitive / Esports', buildTitle: 'Main Roster, Strats & Warmup', classInfo: 'Role / Mains / Rank Goal', buildUrl: 'https://www.hltv.org/', skillsNotes: 'Hero/agent pool, key utility lineups, macro timings, and patch changes.', bossTips: 'Review 1 lost round or teamfight after each session to spot habits.' },
+        { game: 'CRPG / Tabletop Sim', buildTitle: 'Party Comp & Quest Tracker', classInfo: 'Class / Multiclass / Party', buildUrl: 'https://bg3.wiki/', skillsNotes: 'Party synergy combos, key feats, and gear spikes by act.', bossTips: 'Check enemy resistances and terrain height before initiating.' }
+      ];
+
+      container.innerHTML = `
+        ${tabsBarHTML}
+        <section class="card" style="padding:14px 18px;border-color:var(--mind);">
+          <div class="filter-bar">
+            <span class="pill pill-mind">🎮 1-Click Game Companion Templates:</span>
+            ${QUICK_TEMPLATES.map((t, idx) => `<button type="button" class="btn btn-xs" data-quick-deck="${idx}">+ ${esc(t.game)}</button>`).join('')}
+          </div>
+        </section>
+        <section class="stack">${decksHTML}</section>
+        <section class="card">
+          <div class="card-header"><h2 class="card-title">+ Pin Any Game Build, Tactics or Career Sheet</h2></div>
+          <form id="form-add-deck" class="form-grid">
+            <div class="field-group"><label class="field-label">Game</label><input class="input" name="game" placeholder="e.g., Football Manager, Elden Ring, Balatro, CS2, Stardew..." required /></div>
+            <div class="field-group"><label class="field-label">Build / Career / Guide Title</label><input class="input" name="buildTitle" placeholder="e.g., Underdog 4-3-3 Press / Dex Bleed Build" required /></div>
+            <div class="field-group"><label class="field-label">Class / Team / Role</label><input class="input" name="classInfo" placeholder="e.g., Club, Hero, Class, or Playstyle" /></div>
+            <div class="field-group"><label class="field-label">Guide / Wiki Link (optional)</label><input class="input" type="url" name="buildUrl" placeholder="https://..." /></div>
+            <div class="field-group" style="grid-column:1 / -1;"><button class="btn btn-primary" type="submit">+ Create Game Sheet</button></div>
+          </form>
+        </section>
+      `;
+
+      container.querySelectorAll('[data-vault-tab]').forEach((b) => b.addEventListener('click', () => { filters.vaultTab = b.dataset.vaultTab; S.saveNavPref('vaultTab', filters.vaultTab); renderVault(container); }));
+      container.querySelectorAll('[data-quick-deck]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const t = QUICK_TEMPLATES[Number(b.dataset.quickDeck)];
+          if (!t) return;
+          S.mutate((s) => {
+            if (!s.gameDecks) s.gameDecks = [];
+            s.gameDecks.unshift({ id: S.uid('gd'), game: t.game, buildTitle: t.buildTitle, classInfo: t.classInfo, buildUrl: t.buildUrl, skillsNotes: t.skillsNotes, bossTips: t.bossTips, checklist: [] });
+          });
+          window.AtelierUI.toast(`Added ${t.game} build deck!`);
+        });
+      });
+      container.querySelectorAll('[data-search-game]').forEach((b) => b.addEventListener('click', () => {
+        window.AtelierUI.navigate('search');
+        if (window.AtelierSearchView) window.AtelierSearchView.runSearch(b.dataset.searchGame);
+      }));
+      container.querySelectorAll('[data-edit-deck]').forEach((ta) => {
+        ta.addEventListener('change', () => {
+          S.mutate((s) => {
+            const dk = (s.gameDecks || []).find((x) => x.id === ta.dataset.editDeck);
+            if (dk) dk[ta.dataset.field] = ta.value;
+          });
+        });
+      });
+      container.querySelectorAll('[data-toggle-step]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const [did, sid] = b.dataset.toggleStep.split('|');
+          S.mutate((s) => {
+            const dk = (s.gameDecks || []).find((x) => x.id === did);
+            const stp = dk?.checklist?.find((x) => x.id === sid);
+            if (stp) stp.done = !stp.done;
+          });
+        });
+      });
+      container.querySelectorAll('[data-del-step]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const [did, sid] = b.dataset.delStep.split('|');
+          S.mutate((s) => {
+            const dk = (s.gameDecks || []).find((x) => x.id === did);
+            if (dk) dk.checklist = (dk.checklist || []).filter((x) => x.id !== sid);
+          });
+        });
+      });
+      container.querySelectorAll('[data-add-step]').forEach((frm) => {
+        frm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const txt = new FormData(e.target).get('text').trim();
+          if (!txt) return;
+          S.mutate((s) => {
+            const dk = (s.gameDecks || []).find((x) => x.id === frm.dataset.addStep);
+            if (dk) { if (!dk.checklist) dk.checklist = []; dk.checklist.push({ id: S.uid('chk'), text: txt, done: false }); }
+          });
+        });
+      });
+      container.querySelectorAll('[data-del-deck]').forEach((b) => {
+        b.addEventListener('click', () => S.mutate((s) => { s.gameDecks = (s.gameDecks || []).filter((x) => x.id !== b.dataset.delDeck); }));
+      });
+      container.querySelector('#form-add-deck').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        S.mutate((s) => {
+          if (!s.gameDecks) s.gameDecks = [];
+          s.gameDecks.unshift({
+            id: S.uid('gd'),
+            game: fd.get('game').trim(),
+            buildTitle: fd.get('buildTitle').trim(),
+            classInfo: fd.get('classInfo').trim(),
+            buildUrl: fd.get('buildUrl').trim(),
+            skillsNotes: '',
+            bossTips: '',
+            checklist: []
+          });
+        });
+        window.AtelierUI.toast('Pinned new Game Build Deck!');
+      });
+      return;
+    }
+
+    const types = ['All', 'Book', 'Course', 'Game', 'Movie', 'Anime'];
+    const statuses = ['All', 'Active', 'Backlog', 'Completed'];
+
+    const filtered = st.vault.filter((v) => {
+      const matchType = filters.vaultType === 'All' || v.type === filters.vaultType;
+      const matchStatus = filters.vaultStatus === 'All' || v.status === filters.vaultStatus;
+      const q = filters.vaultQuery.trim().toLowerCase();
+      const matchQuery = !q || v.title.toLowerCase().includes(q) || (v.takeaway || '').toLowerCase().includes(q);
+      return matchType && matchStatus && matchQuery;
+    });
+
+    const vaultCards = filtered.map((v) => {
+      const isMind = v.type === 'Book' || v.type === 'Course';
+      const pillClass = isMind ? 'pill-mind' : 'pill-culture';
+      const starsHTML = [1, 2, 3, 4, 5].map((n) => `
+        <button class="star-btn ${v.rating >= n ? 'lit' : ''}" data-rate-vault="${v.id}" data-stars="${n}" title="Rate ${n}/5">★</button>
+      `).join('');
+
+      return `
+        <div class="item-card">
+          <div class="item-top">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <span class="pill ${pillClass}">${esc(v.type)}</span>
+              <span class="pill">${esc(v.status)}</span>
+            </div>
+            <button class="btn btn-ghost btn-xs text-danger" data-del-vault="${v.id}">✕</button>
+          </div>
+          <h3 class="item-title">${esc(v.title)}</h3>
+          <div class="mono text-muted" style="font-size:12px;">Progress: ${esc(v.progress || 'Not started')}</div>
+          <p class="item-note">${esc(v.takeaway || 'Add your favorite craft technique or life takeaway...')}</p>
+          <div class="item-footer">
+            <div class="stars">${starsHTML}</div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <select class="select" data-status-vault="${v.id}" style="width:110px;padding:3px 6px;font-size:11.5px;">
+                ${['Active', 'Backlog', 'Completed'].map((sOpt) => `<option ${v.status === sOpt ? 'selected' : ''}>${sOpt}</option>`).join('')}
+              </select>
+              <button class="btn btn-xs" data-send-spark="${v.id}" title="Turn takeaway into a Creative Studio Spark">→ Studio</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('') || '<div class="empty-state">No vault items match your filters. Add a book, course, game, movie, or anime below!</div>';
+
+    const rouletteItem = filters.vaultRoulettePick
+      ? st.vault.find((v) => v.id === filters.vaultRoulettePick) || null
+      : null;
+
+    container.innerHTML = `
+      ${tabsBarHTML}
+      <section class="card">
+        <div class="card-header" style="flex-wrap:wrap;">
+          <h2 class="card-title">Books, Film &amp; Games (${filtered.length})</h2>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-xs" id="btn-vault-pick" ${filtered.length ? '' : 'disabled'}>🎲 Pick For Me</button>
+            <input class="input" id="vault-search" placeholder="Search titles or takeaways..." value="${esc(filters.vaultQuery)}" style="max-width:220px;" />
+          </div>
+        </div>
+        ${rouletteItem ? `
+          <div class="oracle-answer-box" style="margin-bottom:12px;border-color:var(--culture);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div>
+              <span class="pill pill-culture">🎲 Tonight’s Pick · ${esc(rouletteItem.type)}</span>
+              <div style="font-size:17px;font-weight:700;margin-top:4px;">${esc(rouletteItem.title)}</div>
+              ${rouletteItem.takeaway ? `<div class="text-muted" style="font-size:12.5px;">${esc(rouletteItem.takeaway)}</div>` : ''}
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-xs" id="btn-vault-pick-search">🔍 Look Up</button>
+              <button type="button" class="btn btn-xs" id="btn-vault-pick-again">↻ Roll Again</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-vault-pick-close">✕</button>
+            </div>
+          </div>
+        ` : ''}
+        <div class="filter-bar" style="margin-bottom:10px;">
+          ${types.map((t) => `<button class="filter-chip ${filters.vaultType === t ? 'active' : ''}" data-vtype="${t}">${t}</button>`).join('')}
+          <span class="text-muted" style="margin:0 4px;">|</span>
+          ${statuses.map((stOpt) => `<button class="filter-chip ${filters.vaultStatus === stOpt ? 'active' : ''}" data-vstatus="${stOpt}">${stOpt}</button>`).join('')}
+        </div>
+        <div class="grid-3">${vaultCards}</div>
+      </section>
+
+      <!-- Add Vault Item -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Add to Mind &amp; Culture Vault</h2>
+        </div>
+        <form id="form-add-vault" class="form-grid">
+          <div class="field-group">
+            <label class="field-label">Type</label>
+            <select class="select" name="type">
+              <option>Book</option>
+              <option>Course</option>
+              <option>Game</option>
+              <option>Movie</option>
+              <option>Anime</option>
+            </select>
+          </div>
+          <div class="field-group" style="grid-column: span 2;">
+            <label class="field-label">Title</label>
+            <input class="input" name="title" placeholder="e.g., Atomic Habits, Elden Ring, Spirited Away..." required />
+          </div>
+          <div class="field-group">
+            <label class="field-label">Status</label>
+            <select class="select" name="status">
+              <option>Active</option>
+              <option>Backlog</option>
+              <option>Completed</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Progress</label>
+            <input class="input" name="progress" placeholder="e.g., Ch. 3 / Ep. 12 / 15 hrs" />
+          </div>
+          <div class="field-group" style="grid-column: span 3;">
+            <label class="field-label">Takeaway / Creative Inspiration Note</label>
+            <input class="input" name="takeaway" placeholder="What stood out? Story, visuals, music, or a lesson you want to remember?" />
+          </div>
+          <div class="field-group" style="justify-content:flex-end;">
+            <button class="btn btn-primary" type="submit">+ Add to Vault</button>
+          </div>
+        </form>
+      </section>
+    `;
+
+    container.querySelectorAll('[data-vault-tab]').forEach((b) => b.addEventListener('click', () => { filters.vaultTab = b.dataset.vaultTab; S.saveNavPref('vaultTab', filters.vaultTab); renderVault(container); }));
+
+    const pickFromVault = () => {
+      if (!filtered.length) return;
+      const pool = filtered.filter((v) => v.status !== 'Completed');
+      const src = pool.length ? pool : filtered;
+      const chosen = src[Math.floor(Math.random() * src.length)];
+      filters.vaultRoulettePick = chosen.id;
+      renderVault(container);
+    };
+    container.querySelector('#btn-vault-pick')?.addEventListener('click', pickFromVault);
+    container.querySelector('#btn-vault-pick-again')?.addEventListener('click', pickFromVault);
+    container.querySelector('#btn-vault-pick-close')?.addEventListener('click', () => { filters.vaultRoulettePick = null; renderVault(container); });
+    container.querySelector('#btn-vault-pick-search')?.addEventListener('click', () => {
+      if (!rouletteItem) return;
+      window.AtelierUI.navigate('search');
+      window.AtelierSearchView?.runSearch(rouletteItem.title);
+    });
+
+    container.querySelector('#vault-search').addEventListener('input', (e) => {
+      filters.vaultQuery = e.target.value;
+      renderVault(container);
+      const inp = container.querySelector('#vault-search');
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    });
+
+    container.querySelectorAll('[data-vtype]').forEach((b) => {
+      b.addEventListener('click', () => { filters.vaultType = b.dataset.vtype; renderVault(container); });
+    });
+    container.querySelectorAll('[data-vstatus]').forEach((b) => {
+      b.addEventListener('click', () => { filters.vaultStatus = b.dataset.vstatus; renderVault(container); });
+    });
+
+    container.querySelectorAll('[data-rate-vault]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const id = b.dataset.rateVault;
+        const stars = Number(b.dataset.stars);
+        S.mutate((s) => {
+          const item = s.vault.find((x) => x.id === id);
+          if (item) item.rating = stars;
+        });
+      });
+    });
+
+    container.querySelectorAll('[data-status-vault]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const id = sel.dataset.statusVault;
+        S.mutate((s) => {
+          const item = s.vault.find((x) => x.id === id);
+          if (!item) return;
+          item.status = sel.value;
+          if (item.status === 'Completed') {
+            const pil = (item.type === 'Book' || item.type === 'Course') ? 'mind' : 'culture';
+            s.xp[pil] += 35;
+            window.AtelierUI.toast(`Completed "${item.title}"! +35 ${S.PILLARS[pil].name} XP!`);
+          }
+        });
+      });
+    });
+
+    container.querySelectorAll('[data-send-spark]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const item = st.vault.find((x) => x.id === b.dataset.sendSpark);
+        if (!item) return;
+        S.mutate((s) => {
+          s.sparks.unshift({
+            id: S.uid('spk'),
+            text: item.takeaway || `Explore ideas inspired by ${item.title}`,
+            medium: item.type === 'Book' ? 'Writing' : 'Art',
+            source: item.title,
+            date: S.todayISO()
+          });
+          s.xp.craft += 10;
+        });
+        window.AtelierUI.toast(`Sent "${item.title}" takeaway to Creative Studio (+10 Craft XP)!`);
+      });
+    });
+
+    container.querySelectorAll('[data-del-vault]').forEach((b) => {
+      b.addEventListener('click', () => {
+        S.mutate((s) => { s.vault = s.vault.filter((x) => x.id !== b.dataset.delVault); });
+      });
+    });
+
+    container.querySelector('#form-add-vault').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const type = fd.get('type');
+      const pillar = (type === 'Book' || type === 'Course') ? 'mind' : 'culture';
+      S.mutate((s) => {
+        s.vault.unshift({
+          id: S.uid('vlt'),
+          type,
+          pillar,
+          title: fd.get('title').trim(),
+          status: fd.get('status'),
+          progress: fd.get('progress').trim() || 'Started',
+          rating: 0,
+          takeaway: fd.get('takeaway').trim()
+        });
+        s.xp[pillar] += 15;
+      });
+      window.AtelierUI.toast(`+15 ${S.PILLARS[pillar].name} XP — Added to Vault!`);
+    });
+  }
+
+  /* -------------------------------------------------------
+     6. FINANCE & LIFE ADMIN (WEALTH)
+     ------------------------------------------------------- */
+  function renderFinance(container) {
+    const st = S.getState();
+    const cur = st.currency || '$';
+    const fmt = (n) => `${cur}${Number(n || 0).toLocaleString()}`;
+
+    const totalIncome = st.transactions.filter((t) => t.type === 'income').reduce((a, t) => a + Number(t.amount), 0);
+    const totalExpense = st.transactions.filter((t) => t.type === 'expense').reduce((a, t) => a + Number(t.amount), 0);
+    const netBalance = totalIncome - totalExpense;
+    const savingsRate = totalIncome > 0 ? Math.round((netBalance / totalIncome) * 100) : 0;
+
+    // Budget progress bars
+    const budgetHTML = st.budgets.map((b) => {
+      const spent = st.transactions
+        .filter((t) => t.type === 'expense' && t.category === b.category)
+        .reduce((sum, t) => sum + Number(t.amount), 0);
+      const pct = b.limit > 0 ? Math.min(100, Math.round((spent / b.limit) * 100)) : 0;
+      const over = spent > b.limit;
+      return `
+        <div class="item-card" style="gap:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${esc(b.category)}</strong>
+            <span class="mono ${over ? 'text-danger' : ''}">${fmt(spent)} / ${fmt(b.limit)}</span>
+          </div>
+          <div class="xp-bar"><div class="xp-fill" style="width:${pct}%;background:${over ? 'var(--danger)' : 'var(--wealth)'};"></div></div>
+        </div>
+      `;
+    }).join('');
+
+    // Hobby Savings Goals
+    const goalsHTML = st.savingsGoals.map((g) => {
+      const pct = g.target > 0 ? Math.min(100, Math.round((g.saved / g.target) * 100)) : 0;
+      return `
+        <div class="item-card" style="gap:8px;">
+          <div class="item-top">
+            <strong>${esc(g.title)}</strong>
+            <button class="btn btn-ghost btn-xs text-danger" data-del-goal="${g.id}">✕</button>
+          </div>
+          <div class="mono text-muted" style="font-size:12px;">${fmt(g.saved)} saved of ${fmt(g.target)} (${pct}%)</div>
+          <div class="xp-bar"><div class="xp-fill" style="width:${pct}%;background:var(--craft);"></div></div>
+          <div class="inline-form">
+            <button class="btn btn-xs btn-primary" data-add-goal="${g.id}" data-amt="25">+${fmt(25)}</button>
+            <button class="btn btn-xs" data-add-goal="${g.id}" data-amt="50">+${fmt(50)}</button>
+            <button class="btn btn-xs" data-add-goal="${g.id}" data-amt="100">+${fmt(100)}</button>
+          </div>
+        </div>
+      `;
+    }).join('') || '<div class="empty-state">No savings goals yet. Add one below!</div>';
+
+    // Transactions
+    const txRows = st.transactions.map((t) => `
+      <div class="log-row">
+        <div class="log-left">
+          <div style="font-weight:600;">${esc(t.title)}</div>
+          <div class="text-muted" style="font-size:11.5px;">${esc(t.category)} · ${esc(t.date)}</div>
+        </div>
+        <div class="log-right">
+          <span class="mono" style="font-weight:700;color:${t.type === 'income' ? 'var(--body)' : 'var(--text)'};">
+            ${t.type === 'income' ? '+' : '-'}${fmt(t.amount)}
+          </span>
+          <button class="btn btn-ghost btn-xs text-danger" data-del-tx="${t.id}">✕</button>
+        </div>
+      </div>
+    `).join('') || '<div class="empty-state">No transactions logged yet.</div>';
+
+    // Sunday Reset Checklist
+    const resetHTML = st.weeklyReset.map((w) => `
+      <div class="routine-item ${w.done ? 'done' : ''}">
+        <button class="check-box ${w.done ? 'checked' : ''}" data-toggle-wr="${w.id}">${w.done ? '✓' : ''}</button>
+        <div class="routine-body"><div class="routine-title">${esc(w.title)}</div></div>
+      </div>
+    `).join('');
+
+    container.innerHTML = `
+      <!-- Top Summary + Currency Picker -->
+      <section style="display:flex;justify-content:flex-end;align-items:center;gap:8px;">
+        <span class="text-muted" style="font-size:12px;">Currency:</span>
+        <select class="select" id="currency-select" style="width:95px;padding:4px 8px;">
+          ${['$', 'Rp ', '€', '£', '¥'].map((c) => `<option value="${c}" ${cur === c ? 'selected' : ''}>${c.trim()}</option>`).join('')}
+        </select>
+      </section>
+
+      <section class="grid-3">
+        <div class="stat-card">
+          <div class="stat-label">Total Income</div>
+          <div class="stat-value" style="color:var(--body)">${fmt(totalIncome)}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Expenses</div>
+          <div class="stat-value">${fmt(totalExpense)}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Net Balance (${savingsRate}% saved)</div>
+          <div class="stat-value" style="color:${netBalance >= 0 ? 'var(--wealth)' : 'var(--danger)'}">${fmt(netBalance)}</div>
+        </div>
+      </section>
+
+      <section class="grid-2">
+        <!-- Budget Categories & Savings Goals -->
+        <div class="stack">
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Monthly Budget Envelopes</h2></div>
+            <div class="stack" style="gap:10px;">${budgetHTML}</div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Hobby &amp; Project Savings Goals</h2></div>
+            <div class="stack" style="gap:10px;margin-bottom:12px;">${goalsHTML}</div>
+            <form id="form-add-goal" class="inline-form">
+              <input class="input" name="title" placeholder="New goal (e.g., Synth, Bike, Trip)" required style="flex:1;" />
+              <input class="input" type="number" name="target" placeholder="Target" min="1" required style="width:110px;" />
+              <button class="btn btn-primary" type="submit">Add Goal</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Transactions & Sunday Reset -->
+        <div class="stack">
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Log Transaction</h2></div>
+            <form id="form-add-tx" class="form-grid" style="margin-bottom:14px;">
+              <select class="select" name="type">
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+              </select>
+              <select class="select" name="category">
+                ${st.budgets.map((b) => `<option>${esc(b.category)}</option>`).join('')}
+                <option>Income</option>
+                <option>Other</option>
+              </select>
+              <input class="input" name="title" placeholder="Description" required />
+              <input class="input" type="number" step="0.01" name="amount" placeholder="Amount" min="0.01" required />
+              <button class="btn btn-primary" type="submit" style="grid-column: 1 / -1;">+ Log Transaction (+10 Wealth XP)</button>
+            </form>
+            <div class="stack" style="gap:8px;max-height:280px;overflow-y:auto;">${txRows}</div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Sunday Producer Reset</h2>
+              <button class="btn btn-ghost btn-xs" id="btn-reset-wr">Reset Week ↻</button>
+            </div>
+            <div class="routine-list">${resetHTML}</div>
+          </div>
+        </div>
+      </section>
+    `;
+
+    container.querySelector('#currency-select').addEventListener('change', (e) => {
+      S.mutate((s) => { s.currency = e.target.value; });
+    });
+
+    container.querySelector('#form-add-tx').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      S.mutate((s) => {
+        s.transactions.unshift({
+          id: S.uid('tx'),
+          date: S.todayISO(),
+          type: fd.get('type'),
+          category: fd.get('category'),
+          title: fd.get('title').trim(),
+          amount: Number(fd.get('amount'))
+        });
+        s.xp.wealth += 10;
+      });
+      window.AtelierUI.toast('+10 Wealth XP — Transaction logged!');
+    });
+
+    container.querySelectorAll('[data-del-tx]').forEach((b) => {
+      b.addEventListener('click', () => {
+        S.mutate((s) => { s.transactions = s.transactions.filter((x) => x.id !== b.dataset.delTx); });
+      });
+    });
+
+    container.querySelectorAll('[data-add-goal]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const id = b.dataset.addGoal;
+        const amt = Number(b.dataset.amt);
+        S.mutate((s) => {
+          const g = s.savingsGoals.find((x) => x.id === id);
+          if (g) g.saved += amt;
+          s.xp.wealth += 15;
+        });
+        window.AtelierUI.toast(`+${fmt(amt)} saved! +15 Wealth XP`);
+      });
+    });
+
+    container.querySelectorAll('[data-del-goal]').forEach((b) => {
+      b.addEventListener('click', () => {
+        S.mutate((s) => { s.savingsGoals = s.savingsGoals.filter((x) => x.id !== b.dataset.delGoal); });
+      });
+    });
+
+    container.querySelector('#form-add-goal').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      S.mutate((s) => {
+        s.savingsGoals.push({
+          id: S.uid('sav'),
+          title: fd.get('title').trim(),
+          target: Number(fd.get('target')),
+          saved: 0
+        });
+      });
+      window.AtelierUI.toast('New savings goal added!');
+    });
+
+    container.querySelectorAll('[data-toggle-wr]').forEach((b) => {
+      b.addEventListener('click', () => {
+        S.mutate((s) => {
+          const item = s.weeklyReset.find((x) => x.id === b.dataset.toggleWr);
+          if (!item) return;
+          item.done = !item.done;
+          if (item.done) {
+            s.xp.wealth += 15;
+            window.AtelierUI.toast('+15 Wealth XP — Weekly reset step complete!');
+          }
+        });
+      });
+    });
+
+    container.querySelector('#btn-reset-wr').addEventListener('click', () => {
+      S.mutate((s) => { s.weeklyReset.forEach((w) => { w.done = false; }); });
+      window.AtelierUI.toast('Sunday reset checklist refreshed for a new week!');
+    });
+  }
+
+  window.AtelierModuleViews = {
+    renderStudio,
+    renderBody,
+    renderVault,
+    renderFinance,
+    openVaultTab: (tab) => { filters.vaultTab = tab; },
+    openBodyTab: (tab) => { filters.bodyTab = tab; }
+  };
+})();

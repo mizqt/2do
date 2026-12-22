@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#18141e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="My Atelier" />
+  <title>My Atelier — Personal Studio &amp; Curiosity Club</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient-wash" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Mobile overlay -->
+    <div id="sidebar-overlay" class="sidebar-overlay" aria-hidden="true"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3c2.5 3.2 4.5 6 4.5 9.5a4.5 4.5 0 1 1-9 0C7.5 9 9.5 6.2 12 3z"></path>
+            <path d="M12 11v6"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">My Atelier</div>
+          <div class="brand-sub">Studio &amp; Curiosity Club</div>
+        </div>
+      </div>
+
+      <!-- Editable "Currently Into" Pinboard -->
+      <div class="sidebar-profile" id="sidebar-profile"></div>
+
+      <nav class="nav-list" id="nav-list">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-icon" aria-hidden="true">☀</span>
+          <span class="nav-label">Today</span>
+        </button>
+        <button class="nav-item" data-view="search">
+          <span class="nav-icon" aria-hidden="true">🔍</span>
+          <span class="nav-label">Search</span>
+        </button>
+        <button class="nav-item" data-view="play">
+          <span class="nav-icon" aria-hidden="true">🎲</span>
+          <span class="nav-label">Play &amp; TTRPG</span>
+        </button>
+        <button class="nav-item" data-view="body">
+          <span class="nav-icon" aria-hidden="true">⚽</span>
+          <span class="nav-label">Sports &amp; Body</span>
+        </button>
+        <button class="nav-item" data-view="studio">
+          <span class="nav-icon" aria-hidden="true">🎨</span>
+          <span class="nav-label">Studio &amp; Media</span>
+        </button>
+        <button class="nav-item" data-view="finance">
+          <span class="nav-icon" aria-hidden="true">💰</span>
+          <span class="nav-label">Money</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="btn-install-pwa" class="btn btn-primary btn-sm hidden" style="width:100%;" title="Install My Atelier as a standalone app">⬇ Install App</button>
+        <details class="sidebar-details">
+          <summary>⚙ Backup &amp; Data</summary>
+          <div class="sidebar-details-body">
+            <div id="disk-sync-badge" class="disk-badge" title="Automatic local save to atelier-data.json">💾 Local save ready</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btn-export" class="btn btn-ghost btn-xs" title="Download a JSON backup">Save Backup</button>
+              <label class="btn btn-ghost btn-xs import-label" title="Restore from a JSON backup">
+                Restore
+                <input type="file" id="input-import" accept="application/json" hidden />
+              </label>
+              <button id="btn-reset" class="btn btn-ghost btn-xs text-danger" title="Reset starter data">Reset</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-menu" class="icon-btn mobile-only" aria-label="Toggle Menu">☰</button>
+          <div>
+            <h1 id="page-title" class="page-title">Home</h1>
+            <p id="page-subtitle" class="page-subtitle">Take your time, explore something curious, and enjoy today.</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="btn-weather" class="btn btn-sm" title="Local Weather & Cozy Vibe Sync">🌤️ Weather</button>
+          <button id="btn-quick-capture" class="btn btn-primary btn-sm" title="Jot something down (Shortcut: N)">
+            <span>+ Jot</span>
+          </button>
+          <div class="topbar-menu-wrap">
+            <button id="btn-topbar-menu" class="icon-btn" title="Language, Colors & Quick Jump" aria-label="Studio settings">⚙</button>
+            <div id="topbar-menu-pop" class="topbar-popover hidden">
+              <button id="btn-cmd-palette" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">⚡ Quick Jump (Ctrl+K)</button>
+              <button id="btn-lang" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">🌐 EN</button>
+              <button id="btn-palette" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">🎨 Sketchbook</button>
+              <button id="btn-theme" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">◐ Dark / Light</button>
+              <button id="btn-phone-connect" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">📱 Open on Phone</button>
+              <button id="btn-passcode-lock" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">🔒 Passcode Lock</button>
+              <button id="btn-quick-backup" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">📦 Save Backup (.json)</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main id="app-view" class="app-view"></main>
+    </div>
+  </div>
+
+  <!-- Quick Capture Modal -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title">Jot Something Down</h2>
+        <button id="modal-close" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-tabs" id="qc-tabs">
+        <button class="tab-btn active" data-qc="spark">Idea Spark</button>
+        <button class="tab-btn" data-qc="photo">📸 Photo Pin</button>
+        <button class="tab-btn" data-qc="bucket">Bucket List</button>
+        <button class="tab-btn" data-qc="activity">Walk / Sport</button>
+        <button class="tab-btn" data-qc="vault">Book / Media</button>
+        <button class="tab-btn" data-qc="tx">Expense</button>
+      </div>
+      <form id="qc-form" class="modal-body"></form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="js/store.js"></script>
+  <script src="js/lock.js"></script>
+  <script src="js/taste.js"></script>
+  <script src="js/views-core.js"></script>
+  <script src="js/views-modules.js"></script>
+  <script src="js/views-discover.js"></script>
+  <script src="js/views-search.js"></script>
+  <script src="js/views-food.js"></script>
+  <script src="js/views-ttrpg.js"></script>
+  <script src="js/views-worldcraft.js"></script>
+  <script src="js/reader.js"></script>
+  <script src="js/palette.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/zine-export.js"></script>
+  <script src="js/soundboard.js"></script>
+  <script src="js/bubble.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
