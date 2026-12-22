@@ -224,10 +224,14 @@ html, body {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40' viewBox='0 0 120 40'%3E%3Cpath d='M6 22 Q 20 8, 34 22 T 62 20 T 92 24 T 114 16' fill='none' stroke='%234ae3a8' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
-button, input, select, textarea, code, pre, kbd, svg text {
+button, input, select, textarea {
   font-family: inherit;
   font-size: inherit;
   color: inherit;
+}
+
+code, pre, kbd, svg text {
+  font-family: var(--font-sans);
 }
 
 /* ---------- Layout ---------- */
