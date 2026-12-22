@@ -201,6 +201,8 @@
         playing: ''
       },
       scrapbook: [],
+      readNews: {},
+      readLater: [],
       userName: '',
       taste: { ratings: {}, interests: [], signals: {}, onboarded: false },
       worldcraft: {
@@ -540,6 +542,204 @@
     notify();
   }
 
+  function newsReadKey(title) {
+    return `${todayISO()}::${String(title || '').trim().toLowerCase().slice(0, 90)}`;
+  }
+
+  function isNewsRead(title) {
+    if (!title) return false;
+    return Boolean(state.readNews && state.readNews[newsReadKey(title)]);
+  }
+
+  function toggleReadNews(title, forceRead = null) {
+    if (!title) return false;
+    if (!state.readNews) state.readNews = {};
+    const k = newsReadKey(title);
+    const next = forceRead === null ? !state.readNews[k] : Boolean(forceRead);
+    if (next) state.readNews[k] = Date.now();
+    else delete state.readNews[k];
+    // Prune stale days automatically so storage stays tiny
+    const prefix = todayISO() + '::';
+    Object.keys(state.readNews).forEach((key) => {
+      if (!key.startsWith(prefix)) delete state.readNews[key];
+    });
+    notify();
+    return next;
+  }
+
+  function isInReadLater(urlOrTitle) {
+    const q = String(urlOrTitle || '').trim().toLowerCase();
+    if (!q) return false;
+    return (state.readLater || []).some((x) => (x.url || '').toLowerCase() === q || (x.title || '').toLowerCase() === q);
+  }
+
+  function toggleReadLater({ title, url = '', source = '', summary = '' }) {
+    if (!title) return false;
+    if (!Array.isArray(state.readLater)) state.readLater = [];
+    const lowUrl = String(url || '').trim().toLowerCase();
+    const lowTitle = String(title || '').trim().toLowerCase();
+    const idx = state.readLater.findIndex((x) => (lowUrl && (x.url || '').toLowerCase() === lowUrl) || (x.title || '').toLowerCase() === lowTitle);
+    if (idx >= 0) {
+      state.readLater.splice(idx, 1);
+      notify();
+      return false;
+    }
+    state.readLater.unshift({
+      id: uid('rl'),
+      title: String(title).trim(),
+      url: String(url || '').trim(),
+      source: String(source || '').trim(),
+      summary: String(summary || '').trim().slice(0, 220),
+      done: false,
+      addedAt: prettyDate()
+    });
+    notify();
+    return true;
+  }
+
+  function toggleReadLaterDone(id) {
+    const it = (state.readLater || []).find((x) => x.id === id);
+    if (it) { it.done = !it.done; notify(); }
+  }
+
+  function removeReadLater(id) {
+    state.readLater = (state.readLater || []).filter((x) => x.id !== id);
+    notify();
+  }
+
+  function bytesToBase64Url(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function base64UrlToBytes(b64) {
+    const pad = b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4);
+    const bin = atob(pad);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
+
+  async function exportSyncCode() {
+    // Strip large binary photos/sketches & private API keys so Sync Codes stay compact and safe
+    const cleanCampaigns = Array.isArray(state.ttrpg?.campaigns)
+      ? state.ttrpg.campaigns.map((c) => Object.assign({}, c, {
+          character: Object.assign({}, c.character || {}, { portrait: '' })
+        }))
+      : [];
+    const snap = {
+      v: 1,
+      userName: state.userName || '',
+      theme: state.theme,
+      palette: state.palette,
+      lang: state.lang,
+      currentlyInto: state.currentlyInto || { listening: '', watching: '', reading: '', playing: '' },
+      taste: state.taste || {},
+      readLater: (state.readLater || []).slice(0, 60),
+      newsRadar: (state.newsRadar || []).slice(0, 20),
+      customFeeds: (state.customFeeds || []).slice(0, 20),
+      vault: (state.vault || []).slice(0, 80),
+      bucketList: (state.bucketList || []).slice(0, 50),
+      projects: (state.projects || []).slice(0, 40),
+      sparks: (state.sparks || []).slice(0, 50),
+      activities: (state.activities || []).slice(0, 60),
+      gameDecks: (state.gameDecks || []).slice(0, 20),
+      sports: state.sports || {},
+      ttrpg: { activeCampaignId: state.ttrpg?.activeCampaignId || '', campaigns: cleanCampaigns },
+      scrapbook: (state.scrapbook || []).filter((x) => !x.photo).slice(0, 80)
+    };
+    const jsonStr = JSON.stringify(snap);
+    if (typeof CompressionStream === 'function') {
+      try {
+        const cs = new CompressionStream('gzip');
+        const w = cs.writable.getWriter();
+        w.write(new TextEncoder().encode(jsonStr));
+        w.close();
+        const buf = await new Response(cs.readable).arrayBuffer();
+        return 'ATELIER-SYNCZ:' + bytesToBase64Url(new Uint8Array(buf));
+      } catch {}
+    }
+    return 'ATELIER-SYNC:' + bytesToBase64Url(new TextEncoder().encode(jsonStr));
+  }
+
+  async function importSyncCode(raw, mode = 'merge') {
+    const clean = String(raw || '').trim();
+    let jsonStr = '';
+    if (clean.startsWith('ATELIER-SYNCZ:')) {
+      const bytes = base64UrlToBytes(clean.slice(14).trim());
+      const ds = new DecompressionStream('gzip');
+      const w = ds.writable.getWriter();
+      w.write(bytes);
+      w.close();
+      const buf = await new Response(ds.readable).arrayBuffer();
+      jsonStr = new TextDecoder().decode(buf);
+    } else if (clean.startsWith('ATELIER-SYNC:')) {
+      const bytes = base64UrlToBytes(clean.slice(13).trim());
+      jsonStr = new TextDecoder().decode(bytes);
+    } else {
+      throw new Error('Invalid sync code');
+    }
+    const snap = JSON.parse(jsonStr);
+    if (!snap || snap.v !== 1) throw new Error('Unsupported sync version');
+
+    const mergeByKey = (incoming = [], existing = [], keyFn) => {
+      const map = new Map();
+      existing.forEach((x) => map.set(keyFn(x), x));
+      incoming.forEach((x) => map.set(keyFn(x), x));
+      return Array.from(map.values());
+    };
+
+    if (mode === 'replace') {
+      state = Object.assign(createStarterState(), state, snap, {
+        // Keep device's local photos/sketches & API key intact!
+        sketches: state.sketches || [],
+        discussion: state.discussion || createStarterState().discussion
+      });
+    } else {
+      if (snap.userName) state.userName = snap.userName;
+      if (snap.theme) state.theme = snap.theme;
+      if (snap.palette) state.palette = snap.palette;
+      if (snap.lang) state.lang = snap.lang;
+      const cur = Object.assign({ listening: '', watching: '', reading: '', playing: '' }, state.currentlyInto || {});
+      ['listening', 'watching', 'reading', 'playing'].forEach((k) => {
+        if (snap.currentlyInto?.[k]) cur[k] = snap.currentlyInto[k];
+      });
+      state.currentlyInto = cur;
+      state.taste = {
+        ratings: Object.assign({}, state.taste?.ratings || {}, snap.taste?.ratings || {}),
+        interests: Array.from(new Set([...(state.taste?.interests || []), ...(snap.taste?.interests || [])])),
+        signals: Object.assign({}, state.taste?.signals || {}, snap.taste?.signals || {}),
+        dismissed: Object.assign({}, state.taste?.dismissed || {}, snap.taste?.dismissed || {}),
+        friendPicks: mergeByKey(snap.taste?.friendPicks || [], state.taste?.friendPicks || [], (x) => `${x.from}|${x.title}`),
+        onboarded: true
+      };
+      state.readLater = mergeByKey(snap.readLater || [], state.readLater || [], (x) => (x.url || x.title || '').toLowerCase());
+      state.newsRadar = Array.from(new Set([...(snap.newsRadar || []), ...(state.newsRadar || [])]));
+      state.customFeeds = mergeByKey(snap.customFeeds || [], state.customFeeds || [], (x) => x.url);
+      state.vault = mergeByKey(snap.vault || [], state.vault || [], (x) => (x.title || '').toLowerCase());
+      state.bucketList = mergeByKey(snap.bucketList || [], state.bucketList || [], (x) => (x.title || '').toLowerCase());
+      state.projects = mergeByKey(snap.projects || [], state.projects || [], (x) => (x.title || '').toLowerCase());
+      state.sparks = mergeByKey(snap.sparks || [], state.sparks || [], (x) => (x.text || '').slice(0, 60).toLowerCase());
+      state.activities = mergeByKey(snap.activities || [], state.activities || [], (x) => x.id);
+      state.gameDecks = mergeByKey(snap.gameDecks || [], state.gameDecks || [], (x) => x.id);
+      state.scrapbook = mergeByKey(snap.scrapbook || [], state.scrapbook || [], (x) => x.key || x.title);
+      if (snap.ttrpg?.campaigns?.length) {
+        const mergedCamps = mergeByKey(snap.ttrpg.campaigns, state.ttrpg?.campaigns || [], (c) => c.id);
+        state.ttrpg = { activeCampaignId: snap.ttrpg.activeCampaignId || mergedCamps[0]?.id || '', campaigns: mergedCamps };
+      }
+      if (snap.sports) {
+        state.sports = Object.assign({}, state.sports || {}, snap.sports, {
+          prs: mergeByKey(snap.sports.prs || [], state.sports?.prs || [], (x) => x.id),
+          gear: mergeByKey(snap.sports.gear || [], state.sports?.gear || [], (x) => x.id),
+          teams: mergeByKey(snap.sports.teams || [], state.sports?.teams || [], (x) => (x.name || '').toLowerCase())
+        });
+      }
+    }
+    notify();
+    return snap;
+  }
+
   window.AtelierStore = {
     PILLARS,
     COMBO_QUESTS,
@@ -553,6 +753,14 @@
     saveNavPref,
     resizeImageFile,
     pinCurrentlyInto,
+    isNewsRead,
+    toggleReadNews,
+    isInReadLater,
+    toggleReadLater,
+    toggleReadLaterDone,
+    removeReadLater,
+    exportSyncCode,
+    importSyncCode,
     getState: () => state,
     setState: (next) => {
       state = Object.assign(createStarterState(), next);

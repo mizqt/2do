@@ -241,14 +241,20 @@
           </div>
         </div>
       </div>
-
-      <button class="sound-fab" id="snd-fab" title="Cozy Vibes & Mini Music Player">
-        <span>🎧</span>
-        <span id="snd-fab-label">Vibes</span>
-      </button>
     `;
 
-    rootEl.querySelector('#snd-fab').addEventListener('click', () => { ui.open = !ui.open; syncDom(); });
+    document.getElementById('btn-top-vibes')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ui.open = !ui.open;
+      syncDom();
+    });
+    document.addEventListener('click', (e) => {
+      const topBtn = document.getElementById('btn-top-vibes');
+      if (ui.open && rootEl && !rootEl.contains(e.target) && e.target !== topBtn && !topBtn?.contains(e.target)) {
+        ui.open = false;
+        syncDom();
+      }
+    });
     rootEl.querySelector('#snd-close').addEventListener('click', () => { ui.open = false; syncDom(); });
     rootEl.querySelector('#snd-mute').addEventListener('click', stopAll);
     rootEl.querySelector('#snd-tab-ambient').addEventListener('click', () => { ui.tab = 'ambient'; syncDom(); });
@@ -342,9 +348,10 @@
     rootEl.querySelector('#snd-tab-yt').classList.toggle('btn-primary', ui.tab === 'youtube');
 
     const activeCount = CHANNELS.filter((c) => c.active).length + (ui.ytEmbedUrl ? 1 : 0);
-    const fab = rootEl.querySelector('#snd-fab');
-    fab.classList.toggle('is-playing', activeCount > 0);
-    rootEl.querySelector('#snd-fab-label').textContent = activeCount > 0 ? `Vibes (${activeCount})` : 'Vibes';
+    const topBtn = document.getElementById('btn-top-vibes');
+    const topLbl = document.getElementById('top-vibes-label');
+    if (topBtn) topBtn.classList.toggle('is-playing', activeCount > 0);
+    if (topLbl) topLbl.textContent = activeCount > 0 ? `Vibes (${activeCount})` : 'Vibes';
   }
 
   window.AtelierSoundboard = { init: initShell, stopAll };

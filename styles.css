@@ -42,13 +42,13 @@
   --danger: #f06565;
   --danger-soft: rgba(240, 101, 101, 0.18);
 
-  --radius: 255px 18px 225px 20px / 18px 225px 16px 255px;
-  --radius-alt: 20px 245px 18px 235px / 235px 18px 245px 20px;
-  --radius-sm: 185px 14px 195px 15px / 15px 190px 14px 185px;
-  --shadow: 5px 6px 0px var(--ink-shadow);
-  --shadow-sm: 3px 4px 0px var(--ink-shadow);
-  --shadow-hover: 8px 9px 0px var(--ink-shadow);
-  --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --radius: 10px;
+  --radius-alt: 10px;
+  --radius-sm: 7px;
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.22);
+  --shadow-hover: 0 4px 14px rgba(0, 0, 0, 0.34);
+  --bounce: cubic-bezier(0.22, 1, 0.36, 1);
 
   --font-serif: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-sans: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -261,17 +261,15 @@ code, pre, kbd, svg text {
 }
 
 .brand-mark {
-  width: 40px;
-  height: 40px;
-  border-radius: 14px 18px 13px 17px;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
   background: var(--craft);
-  border: 2px solid var(--text);
+  border: 1.5px solid var(--text);
   color: var(--accent-ink);
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  box-shadow: 3px 3px 0px var(--ink-shadow);
-  transform: rotate(-4deg);
 }
 
 .brand-mark svg {
@@ -367,18 +365,15 @@ code, pre, kbd, svg text {
   gap: 11px;
   width: 100%;
   background: transparent;
-  border: 2px solid transparent;
-  border-radius: 190px 14px 210px 16px / 15px 200px 14px 190px;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
   padding: 9px 12px;
   cursor: pointer;
   text-align: left;
   color: var(--text-muted);
   font-weight: 600;
-  transition: transform 0.18s var(--bounce), background 0.14s ease, border-color 0.14s ease;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
-
-.nav-item:nth-child(odd):hover { transform: translateX(4px) rotate(-0.9deg); }
-.nav-item:nth-child(even):hover { transform: translateX(4px) rotate(0.8deg); }
 
 .nav-item:hover {
   background: var(--bg-subtle);
@@ -389,8 +384,6 @@ code, pre, kbd, svg text {
   background: var(--bg-card);
   border-color: var(--craft);
   color: var(--text);
-  box-shadow: 4px 3px 0px var(--ink-shadow);
-  transform: rotate(-1.2deg) translateX(2px);
 }
 
 .nav-icon {
@@ -578,79 +571,75 @@ code, pre, kbd, svg text {
 .section-heading.wave-teal::after { background: var(--wealth); }
 .section-heading.wave-green::after { background: var(--body); }
 
-/* ---------- Chunky Hand-Sketched Buttons & Inputs ---------- */
+/* ---------- Crisp Editorial Controls ---------- */
 .btn {
-  border: 2px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   background: var(--bg-card);
   color: var(--text);
-  padding: 7px 15px;
-  border-radius: 210px 16px 190px 18px / 18px 185px 16px 215px;
-  font-weight: 700;
+  border-radius: 7px;
+  padding: 7px 13px;
+  font-weight: 600;
   font-size: 13px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.16s var(--bounce), box-shadow 0.14s ease, background 0.15s ease;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
 .btn:hover {
-  transform: translate(-1.5px, -2px) rotate(-1.3deg);
-  box-shadow: 5px 5px 0px var(--ink-shadow);
+  background: var(--bg-subtle);
+  border-color: var(--craft);
 }
 
 .btn:active {
-  transform: translate(2px, 2px) rotate(0.6deg);
-  box-shadow: 1px 1px 0px var(--ink-shadow);
+  transform: translateY(1px);
 }
 
 .btn-primary {
   background: var(--accent);
-  border-color: var(--text);
+  border-color: var(--accent);
   color: var(--accent-ink);
-  transform: rotate(-0.7deg);
+  font-weight: 700;
 }
 
 .btn-primary:hover {
   background: var(--accent-hover);
-  transform: translate(-1.5px, -2.5px) rotate(1deg);
+  border-color: var(--accent-hover);
 }
 
 .btn-ghost {
   background: transparent;
   border-color: transparent;
-  box-shadow: none;
   color: var(--text-muted);
 }
 
 .btn-ghost:hover {
   background: var(--bg-subtle);
+  border-color: transparent;
   color: var(--text);
-  box-shadow: none;
-  transform: none;
 }
 
-.btn-sm { padding: 5px 11px; font-size: 12px; }
+.btn-sm { padding: 6px 11px; font-size: 12.5px; }
 .btn-xs { padding: 4px 9px; font-size: 11.5px; }
 
 .icon-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 14px 12px 15px 13px;
-  border: 2px solid var(--border-strong);
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  border: 1.5px solid var(--border-strong);
   background: var(--bg-card);
   color: var(--text);
   display: grid;
   place-items: center;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.15s ease;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 .icon-btn:hover {
-  transform: rotate(-8deg) scale(1.04);
+  background: var(--bg-subtle);
+  border-color: var(--craft);
 }
 
 .text-danger { color: var(--danger) !important; }
@@ -659,18 +648,18 @@ code, pre, kbd, svg text {
 
 .input, .select, .textarea {
   width: 100%;
-  background: var(--bg);
-  border: 2px solid var(--border);
-  border-radius: 180px 14px 190px 16px / 14px 175px 15px 185px;
-  padding: 9px 13px;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border);
+  border-radius: 7px;
+  padding: 9px 12px;
   color: var(--text);
   outline: none;
-  transition: border-color 0.15s ease, transform 0.16s var(--bounce);
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
 
 .input:focus, .select:focus, .textarea:focus {
   border-color: var(--craft);
-  box-shadow: 3px 3px 0px var(--ink-shadow);
+  background: var(--bg-card);
 }
 
 .textarea {
@@ -798,22 +787,20 @@ code, pre, kbd, svg text {
   gap: 24px;
 }
 
-/* ---------- Crooked Sticker Pills & Chips ---------- */
+/* ---------- Crisp Editorial Pills & Filter Chips ---------- */
 .pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 11px;
-  border-radius: 220px 26px 195px 28px / 26px 190px 24px 215px;
-  border: 1.8px solid transparent;
-  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  font-size: 11px;
   font-weight: 700;
+  letter-spacing: 0.02em;
   background: var(--bg-subtle);
   color: var(--text-muted);
-  transform: rotate(-0.9deg);
 }
-
-.pill:nth-child(even) { transform: rotate(1.1deg); }
 
 .pill-craft { background: var(--craft-soft); color: var(--craft); border-color: var(--craft); }
 .pill-body { background: var(--body-soft); color: var(--body); border-color: var(--body); }
@@ -830,32 +817,28 @@ code, pre, kbd, svg text {
 }
 
 .filter-chip {
-  background: var(--bg-elevated);
-  border: 2px solid var(--border);
+  background: transparent;
+  border: 1px solid var(--border);
   color: var(--text-muted);
-  border-radius: 210px 20px 195px 22px / 22px 195px 20px 210px;
-  padding: 5px 13px;
-  font-size: 12.5px;
-  font-weight: 700;
+  border-radius: 6px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
-  transition: transform 0.15s var(--bounce), background 0.14s ease;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
-.filter-chip:nth-child(odd) { transform: rotate(-0.8deg); }
-.filter-chip:nth-child(even) { transform: rotate(0.7deg); }
-
 .filter-chip:hover {
-  transform: rotate(0deg) translateY(-2px);
   color: var(--text);
   border-color: var(--craft);
+  background: var(--bg-subtle);
 }
 
 .filter-chip.active {
   background: var(--craft);
-  border-color: var(--text);
+  border-color: var(--craft);
   color: var(--accent-ink);
-  box-shadow: 2px 3px 0px var(--ink-shadow);
-  transform: rotate(-1.3deg);
+  font-weight: 700;
 }
 
 /* ---------- Routine Notepad Checklist ---------- */
@@ -1497,26 +1480,24 @@ input[type="range"] { accent-color: var(--craft); cursor: pointer; }
 
 .bubble-panel {
   position: fixed;
-  right: 22px;
-  bottom: 22px;
+  right: 16px;
+  top: 68px;
+  bottom: 16px;
   z-index: 160;
   width: 420px;
   max-width: calc(100vw - 24px);
-  height: 560px;
-  max-height: calc(100vh - 36px);
   background: var(--bg-card);
-  border: 2.5px solid var(--mind);
-  border-radius: 22px 18px 24px 19px;
-  box-shadow: 8px 8px 0px var(--ink-shadow);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: fadeSoft 0.18s ease;
+  animation: fadeSoft 0.16s ease;
 }
 
 .bubble-panel.expanded {
   width: 680px;
-  height: 78vh;
 }
 
 .bubble-header {
@@ -1666,37 +1647,31 @@ input[type="range"] { accent-color: var(--craft); cursor: pointer; }
 
 .home-tabs {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .home-tab {
-  border: 2px solid var(--border);
-  background: var(--bg-card);
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--text-muted);
-  padding: 8px 16px;
-  border-radius: 225px 18px 205px 20px / 20px 195px 18px 225px;
+  padding: 7px 14px;
+  border-radius: 7px;
   font-weight: 700;
-  font-size: 13.5px;
+  font-size: 13px;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.18s var(--bounce), border-color 0.14s ease;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
-
-.home-tab:nth-child(odd) { transform: rotate(-1.1deg); }
-.home-tab:nth-child(even) { transform: rotate(0.9deg); }
 
 .home-tab:hover {
   color: var(--text);
-  transform: translateY(-2px) rotate(0deg);
+  background: var(--bg-subtle);
 }
 
 .home-tab.active {
   background: var(--craft);
-  border-color: var(--text);
+  border-color: var(--craft);
   color: var(--accent-ink);
-  box-shadow: 4px 4px 0px var(--ink-shadow);
-  transform: rotate(-1.6deg) translateY(-1px);
 }
 
 .vibe-banner {
@@ -1870,46 +1845,31 @@ input[type="range"] { accent-color: var(--craft); cursor: pointer; }
   background: var(--craft-soft) !important;
 }
 
-/* ---------- Cozy Ambient Soundboard Floating Pill ---------- */
-.sound-fab {
-  position: fixed;
-  right: 170px;
-  bottom: 22px;
-  z-index: 150;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 11px 16px;
-  border-radius: 999px;
-  border: 2px solid var(--text);
-  background: var(--bg-card);
-  color: var(--text);
-  font-weight: 700;
-  font-size: 13.5px;
-  cursor: pointer;
-  box-shadow: 4px 4px 0px var(--ink-shadow);
-  transition: transform 0.14s ease;
-}
-
-.sound-fab.is-playing {
+/* ---------- Topbar-Anchored Ambient Soundboard Popover ---------- */
+#btn-top-vibes.is-playing {
   background: var(--body);
+  border-color: var(--body);
   color: var(--accent-ink);
 }
 
-.sound-fab:hover { transform: translate(-1px, -2px); }
+#btn-top-discuss.is-open {
+  background: var(--craft);
+  border-color: var(--craft);
+  color: var(--accent-ink);
+}
 
 .sound-popover {
   position: fixed;
-  right: 150px;
-  bottom: 78px;
+  right: 16px;
+  top: 68px;
   z-index: 155;
-  width: 310px;
+  width: 320px;
   max-width: calc(100vw - 24px);
   background: var(--bg-card);
-  border: 2.5px solid var(--body);
-  border-radius: 20px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 10px;
   padding: 15px 16px;
-  box-shadow: 7px 7px 0px var(--ink-shadow);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   animation: fadeSoft 0.16s ease;
 }
 
@@ -2582,17 +2542,14 @@ input[type="range"] { accent-color: var(--craft); cursor: pointer; }
   gap: 10px;
   padding: 8px 12px 8px 16px;
   background: var(--bg-card);
-  border: 2.2px solid var(--border-strong);
-  border-radius: 240px 18px 220px 20px / 18px 215px 18px 235px;
-  box-shadow: 4px 5px 0px var(--ink-shadow);
-  transform: rotate(-0.35deg);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.18s var(--bounce);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 8px;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
 
 .slim-search-bar:focus-within {
   border-color: var(--craft);
-  transform: rotate(0deg);
-  box-shadow: 6px 6px 0px var(--ink-shadow);
+  background: var(--bg-card);
 }
 
 .slim-search-input {
@@ -3260,17 +3217,19 @@ body.is-locked .app-shell {
   .beat-label { width: 58px; font-size: 11px; }
   .beat-steps { gap: 4px; }
   .beat-pad { height: 32px; border-radius: 8px; }
-  .bubble-fab { right: 12px; bottom: 14px; padding: 9px 13px; font-size: 13px; }
+  .topbar-btn-label { display: none; }
   .bubble-panel {
-    right: 10px;
-    left: 10px;
-    bottom: 10px;
-    width: auto;
-    height: calc(100dvh - 20px);
-    max-height: calc(100dvh - 20px);
+    right: 0;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
   }
-  .sound-fab { left: 12px; right: auto; bottom: 14px; padding: 8px 12px; font-size: 12.5px; }
-  .sound-panel { left: 10px; right: 10px; bottom: 64px; width: auto; }
+  .sound-popover { left: 10px; right: 10px; top: 62px; bottom: auto; width: auto; }
   .corkboard-grid { grid-template-columns: 1fr; padding: 14px; }
 }
 
@@ -3342,4 +3301,37 @@ body.is-locked .app-shell {
   padding: 2px 7px;
   font-size: 11px;
   min-width: 24px;
+}
+
+/* ---------- Aligned Pick Headers & News Read/Bookmark States ---------- */
+.pick-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.pick-filter-row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.news-item.is-read,
+.log-row.is-read {
+  opacity: 0.52;
+}
+
+.news-item.is-read .news-headline-link,
+.log-row.is-read .news-headline-link {
+  text-decoration: line-through;
+}
+
+.is-read-btn {
+  color: var(--body) !important;
+}
+
+.is-bookmarked {
+  color: var(--craft) !important;
 }

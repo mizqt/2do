@@ -481,6 +481,97 @@
     });
   }
 
+  async function openSyncModal(prefillCode = '') {
+    let root = document.getElementById('sync-modal-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'sync-modal-root';
+      document.body.appendChild(root);
+    }
+    const syncCode = await S.exportSyncCode();
+    const baseHref = location.hostname.endsWith('github.io') ? location.href.split('#')[0].split('?')[0] : 'https://mizqt.github.io/2do/';
+    const syncUrl = `${baseHref}#sync=${encodeURIComponent(syncCode)}`;
+    const canQr = syncUrl.length <= 1600;
+    const qrUrl = canQr ? `https://api.qrserver.com/v1/create-qr-code/?size=190x190&margin=8&data=${encodeURIComponent(syncUrl)}` : '';
+
+    root.innerHTML = `
+      <div class="modal-backdrop" id="sync-backdrop" role="dialog" aria-modal="true" aria-label="Sync PC and Phone">
+        <div class="modal-card" style="max-width:520px;">
+          <div class="modal-header">
+            <h2>🔄 Sync PC ↔ Phone</h2>
+            <button class="icon-btn" id="sync-close" aria-label="Close">✕</button>
+          </div>
+          <div class="modal-body" style="gap:16px;">
+            <div class="stack" style="gap:8px;">
+              <div class="field-label">1. Send From This Device</div>
+              <div class="text-muted" style="font-size:12.5px;">
+                Packs your ratings, Currently Into, Read Later, library, sports PRs &amp; TTRPG stories (${syncCode.length} chars · excludes private AI keys).
+              </div>
+              ${canQr ? `
+                <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:4px 0;">
+                  <img src="${qrUrl}" alt="Sync QR Code" width="145" height="145" style="border-radius:8px;border:1.5px solid var(--border-strong);background:#fff;flex-shrink:0;" onerror="this.style.display='none'" />
+                  <div class="text-muted" style="font-size:12px;flex:1;min-width:160px;">Scan with your phone camera to transfer in one tap, or copy the code below.</div>
+                </div>
+              ` : ''}
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-copy-sync-code">📋 Copy Sync Code</button>
+                <button type="button" class="btn btn-sm" id="btn-share-sync-code">📤 Share to Myself</button>
+              </div>
+            </div>
+
+            <form id="form-import-sync" class="stack" style="gap:8px;padding-top:14px;border-top:1px solid var(--border);">
+              <div class="field-label">2. Import From Another Device</div>
+              <textarea class="textarea" name="code" rows="3" placeholder="Paste ATELIER-SYNC... code here" required>${esc(prefillCode)}</textarea>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <button type="submit" class="btn btn-primary btn-sm" data-sync-mode="merge">🔄 Merge Into This Device</button>
+                <button type="button" class="btn btn-ghost btn-sm text-danger" id="btn-sync-replace">Replace Instead</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const closeSync = () => { root.innerHTML = ''; };
+    root.querySelector('#sync-close').addEventListener('click', closeSync);
+    root.querySelector('#sync-backdrop').addEventListener('click', (e) => { if (e.target.id === 'sync-backdrop') closeSync(); });
+    root.querySelector('#btn-copy-sync-code').addEventListener('click', () => {
+      navigator.clipboard?.writeText(syncCode).then(() => toast('Copied Sync Code 📋')).catch(() => prompt('Copy Sync Code:', syncCode));
+    });
+    root.querySelector('#btn-share-sync-code').addEventListener('click', () => {
+      if (navigator.share) {
+        navigator.share({ title: 'My Atelier Sync Code', text: syncCode }).catch(() => {});
+      } else {
+        navigator.clipboard?.writeText(syncCode).then(() => toast('Copied Sync Code — paste to your other device! 📤'));
+      }
+    });
+
+    const runImport = async (mode) => {
+      const code = (root.querySelector('#form-import-sync textarea[name="code"]')?.value || '').trim();
+      if (!code) return;
+      try {
+        await S.importSyncCode(code, mode);
+        closeSync();
+        window.AtelierDiscoverView?.applyPersonalTasteToPicks?.();
+        toast(mode === 'replace' ? 'Replaced data from Sync Code ✓' : 'Merged data from Sync Code ✓');
+      } catch {
+        toast('Sync Code looks incomplete or invalid—try copying it again.');
+      }
+    };
+    root.querySelector('#form-import-sync').addEventListener('submit', (e) => { e.preventDefault(); runImport('merge'); });
+    root.querySelector('#btn-sync-replace').addEventListener('click', () => runImport('replace'));
+  }
+
+  const syncBtn = document.getElementById('btn-sync-devices');
+  if (syncBtn) syncBtn.addEventListener('click', () => { closeTopMenu(); openSyncModal(); });
+
+  // Auto-open Sync Import if opened via a QR sync link (#sync=ATELIER-SYNC...)
+  if (location.hash && location.hash.startsWith('#sync=')) {
+    const incoming = decodeURIComponent(location.hash.slice(6));
+    try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+    setTimeout(() => openSyncModal(incoming), 250);
+  }
+
   const phoneBtn = document.getElementById('btn-phone-connect');
   if (phoneBtn) phoneBtn.addEventListener('click', () => { closeTopMenu(); openPhoneModal(); });
 

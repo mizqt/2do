@@ -610,7 +610,8 @@
     customFeedItems: {}, // feedId -> items[]
     linkCategory: 'All',
     newsFilter: (T && T.hasAnyTasteData && T.hasAnyTasteData()) ? 'For You' : 'All',
-    newsSubTab: 'headlines', // 'headlines' | 'radar' | 'trivia' | 'rss' | 'links'
+    newsMode: S.getNavPref ? S.getNavPref('newsMode', 'digest') : 'digest', // 'digest' (Top 5) | 'all'
+    newsSubTab: 'headlines', // 'headlines' | 'later' | 'radar' | 'trivia' | 'rss' | 'links'
     radarTopic: '',
     radarLang: 'en', // 'en' | 'id'
     radarCache: {}, // key -> { loading, items, error }
@@ -1514,32 +1515,65 @@
     const categories = ['All', ...Array.from(new Set(links.map((l) => l.category)))];
     const filteredLinks = links.filter((l) => feedState.linkCategory === 'All' || l.category === feedState.linkCategory);
 
-    // News cards (filterable by All / ★ For You / World / Regional / Science / Tech)
+    // News items — supports "3-Min Digest" (balanced Top 5) or "All Headlines"
     const newsTags = ['All', 'For You', ...Array.from(new Set(feedState.news.map((n) => n.tag || 'World')))];
-    const filteredNews = getFilteredNews();
+    const allFilteredNews = getFilteredNews();
+    const buildDigestTop5 = (list) => {
+      const scored = list.map((it) => ({ it, sc: (T ? T.scoreNewsItem(it) : 0) }));
+      scored.sort((a, b) => b.sc - a.sc);
+      const picked = [];
+      const tagCount = {};
+      // First pass: max 2 per category so digest stays balanced across World, Sports, Tech, Indonesia
+      scored.forEach(({ it }) => {
+        if (picked.length >= 5) return;
+        const tg = it.tag || 'World';
+        if ((tagCount[tg] || 0) < 2) {
+          picked.push(it);
+          tagCount[tg] = (tagCount[tg] || 0) + 1;
+        }
+      });
+      scored.forEach(({ it }) => {
+        if (picked.length >= 5) return;
+        if (!picked.includes(it)) picked.push(it);
+      });
+      return picked;
+    };
+
+    const isDigestMode = feedState.newsMode !== 'all';
+    const filteredNews = isDigestMode ? buildDigestTop5(allFilteredNews) : allFilteredNews;
+    const readInList = filteredNews.filter((n) => S.isNewsRead?.(n.title)).length;
+    const allCaughtUp = filteredNews.length > 0 && readInList === filteredNews.length;
+    const readLaterList = st.readLater || [];
+    const unreadLaterCount = readLaterList.filter((x) => !x.done).length;
+
     const newsHTML = filteredNews.map((item, idx) => {
       const matchScore = T ? T.scoreNewsItem(item) : 0;
+      const isRead = S.isNewsRead?.(item.title);
+      const inLater = S.isInReadLater?.(item.url || item.title);
       return `
-        <article class="news-item">
+        <article class="news-item ${isRead ? 'is-read' : ''}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <span class="pill ${item.tag === 'World' ? 'pill-wealth' : item.tag === 'Regional' ? 'pill-craft' : item.tag === 'Science' ? 'pill-body' : 'pill-mind'}">${esc(item.tag || 'Brief')}</span>
-              ${matchScore >= 1.5 ? '<span class="pill pill-craft" style="font-size:10.5px;">★ Matches your taste</span>' : ''}
+              ${matchScore >= 1.5 ? '<span class="pill pill-craft" style="font-size:10.5px;">★ For You</span>' : ''}
+              <span class="text-muted" style="font-size:11.5px;">${esc(item.source)}</span>
             </div>
-            <span class="text-muted" style="font-size:11.5px;">${esc(item.source)}</span>
+            <div style="display:flex;gap:4px;align-items:center;">
+              <button type="button" class="btn btn-ghost btn-xs ${inLater ? 'is-bookmarked' : ''}" data-news-later="${idx}" title="${inLater ? 'Remove from Read Later' : 'Save to Read Later'}">${inLater ? '🔖 Saved' : '🔖 Later'}</button>
+              <button type="button" class="btn btn-ghost btn-xs ${isRead ? 'is-read-btn' : ''}" data-news-done="${idx}" title="${isRead ? 'Mark unread' : 'Mark as read'}">${isRead ? '✓ Read' : '○ Read'}</button>
+            </div>
           </div>
-          <a class="ext-link" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${esc(item.title)} ↗</a>
+          <a class="ext-link news-headline-link" href="${esc(item.url)}" data-news-open="${idx}" target="_blank" rel="noopener noreferrer">${esc(item.title)} ↗</a>
           <p class="item-note">${esc(item.summary)}</p>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;flex-wrap:wrap;gap:8px;">
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <button type="button" class="btn btn-xs" data-news-read="${idx}">📖 Read Here</button>
-              <a class="ext-link-sm" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">Original ↗</a>
+              <button type="button" class="btn btn-xs" data-news-read="${idx}">📖 Read</button>
               ${T ? T.renderStarsHTML({ key: 'news:' + item.title, kind: 'News', title: item.title, tags: [item.tag, item.source], url: item.url }) : ''}
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              <button class="btn btn-ghost btn-xs" data-news-tldr="${idx}" title="Quick 3-bullet TL;DR">⚡ TL;DR</button>
-              <button class="btn btn-ghost btn-xs" data-news-discuss="${idx}" title="Ask questions & discuss this news">💬 Discuss</button>
-              <button class="btn btn-ghost btn-xs" data-news-hook="${idx}" title="Turn headline into a Fiction / Solo TTRPG hook">🎲 Hook</button>
+              <button class="btn btn-ghost btn-xs" data-news-tldr="${idx}" title="3-bullet TL;DR">⚡ TL;DR</button>
+              <button class="btn btn-ghost btn-xs" data-news-discuss="${idx}" title="Discuss">💬 Discuss</button>
+              <button class="btn btn-ghost btn-xs" data-news-hook="${idx}" title="Story hook">🎲 Hook</button>
             </div>
           </div>
         </article>
@@ -1627,11 +1661,12 @@
       <!-- Clean Sub-Switcher so only 1 focused section shows at a time -->
       <div class="filter-bar" style="justify-content:space-between;">
         <div class="filter-bar">
-          <button type="button" class="filter-chip ${sub === 'headlines' ? 'active' : ''}" data-news-sub="headlines">🗞 Headlines (${filteredNews.length})</button>
-          <button type="button" class="filter-chip ${sub === 'radar' ? 'active' : ''}" data-news-sub="radar">📡 My Radar (${radarTopics.length})</button>
-          <button type="button" class="filter-chip ${sub === 'trivia' ? 'active' : ''}" data-news-sub="trivia">❓ Trivia (${st.triviaSolved || 0})</button>
-          <button type="button" class="filter-chip ${sub === 'rss' ? 'active' : ''}" data-news-sub="rss">📻 Custom RSS (${customFeeds.length})</button>
-          <button type="button" class="filter-chip ${sub === 'links' ? 'active' : ''}" data-news-sub="links">🔗 Links (${links.length})</button>
+          <button type="button" class="filter-chip ${sub === 'headlines' ? 'active' : ''}" data-news-sub="headlines">🗞 Paper (${readInList}/${filteredNews.length})</button>
+          <button type="button" class="filter-chip ${sub === 'later' ? 'active' : ''}" data-news-sub="later">🔖 Read Later (${unreadLaterCount})</button>
+          <button type="button" class="filter-chip ${sub === 'radar' ? 'active' : ''}" data-news-sub="radar">📡 Radar (${radarTopics.length})</button>
+          <button type="button" class="filter-chip ${sub === 'trivia' ? 'active' : ''}" data-news-sub="trivia">❓ Trivia</button>
+          <button type="button" class="filter-chip ${sub === 'rss' ? 'active' : ''}" data-news-sub="rss">📻 RSS (${customFeeds.length})</button>
+          <button type="button" class="filter-chip ${sub === 'links' ? 'active' : ''}" data-news-sub="links">🔗 Links</button>
         </div>
         <button class="btn btn-ghost btn-xs" id="btn-refresh-feeds" ${feedState.loading ? 'disabled' : ''}>
           ${feedState.loading ? 'Refreshing…' : '↻ Refresh'}
@@ -1668,6 +1703,7 @@
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                           <span class="pill pill-craft" style="font-size:10.5px;padding:1px 8px;">${esc(it.host || 'Web')}</span>
                           <div style="display:flex;gap:4px;">
+                            <button type="button" class="btn btn-ghost btn-xs" data-radar-later="${idx}" title="Save to Read Later">🔖</button>
                             <button type="button" class="btn btn-ghost btn-xs" data-radar-read="${idx}">📖 Read</button>
                             <button type="button" class="btn btn-ghost btn-xs" data-radar-tldr="${idx}">⚡ TL;DR</button>
                             <button type="button" class="btn btn-ghost btn-xs" data-radar-hook="${idx}">🎲 Hook</button>
@@ -1682,19 +1718,65 @@
         </section>
       ` : ''}
 
+      ${sub === 'later' ? `
+        <section class="card">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <h2 class="card-title">🔖 Read Later (${unreadLaterCount} unread)</h2>
+          </div>
+          <form id="form-add-later" class="inline-form" style="margin-bottom:16px;">
+            <input class="input" name="title" placeholder="Article title..." style="flex:1;min-width:160px;" required />
+            <input class="input" name="url" type="url" placeholder="https://..." style="flex:1;min-width:180px;" required />
+            <button class="btn btn-primary btn-sm" type="submit">+ Save</button>
+          </form>
+          ${readLaterList.length ? `
+            <div class="stack" style="gap:0;">
+              ${readLaterList.map((it) => `
+                <div class="log-row ${it.done ? 'is-read' : ''}">
+                  <button type="button" class="check-box ${it.done ? 'checked' : ''}" data-later-done="${esc(it.id)}" title="Mark done">${it.done ? '✓' : ''}</button>
+                  <div class="log-left" style="flex:1;">
+                    <a class="ext-link news-headline-link" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" style="font-size:14.5px;">${esc(it.title)} ↗</a>
+                    <div class="text-muted" style="font-size:12px;">${it.source ? esc(it.source) + ' · ' : ''}${esc(it.addedAt || '')}</div>
+                    ${it.summary ? `<div class="text-muted" style="font-size:12.5px;margin-top:2px;">${esc(it.summary)}</div>` : ''}
+                  </div>
+                  <div class="log-right">
+                    ${it.url ? `<button type="button" class="btn btn-xs" data-later-read="${esc(it.id)}">📖 Read</button>` : ''}
+                    <button type="button" class="btn btn-ghost btn-xs text-danger" data-later-del="${esc(it.id)}" title="Remove">✕</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div class="empty-state">No saved articles yet. Tap 🔖 Later on any news story or web guide.</div>'}
+        </section>
+      ` : ''}
+
       ${sub === 'headlines' ? `
         <section class="card">
           <div class="card-header" style="flex-wrap:wrap;">
-            <h2 class="card-title">🗞 Daily News · ${esc(nowLabel)}</h2>
+            <div>
+              <h2 class="card-title">🗞 ${isDigestMode ? '3-Minute Digest' : 'All Headlines'} · ${esc(nowLabel)}</h2>
+              <div class="text-muted" style="font-size:12px;margin-top:3px;">
+                ${allCaughtUp ? '✓ Caught up for today.' : `${readInList} of ${filteredNews.length} read`}
+              </div>
+            </div>
             <div class="filter-bar">
-              ${newsTags.map((tg) => `<button type="button" class="filter-chip ${feedState.newsFilter === tg ? 'active' : ''}" data-disc-news-tag="${esc(tg)}" style="padding:3px 10px;font-size:11.5px;">${tg === 'For You' ? '★ For You' : esc(tg)}</button>`).join('')}
+              <button type="button" class="filter-chip ${isDigestMode ? 'active' : ''}" data-news-mode="digest">📰 Top 5 Digest</button>
+              <button type="button" class="filter-chip ${!isDigestMode ? 'active' : ''}" data-news-mode="all">All (${allFilteredNews.length})</button>
             </div>
           </div>
+          <div class="filter-bar" style="margin-bottom:14px;">
+            ${newsTags.map((tg) => `<button type="button" class="filter-chip ${feedState.newsFilter === tg ? 'active' : ''}" data-disc-news-tag="${esc(tg)}" style="padding:3px 10px;font-size:11.5px;">${tg === 'For You' ? '★ For You' : esc(tg)}</button>`).join('')}
+          </div>
           <form id="disc-discuss-news" class="news-discuss-bar" style="margin:0 0 12px;padding-top:0;border-top:none;">
-            <input class="input" name="q" placeholder="💬 Ask a question or discuss today’s news..." style="flex:1;padding:7px 12px;" required />
-            <button class="btn btn-primary btn-xs" type="submit">Ask &amp; Discuss</button>
+            <input class="input" name="q" placeholder="Ask a question about today’s news..." style="flex:1;padding:7px 12px;" required />
+            <button class="btn btn-primary btn-xs" type="submit">Discuss</button>
           </form>
-          <div class="grid-2" style="gap:10px;">${newsHTML}</div>
+          ${allCaughtUp && isDigestMode ? `
+            <div class="oracle-answer-box" style="margin:0 0 14px;border-left-color:var(--body);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <strong style="font-size:14px;color:var(--body);">✓ You finished today’s 5-story digest.</strong>
+              <button type="button" class="btn btn-xs" data-news-mode="all">Browse All ${allFilteredNews.length} Headlines →</button>
+            </div>
+          ` : ''}
+          <div class="grid-2" style="gap:10px 36px;">${newsHTML}</div>
         </section>
       ` : ''}
 
@@ -1808,10 +1890,76 @@
       });
     }
 
+    container.querySelectorAll('[data-news-mode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        feedState.newsMode = b.dataset.newsMode;
+        S.saveNavPref?.('newsMode', feedState.newsMode);
+        renderDiscover(container);
+      });
+    });
+
+    container.querySelectorAll('[data-news-done]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const story = filteredNews[Number(b.dataset.newsDone)];
+        if (story) S.toggleReadNews?.(story.title);
+      });
+    });
+
+    container.querySelectorAll('[data-news-open]').forEach((a) => {
+      a.addEventListener('click', () => {
+        const story = filteredNews[Number(a.dataset.newsOpen)];
+        if (story) S.toggleReadNews?.(story.title, true);
+      });
+    });
+
+    container.querySelectorAll('[data-news-later]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const story = filteredNews[Number(b.dataset.newsLater)];
+        if (!story) return;
+        const added = S.toggleReadLater?.({ title: story.title, url: story.url, source: story.source, summary: story.summary });
+        window.AtelierUI?.toast(added ? 'Saved to 🔖 Read Later' : 'Removed from Read Later');
+      });
+    });
+
+    container.querySelectorAll('[data-radar-later]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const it = radarSlot.items?.[Number(b.dataset.radarLater)];
+        if (!it) return;
+        const added = S.toggleReadLater?.({ title: it.title, url: it.url, source: it.host || activeRadar, summary: it.snippet || '' });
+        window.AtelierUI?.toast(added ? 'Saved to 🔖 Read Later' : 'Removed from Read Later');
+      });
+    });
+
+    const addLaterForm = container.querySelector('#form-add-later');
+    if (addLaterForm) {
+      addLaterForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const url = fd.get('url').trim();
+        let host = '';
+        try { host = new URL(url).hostname.replace(/^www\./, ''); } catch {}
+        S.toggleReadLater?.({ title: fd.get('title').trim(), url, source: host });
+        window.AtelierUI?.toast('Added to 🔖 Read Later');
+      });
+    }
+    container.querySelectorAll('[data-later-done]').forEach((b) => {
+      b.addEventListener('click', () => S.toggleReadLaterDone?.(b.dataset.laterDone));
+    });
+    container.querySelectorAll('[data-later-del]').forEach((b) => {
+      b.addEventListener('click', () => S.removeReadLater?.(b.dataset.laterDel));
+    });
+    container.querySelectorAll('[data-later-read]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const it = readLaterList.find((x) => x.id === b.dataset.laterRead);
+        if (it && window.AtelierReader) window.AtelierReader.open(it.url, it.title, it.summary || '');
+      });
+    });
+
     container.querySelectorAll('[data-news-read]').forEach((b) => {
       b.addEventListener('click', () => {
         const story = filteredNews[Number(b.dataset.newsRead)];
         if (story && window.AtelierReader) {
+          S.toggleReadNews?.(story.title, true);
           T?.recordSignal?.([story.tag, story.source], 0.7);
           window.AtelierReader.open(story.url, story.title, story.summary);
         }
@@ -2076,20 +2224,19 @@
         <div class="editorial-pair" style="padding-top:6px;">
           <!-- Daily Music Recommendation (Albums & Singles + Live Discovery) -->
           <div class="item-card pick-music">
-            <span class="washi-tape tape-craft" aria-hidden="true"></span>
-            <div class="item-top" style="gap:6px;flex-wrap:wrap;">
-              <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-                <span class="pill pill-craft">${isSingle ? '🎵 Single' : '💿 Album'}</span>
-                <button type="button" class="filter-chip ${listenType === 'All' ? 'active' : ''}" data-listen-type="All" style="padding:2px 7px;font-size:10.5px;">All</button>
-                <button type="button" class="filter-chip ${listenType === 'Album' ? 'active' : ''}" data-listen-type="Album" style="padding:2px 7px;font-size:10.5px;">Albums</button>
-                <button type="button" class="filter-chip ${listenType === 'Single' ? 'active' : ''}" data-listen-type="Single" style="padding:2px 7px;font-size:10.5px;">Singles</button>
-              </div>
+            <div class="pick-head-row">
+              <span class="pill pill-craft">${isSingle ? '🎵 Single' : '💿 Album'}</span>
               <div style="display:flex;gap:4px;align-items:center;">
-                <button class="btn btn-xs ${useLiveMusic ? 'btn-live-active' : 'btn-ghost'}" id="btn-live-music" title="Discover fresh live music from iTunes based on your taste" ${feedState.musicLiveLoading ? 'disabled' : ''}>${feedState.musicLiveLoading ? '⏳' : (useLiveMusic ? '🌐 More Live' : '🌐 Live')}</button>
+                <button class="btn btn-xs ${useLiveMusic ? 'btn-live-active' : 'btn-ghost'}" id="btn-live-music" title="Discover fresh live music from iTunes based on your taste" ${feedState.musicLiveLoading ? 'disabled' : ''}>${feedState.musicLiveLoading ? '⏳' : (useLiveMusic ? '🌐 More' : '🌐 Live')}</button>
                 ${useLiveMusic ? '<button class="btn btn-ghost btn-xs" id="btn-curated-music" title="Back to curated picks">↩</button>' : ''}
                 <button class="btn btn-ghost btn-xs" id="btn-skip-music" title="Not my vibe — skip & show less like this">👎</button>
                 <button class="btn btn-ghost btn-xs" id="btn-roll-music" title="Next music pick (${musicPool.length} in deck)">Next ↻</button>
               </div>
+            </div>
+            <div class="pick-filter-row">
+              <button type="button" class="filter-chip ${listenType === 'All' ? 'active' : ''}" data-listen-type="All" style="padding:2px 8px;font-size:11px;">All</button>
+              <button type="button" class="filter-chip ${listenType === 'Album' ? 'active' : ''}" data-listen-type="Album" style="padding:2px 8px;font-size:11px;">Albums</button>
+              <button type="button" class="filter-chip ${listenType === 'Single' ? 'active' : ''}" data-listen-type="Single" style="padding:2px 8px;font-size:11px;">Singles</button>
             </div>
             <div class="pick-media-row">
               ${music.art ? `<img class="pick-cover-art" src="${esc(music.art)}" alt="${esc(music.title)}" loading="lazy" />` : ''}
@@ -2124,20 +2271,19 @@
 
           <!-- Daily Watch Recommendation (Movies & TV Series + Live Discovery) -->
           <div class="item-card pick-movie">
-            <span class="washi-tape tape-culture" aria-hidden="true"></span>
-            <div class="item-top" style="gap:6px;flex-wrap:wrap;">
-              <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-                <span class="pill pill-culture">${isSeries ? '📺 Series' : '🎬 Movie'}</span>
-                <button type="button" class="filter-chip ${watchType === 'All' ? 'active' : ''}" data-watch-type="All" style="padding:2px 7px;font-size:10.5px;">All</button>
-                <button type="button" class="filter-chip ${watchType === 'Movie' ? 'active' : ''}" data-watch-type="Movie" style="padding:2px 7px;font-size:10.5px;">Movies</button>
-                <button type="button" class="filter-chip ${watchType === 'Series' ? 'active' : ''}" data-watch-type="Series" style="padding:2px 7px;font-size:10.5px;">Series</button>
-              </div>
+            <div class="pick-head-row">
+              <span class="pill pill-culture">${isSeries ? '📺 Series' : '🎬 Movie'}</span>
               <div style="display:flex;gap:4px;align-items:center;">
-                <button class="btn btn-xs ${useLiveWatch ? 'btn-live-active' : 'btn-ghost'}" id="btn-live-watch" title="Discover fresh live movies & TV series based on your taste" ${feedState.watchLiveLoading ? 'disabled' : ''}>${feedState.watchLiveLoading ? '⏳' : (useLiveWatch ? '🌐 More Live' : '🌐 Live')}</button>
+                <button class="btn btn-xs ${useLiveWatch ? 'btn-live-active' : 'btn-ghost'}" id="btn-live-watch" title="Discover fresh live movies & TV series based on your taste" ${feedState.watchLiveLoading ? 'disabled' : ''}>${feedState.watchLiveLoading ? '⏳' : (useLiveWatch ? '🌐 More' : '🌐 Live')}</button>
                 ${useLiveWatch ? '<button class="btn btn-ghost btn-xs" id="btn-curated-watch" title="Back to curated picks">↩</button>' : ''}
                 <button class="btn btn-ghost btn-xs" id="btn-skip-movie" title="Not my vibe — skip & show less like this">👎</button>
                 <button class="btn btn-ghost btn-xs" id="btn-roll-movie" title="Next watch pick (${watchPool.length} in deck)">Next ↻</button>
               </div>
+            </div>
+            <div class="pick-filter-row">
+              <button type="button" class="filter-chip ${watchType === 'All' ? 'active' : ''}" data-watch-type="All" style="padding:2px 8px;font-size:11px;">All</button>
+              <button type="button" class="filter-chip ${watchType === 'Movie' ? 'active' : ''}" data-watch-type="Movie" style="padding:2px 8px;font-size:11px;">Movies</button>
+              <button type="button" class="filter-chip ${watchType === 'Series' ? 'active' : ''}" data-watch-type="Series" style="padding:2px 8px;font-size:11px;">Series</button>
             </div>
             <div class="pick-media-row">
               ${movie.art ? `<img class="pick-poster-art" src="${esc(movie.art)}" alt="${esc(movie.title)}" loading="lazy" />` : ''}

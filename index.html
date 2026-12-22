@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=43" />
+  <link rel="stylesheet" href="styles.css?v=44" />
 </head>
 <body>
   <div class="ambient-wash" aria-hidden="true"></div>
@@ -88,23 +88,26 @@
         <div class="topbar-left">
           <button id="btn-menu" class="icon-btn mobile-only" aria-label="Toggle Menu">☰</button>
           <div>
-            <h1 id="page-title" class="page-title">Home</h1>
-            <p id="page-subtitle" class="page-subtitle">Take your time, explore something curious, and enjoy today.</p>
+            <h1 id="page-title" class="page-title">Today</h1>
+            <p id="page-subtitle" class="page-subtitle"></p>
           </div>
         </div>
         <div class="topbar-actions">
-          <button id="btn-weather" class="btn btn-sm" title="Local Weather & Cozy Vibe Sync">🌤️ Weather</button>
+          <button id="btn-top-vibes" class="btn btn-sm" title="Ambient Sounds & YouTube Player">🎧 <span class="topbar-btn-label" id="top-vibes-label">Vibes</span></button>
+          <button id="btn-top-discuss" class="btn btn-sm" title="Discussion Bubble">💬 <span class="topbar-btn-label">Discuss</span></button>
+          <button id="btn-weather" class="btn btn-sm" title="Local Weather">🌤️ Weather</button>
           <button id="btn-quick-capture" class="btn btn-primary btn-sm" title="Jot something down (Shortcut: N)">
             <span>+ Jot</span>
           </button>
           <div class="topbar-menu-wrap">
-            <button id="btn-topbar-menu" class="icon-btn" title="Language, Colors & Quick Jump" aria-label="Studio settings">⚙</button>
+            <button id="btn-topbar-menu" class="icon-btn" title="Settings & Quick Jump" aria-label="Studio settings">⚙</button>
             <div id="topbar-menu-pop" class="topbar-popover hidden">
               <button id="btn-cmd-palette" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">⚡ Quick Jump (Ctrl+K)</button>
               <button id="btn-lang" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">🌐 EN</button>
               <button id="btn-palette" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">🎨 Sketchbook</button>
               <button id="btn-theme" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">◐ Dark / Light</button>
               <button id="btn-my-interests" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">⭐ My Interests</button>
+              <button id="btn-sync-devices" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">🔄 Sync PC ↔ Phone</button>
               <button id="btn-phone-connect" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">📱 Open on Phone</button>
               <button id="btn-passcode-lock" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">🔒 Passcode Lock</button>
               <button id="btn-quick-backup" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">📦 Save Backup (.json)</button>
@@ -138,22 +141,22 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="js/store.js?v=43"></script>
-  <script src="js/lock.js?v=43"></script>
-  <script src="js/taste.js?v=43"></script>
-  <script src="js/views-core.js?v=43"></script>
-  <script src="js/views-modules.js?v=43"></script>
-  <script src="js/views-discover.js?v=43"></script>
-  <script src="js/views-search.js?v=43"></script>
-  <script src="js/views-food.js?v=43"></script>
-  <script src="js/views-ttrpg.js?v=43"></script>
-  <script src="js/views-worldcraft.js?v=43"></script>
-  <script src="js/reader.js?v=43"></script>
-  <script src="js/palette.js?v=43"></script>
-  <script src="js/weather.js?v=43"></script>
-  <script src="js/zine-export.js?v=43"></script>
-  <script src="js/soundboard.js?v=43"></script>
-  <script src="js/bubble.js?v=43"></script>
-  <script src="js/app.js?v=43"></script>
+  <script src="js/store.js?v=44"></script>
+  <script src="js/lock.js?v=44"></script>
+  <script src="js/taste.js?v=44"></script>
+  <script src="js/views-core.js?v=44"></script>
+  <script src="js/views-modules.js?v=44"></script>
+  <script src="js/views-discover.js?v=44"></script>
+  <script src="js/views-search.js?v=44"></script>
+  <script src="js/views-food.js?v=44"></script>
+  <script src="js/views-ttrpg.js?v=44"></script>
+  <script src="js/views-worldcraft.js?v=44"></script>
+  <script src="js/reader.js?v=44"></script>
+  <script src="js/palette.js?v=44"></script>
+  <script src="js/weather.js?v=44"></script>
+  <script src="js/zine-export.js?v=44"></script>
+  <script src="js/soundboard.js?v=44"></script>
+  <script src="js/bubble.js?v=44"></script>
+  <script src="js/app.js?v=44"></script>
 </body>
 </html>

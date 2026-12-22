@@ -419,18 +419,21 @@
     const disc = getBubbleState();
     const hasKey = Boolean(disc.apiKey && disc.apiKey.trim());
 
+    const topBtn = document.getElementById('btn-top-discuss');
+    if (topBtn) {
+      topBtn.classList.toggle('is-open', ui.open);
+      if (!topBtn.dataset.bubbleBound) {
+        topBtn.dataset.bubbleBound = '1';
+        topBtn.addEventListener('click', () => {
+          ui.open = !ui.open;
+          renderBubble();
+          if (ui.open) scrollChatToBottom();
+        });
+      }
+    }
+
     if (!ui.open) {
-      root.innerHTML = `
-        <button class="bubble-fab" id="bubble-open-btn" title="Open Discussion Bubble">
-          <span class="bubble-fab-icon">💬</span>
-          <span>Discuss</span>
-        </button>
-      `;
-      root.querySelector('#bubble-open-btn').addEventListener('click', () => {
-        ui.open = true;
-        renderBubble();
-        scrollChatToBottom();
-      });
+      root.innerHTML = '';
       return;
     }
 

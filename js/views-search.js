@@ -626,6 +626,7 @@
               <div class="web-guide-footer">
                 <span class="pill web-guide-host">${esc(w.host)}</span>
                 <div class="web-guide-actions">
+                  <button type="button" class="btn btn-ghost btn-xs" data-later-liveweb="${idx}" title="Save to Read Later">🔖</button>
                   <a class="btn btn-xs" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>
                   <button type="button" class="btn btn-ghost btn-xs" data-read-liveweb="${idx}">${S.isStaticHost() ? '⚡ Summary' : '📖 Read'}</button>
                 </div>
@@ -900,6 +901,15 @@
 
     scopeEl.querySelectorAll('[data-chain-person]').forEach((btn) => {
       btn.addEventListener('click', () => runSearch(btn.dataset.chainPerson, null, true));
+    });
+
+    scopeEl.querySelectorAll('[data-later-liveweb]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const w = res.liveWebHits?.[Number(btn.dataset.laterLiveweb)];
+        if (!w) return;
+        const added = S.toggleReadLater?.({ title: w.title, url: w.url, source: w.host, summary: w.snippet || '' });
+        window.AtelierUI?.toast(added ? 'Saved guide to 🔖 Read Later' : 'Removed from Read Later');
+      });
     });
 
     scopeEl.querySelectorAll('[data-read-liveweb]').forEach((btn) => {
