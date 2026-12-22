@@ -93,7 +93,7 @@
             <span class="text-muted" style="font-size:12px;">${esc(homeUI.vibeCombo.movie.genre)}</span>
           </div>
           <div class="vibe-slot">
-            <span class="pill pill-craft">♫ Listen</span>
+            <span class="pill pill-craft">${homeUI.vibeCombo.music.format === 'Single' ? '🎵 Listen Single' : '💿 Listen Album'}</span>
             <strong>${esc(homeUI.vibeCombo.music.title)}</strong>
             <span class="text-muted" style="font-size:12px;">${esc(homeUI.vibeCombo.music.artist)} · ${esc(homeUI.vibeCombo.music.vibe)}</span>
           </div>

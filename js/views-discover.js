@@ -111,50 +111,89 @@
   ];
 
   const MUSIC_RECS = [
-    { title: 'Modal Soul', artist: 'Nujabes', vibe: 'Jazz-Hop · Deep Focus', note: 'Warm vinyl crackle, lush flutes, and effortless groove—ideal soundtrack for creative sprints or sunset walks.', query: 'Nujabes Modal Soul' },
-    { title: 'Music for Airports', artist: 'Brian Eno', vibe: 'Ambient · Reading & Flow', note: 'Pioneering generative ambient loops that turn any room into a calm creative studio.', query: 'Brian Eno Music for Airports' },
-    { title: 'Discovery', artist: 'Daft Punk', vibe: 'French House · High Energy', note: 'Joyful sampling mastery and infectious hooks—great for workouts or pushing past creative block.', query: 'Daft Punk Discovery' },
-    { title: 'In Rainbows', artist: 'Radiohead', vibe: 'Art Rock · Craft Study', note: 'Intimate, warm production with intricate rhythmic layers that reward close headphone listening.', query: 'Radiohead In Rainbows' },
-    { title: 'Pacific', artist: 'Haruomi Hosono, Shigeru Suzuki & Tatsuro Yamashita', vibe: 'Japanese Fusion · Sunny Mood', note: 'Breezy 1978 instrumental island grooves—instant mood lift for weekend mornings.', query: 'Haruomi Hosono Pacific album' },
-    { title: 'Minecraft Volume Beta', artist: 'C418', vibe: 'Electronic Ambient · Writing', note: 'Nostalgic, slowly blooming piano and synth textures that quietly fuel long focus blocks.', query: 'C418 Minecraft Volume Beta' },
-    { title: 'Kind of Blue', artist: 'Miles Davis', vibe: 'Modal Jazz · Night Wind-Down', note: 'Spacious, unhurried improvisation where every quiet note carries weight.', query: 'Miles Davis Kind of Blue' },
-    { title: 'Random Access Memories', artist: 'Daft Punk', vibe: 'Funk / Electronic · Studio Polish', note: 'A love letter to analog recording craft, live session musicians, and crisp arrangement.', query: 'Daft Punk Random Access Memories' },
-    { title: 'Aja', artist: 'Steely Dan', vibe: 'Jazz Rock · Sonic Perfection', note: 'Studio-engineering benchmark with razor-sharp chord progressions and legendary drum grooves.', query: 'Steely Dan Aja' },
-    { title: 'Spirited Away (OST)', artist: 'Joe Hisaishi', vibe: 'Orchestral · Dreamy & Cinematic', note: 'Masterclass in emotional leitmotifs—evokes wonder, stillness, and nostalgia in minutes.', query: 'Joe Hisaishi Spirited Away Soundtrack' },
-    { title: 'Donuts', artist: 'J Dilla', vibe: 'Instrumental Hip-Hop · Beat Craft', note: '31 brief, soulful sample-flips stitched into a continuous beat tape bursting with humanity and swing.', query: 'J Dilla Donuts album' },
-    { title: 'Madvillainy', artist: 'Madvillain (MF DOOM & Madlib)', vibe: 'Abstract Hip-Hop · Cult Classic', note: 'Comic-book villain rhymes over dusty crate-dug jazz loops—playful, weird, and endlessly quotable.', query: 'Madvillain Madvillainy album' },
-    { title: 'Currents', artist: 'Tame Impala', vibe: 'Psychedelic Pop · Late-Night Drive', note: 'Shimmering synths, crisp snare snaps, and dreamy hooks about outgrowing an old version of yourself.', query: 'Tame Impala Currents' },
-    { title: 'Demon Days', artist: 'Gorillaz', vibe: 'Alt / Trip-Hop · Genre Mashup', note: 'Cartoon-band worldbuilding colliding hip-hop, post-punk, gospel choirs, and moody grooves.', query: 'Gorillaz Demon Days' },
-    { title: 'Blonde', artist: 'Frank Ocean', vibe: 'Alt R&B · Introspective', note: 'Sparse guitars, pitch-shifted memories, and bittersweet late-night honesty.', query: 'Frank Ocean Blonde album' },
-    { title: 'good kid, m.A.A.d city', artist: 'Kendrick Lamar', vibe: 'Hip-Hop · Cinematic Storytelling', note: 'Structured like a short film—every skit and beat switch drives a tense coming-of-age story.', query: 'Kendrick Lamar good kid maad city' },
-    { title: 'Mint Jams', artist: 'Casiopea', vibe: 'Japanese Jazz-Fusion · Electric Energy', note: 'Live 1982 Tokyo virtuoso jazz-funk with joyous basslines and arcade-era sunshine.', query: 'Casiopea Mint Jams' },
-    { title: 'Cowboy Bebop (OST)', artist: 'Seatbelts / Yoko Kanno', vibe: 'Bebop Jazz & Blues · Anime Classic', note: 'High-octane brass, smoky noir ballads, and space-western swagger in one iconic soundtrack.', query: 'Seatbelts Cowboy Bebop OST' },
-    { title: 'The Universe Smiles Upon You', artist: 'Khruangbin', vibe: 'Thai-Funk Psychedelic · Chill Groove', note: 'Hypnotic reverb-drenched guitar and warm basslines inspired by 1960s Thai cassette tapes.', query: 'Khruangbin The Universe Smiles Upon You' },
-    { title: 'Malibu', artist: 'Anderson .Paak', vibe: 'Neo-Soul / Funk · Feel-Good', note: 'Raspy vocals, live-band percussion, and sun-soaked California warmth from front to back.', query: 'Anderson Paak Malibu album' },
-    { title: 'Songs in the Key of Life', artist: 'Stevie Wonder', vibe: 'Soul / Funk · Pure Genius', note: 'Bursting with horns, synth innovation, and life-affirming melodies—an essential joyful masterpiece.', query: 'Stevie Wonder Songs in the Key of Life' },
-    { title: 'Black Sands', artist: 'Bonobo', vibe: 'Downtempo Electronic · Cozy Flow', note: 'Organic strings, upright bass, and crisp downtempo beats tailored for sketching or rainy afternoons.', query: 'Bonobo Black Sands' },
-    { title: 'Music Has the Right to Children', artist: 'Boards of Canada', vibe: 'IDM / Nostalgic Synth · Dreamlike', note: 'Warped VHS-tape synths and nature-documentary warmth—hauntingly cozy background music.', query: 'Boards of Canada Music Has the Right to Children' },
-    { title: 'IGOR', artist: 'Tyler, The Creator', vibe: 'Neo-Soul / Synth Rap · Bold Concept', note: 'Fuzzy analog synths, abrupt emotional turns, and fearless DIY production telling a full heartbreak arc.', query: 'Tyler the Creator IGOR album' },
-    { title: 'Remain in Light', artist: 'Talking Heads', vibe: 'New Wave / Afrobeat · Kinetic Groove', note: 'Polyrhythmic funk layers produced with Brian Eno—weird, danceable, and decades ahead of its time.', query: 'Talking Heads Remain in Light' },
-    { title: 'Hollow Knight (OST)', artist: 'Christopher Larkin', vibe: 'Game OST · Melancholy & Wonder', note: 'Delicate piano and sweeping strings that make quiet exploration feel mythic.', query: 'Christopher Larkin Hollow Knight Soundtrack' },
-    { title: 'Hades (OST)', artist: 'Darren Korb', vibe: 'Game OST · Mediterranean Prog Rock', note: 'Bouzouki riffs colliding with heavy bass grooves—instant adrenaline for boss fights or sprints.', query: 'Darren Korb Hades Soundtrack' },
-    { title: 'Selected Ambient Works 85–92', artist: 'Aphex Twin', vibe: 'Ambient Techno · Hypnotic', note: 'Lush, alien, strangely comforting electronic sketches recorded on homemade gear.', query: 'Aphex Twin Selected Ambient Works 85-92' },
-    { title: 'Rumours', artist: 'Fleetwood Mac', vibe: 'Classic Rock · Timeless Songcraft', note: 'Every single track is a hook—immaculate harmonies born out of behind-the-scenes studio drama.', query: 'Fleetwood Mac Rumours' },
-    { title: 'The Earth Is Not a Cold Dead Place', artist: 'Explosions in the Sky', vibe: 'Post-Rock · Cinematic Writing Fuel', note: 'Zero lyrics, huge swelling guitars—feels like the closing montage of an unforgettable indie film.', query: 'Explosions in the Sky The Earth Is Not a Cold Dead Place' },
-    { title: 'For You', artist: 'Tatsuro Yamashita', vibe: 'City Pop · Golden Hour', note: 'Crisp rhythm guitar, sparkling brass, and unstoppable 1982 summer-drive energy.', query: 'Tatsuro Yamashita For You album' },
-    { title: 'Waltz for Debby', artist: 'Bill Evans Trio', vibe: 'Piano Jazz · Coffeehouse Rain', note: 'Recorded live at the Village Vanguard—glasses clinking softly behind luminous piano chords.', query: 'Bill Evans Waltz for Debby' },
-    { title: 'Head Hunters', artist: 'Herbie Hancock', vibe: 'Jazz-Funk · Infectious Synth Groove', note: 'Rubbery basslines and playful clavinet riffs that bridge classic jazz and hip-hop sampling.', query: 'Herbie Hancock Head Hunters' },
-    { title: 'Is This It', artist: 'The Strokes', vibe: 'Indie Garage Rock · Effortless Cool', note: 'Tight interlocking guitars and zero wasted seconds—36 minutes of pure New York momentum.', query: 'The Strokes Is This It' },
-    { title: 'AM', artist: 'Arctic Monkeys', vibe: 'Indie Rock · Midnight Swagger', note: 'Heavy hip-hop-inspired drums, slick guitar riffs, and late-night storytelling.', query: 'Arctic Monkeys AM album' },
-    { title: 'Bloom', artist: 'Beach House', vibe: 'Dream Pop · Starlit Drift', note: 'Velvety organ swells and shimmering slide guitar—like floating over a quiet night city.', query: 'Beach House Bloom album' },
-    { title: 'Love Deluxe', artist: 'Sade', vibe: 'Smooth Soul / Jazz · Velvet Calm', note: 'Unmatched restraint, smoky vocals, and timeless slow-burn production for unwinding.', query: 'Sade Love Deluxe' },
-    { title: 'What’s Going On', artist: 'Marvin Gaye', vibe: 'Soul · Seamless Concept Album', note: 'Songs melt directly into one another with lush strings, congas, and urgent empathy.', query: 'Marvin Gaye Whats Going On' },
-    { title: 'A Son of the Sun', artist: 'Uyama Hiroto', vibe: 'Japanese Jazz-Hop · Warm Saxophone', note: 'Nujabes’ closest collaborator crafting soaring sax melodies over crisp hip-hop percussion.', query: 'Uyama Hiroto A Son of the Sun' },
-    { title: 'Cross (†)', artist: 'Justice', vibe: 'Electro / French Touch · Gym & Adrenaline', note: 'Crunchy distorted disco-house riffs that hit like a stadium anthem.', query: 'Justice Cross album' },
-    { title: 'Sinestesia', artist: 'Efek Rumah Kaca', vibe: 'Indonesian Indie Rock · Poetic & Bold', note: 'Color-coded Indonesian alt-rock epic blending lush arrangements with sharp social storytelling.', query: 'Efek Rumah Kaca Sinestesia' },
-    { title: 'Centralismo', artist: 'Sore', vibe: 'Indonesian Baroque Pop · Retro Cinema', note: 'Nostalgic Jakarta vintage pop-jazz with warm horns and film-score elegance.', query: 'Sore Centralismo album' },
-    { title: 'Menari Dengan Bayangan', artist: 'Hindia', vibe: 'Indonesian Alt-Pop · Honest & Raw', note: 'Candid modern Jakarta stories wrapped in catchy synths and indie-rock catharsis.', query: 'Hindia Menari Dengan Bayangan' },
-    { title: 'What Do You Really Know?', artist: 'Reality Club', vibe: 'Indonesian Indie Rock · Cinematic Hooks', note: 'Playful, theatrical indie rock from Jakarta full of sharp guitar riffs and late-night charm.', query: 'Reality Club What Do You Really Know' }
+    // --- ALBUMS ---
+    { format: 'Album', title: 'Modal Soul', artist: 'Nujabes', vibe: 'Jazz-Hop · Deep Focus', note: 'Warm vinyl crackle, lush flutes, and effortless groove—ideal soundtrack for creative sprints or sunset walks.', query: 'Nujabes Modal Soul' },
+    { format: 'Album', title: 'Music for Airports', artist: 'Brian Eno', vibe: 'Ambient · Reading & Flow', note: 'Pioneering generative ambient loops that turn any room into a calm creative studio.', query: 'Brian Eno Music for Airports' },
+    { format: 'Album', title: 'Discovery', artist: 'Daft Punk', vibe: 'French House · High Energy', note: 'Joyful sampling mastery and infectious hooks—great for workouts or pushing past creative block.', query: 'Daft Punk Discovery' },
+    { format: 'Album', title: 'In Rainbows', artist: 'Radiohead', vibe: 'Art Rock · Craft Study', note: 'Intimate, warm production with intricate rhythmic layers that reward close headphone listening.', query: 'Radiohead In Rainbows' },
+    { format: 'Album', title: 'Pacific', artist: 'Haruomi Hosono, Shigeru Suzuki & Tatsuro Yamashita', vibe: 'Japanese Fusion · Sunny Mood', note: 'Breezy 1978 instrumental island grooves—instant mood lift for weekend mornings.', query: 'Haruomi Hosono Pacific album' },
+    { format: 'Album', title: 'Minecraft Volume Beta', artist: 'C418', vibe: 'Electronic Ambient · Writing', note: 'Nostalgic, slowly blooming piano and synth textures that quietly fuel long focus blocks.', query: 'C418 Minecraft Volume Beta' },
+    { format: 'Album', title: 'Kind of Blue', artist: 'Miles Davis', vibe: 'Modal Jazz · Night Wind-Down', note: 'Spacious, unhurried improvisation where every quiet note carries weight.', query: 'Miles Davis Kind of Blue' },
+    { format: 'Album', title: 'Random Access Memories', artist: 'Daft Punk', vibe: 'Funk / Electronic · Studio Polish', note: 'A love letter to analog recording craft, live session musicians, and crisp arrangement.', query: 'Daft Punk Random Access Memories' },
+    { format: 'Album', title: 'Aja', artist: 'Steely Dan', vibe: 'Jazz Rock · Sonic Perfection', note: 'Studio-engineering benchmark with razor-sharp chord progressions and legendary drum grooves.', query: 'Steely Dan Aja' },
+    { format: 'Album', title: 'Spirited Away (OST)', artist: 'Joe Hisaishi', vibe: 'Orchestral · Dreamy & Cinematic', note: 'Masterclass in emotional leitmotifs—evokes wonder, stillness, and nostalgia in minutes.', query: 'Joe Hisaishi Spirited Away Soundtrack' },
+    { format: 'Album', title: 'Donuts', artist: 'J Dilla', vibe: 'Instrumental Hip-Hop · Beat Craft', note: '31 brief, soulful sample-flips stitched into a continuous beat tape bursting with humanity and swing.', query: 'J Dilla Donuts album' },
+    { format: 'Album', title: 'Madvillainy', artist: 'Madvillain (MF DOOM & Madlib)', vibe: 'Abstract Hip-Hop · Cult Classic', note: 'Comic-book villain rhymes over dusty crate-dug jazz loops—playful, weird, and endlessly quotable.', query: 'Madvillain Madvillainy album' },
+    { format: 'Album', title: 'Currents', artist: 'Tame Impala', vibe: 'Psychedelic Pop · Late-Night Drive', note: 'Shimmering synths, crisp snare snaps, and dreamy hooks about outgrowing an old version of yourself.', query: 'Tame Impala Currents' },
+    { format: 'Album', title: 'Demon Days', artist: 'Gorillaz', vibe: 'Alt / Trip-Hop · Genre Mashup', note: 'Cartoon-band worldbuilding colliding hip-hop, post-punk, gospel choirs, and moody grooves.', query: 'Gorillaz Demon Days' },
+    { format: 'Album', title: 'Blonde', artist: 'Frank Ocean', vibe: 'Alt R&B · Introspective', note: 'Sparse guitars, pitch-shifted memories, and bittersweet late-night honesty.', query: 'Frank Ocean Blonde album' },
+    { format: 'Album', title: 'good kid, m.A.A.d city', artist: 'Kendrick Lamar', vibe: 'Hip-Hop · Cinematic Storytelling', note: 'Structured like a short film—every skit and beat switch drives a tense coming-of-age story.', query: 'Kendrick Lamar good kid maad city' },
+    { format: 'Album', title: 'Mint Jams', artist: 'Casiopea', vibe: 'Japanese Jazz-Fusion · Electric Energy', note: 'Live 1982 Tokyo virtuoso jazz-funk with joyous basslines and arcade-era sunshine.', query: 'Casiopea Mint Jams' },
+    { format: 'Album', title: 'Cowboy Bebop (OST)', artist: 'Seatbelts / Yoko Kanno', vibe: 'Bebop Jazz & Blues · Anime Classic', note: 'High-octane brass, smoky noir ballads, and space-western swagger in one iconic soundtrack.', query: 'Seatbelts Cowboy Bebop OST' },
+    { format: 'Album', title: 'The Universe Smiles Upon You', artist: 'Khruangbin', vibe: 'Thai-Funk Psychedelic · Chill Groove', note: 'Hypnotic reverb-drenched guitar and warm basslines inspired by 1960s Thai cassette tapes.', query: 'Khruangbin The Universe Smiles Upon You' },
+    { format: 'Album', title: 'Malibu', artist: 'Anderson .Paak', vibe: 'Neo-Soul / Funk · Feel-Good', note: 'Raspy vocals, live-band percussion, and sun-soaked California warmth from front to back.', query: 'Anderson Paak Malibu album' },
+    { format: 'Album', title: 'Songs in the Key of Life', artist: 'Stevie Wonder', vibe: 'Soul / Funk · Pure Genius', note: 'Bursting with horns, synth innovation, and life-affirming melodies—an essential joyful masterpiece.', query: 'Stevie Wonder Songs in the Key of Life' },
+    { format: 'Album', title: 'Black Sands', artist: 'Bonobo', vibe: 'Downtempo Electronic · Cozy Flow', note: 'Organic strings, upright bass, and crisp downtempo beats tailored for sketching or rainy afternoons.', query: 'Bonobo Black Sands' },
+    { format: 'Album', title: 'Music Has the Right to Children', artist: 'Boards of Canada', vibe: 'IDM / Nostalgic Synth · Dreamlike', note: 'Warped VHS-tape synths and nature-documentary warmth—hauntingly cozy background music.', query: 'Boards of Canada Music Has the Right to Children' },
+    { format: 'Album', title: 'IGOR', artist: 'Tyler, The Creator', vibe: 'Neo-Soul / Synth Rap · Bold Concept', note: 'Fuzzy analog synths, abrupt emotional turns, and fearless DIY production telling a full heartbreak arc.', query: 'Tyler the Creator IGOR album' },
+    { format: 'Album', title: 'Remain in Light', artist: 'Talking Heads', vibe: 'New Wave / Afrobeat · Kinetic Groove', note: 'Polyrhythmic funk layers produced with Brian Eno—weird, danceable, and decades ahead of its time.', query: 'Talking Heads Remain in Light' },
+    { format: 'Album', title: 'Hollow Knight (OST)', artist: 'Christopher Larkin', vibe: 'Game OST · Melancholy & Wonder', note: 'Delicate piano and sweeping strings that make quiet exploration feel mythic.', query: 'Christopher Larkin Hollow Knight Soundtrack' },
+    { format: 'Album', title: 'Hades (OST)', artist: 'Darren Korb', vibe: 'Game OST · Mediterranean Prog Rock', note: 'Bouzouki riffs colliding with heavy bass grooves—instant adrenaline for boss fights or sprints.', query: 'Darren Korb Hades Soundtrack' },
+    { format: 'Album', title: 'Selected Ambient Works 85–92', artist: 'Aphex Twin', vibe: 'Ambient Techno · Hypnotic', note: 'Lush, alien, strangely comforting electronic sketches recorded on homemade gear.', query: 'Aphex Twin Selected Ambient Works 85-92' },
+    { format: 'Album', title: 'Rumours', artist: 'Fleetwood Mac', vibe: 'Classic Rock · Timeless Songcraft', note: 'Every single track is a hook—immaculate harmonies born out of behind-the-scenes studio drama.', query: 'Fleetwood Mac Rumours' },
+    { format: 'Album', title: 'The Earth Is Not a Cold Dead Place', artist: 'Explosions in the Sky', vibe: 'Post-Rock · Cinematic Writing Fuel', note: 'Zero lyrics, huge swelling guitars—feels like the closing montage of an unforgettable indie film.', query: 'Explosions in the Sky The Earth Is Not a Cold Dead Place' },
+    { format: 'Album', title: 'For You', artist: 'Tatsuro Yamashita', vibe: 'City Pop · Golden Hour', note: 'Crisp rhythm guitar, sparkling brass, and unstoppable 1982 summer-drive energy.', query: 'Tatsuro Yamashita For You album' },
+    { format: 'Album', title: 'Waltz for Debby', artist: 'Bill Evans Trio', vibe: 'Piano Jazz · Coffeehouse Rain', note: 'Recorded live at the Village Vanguard—glasses clinking softly behind luminous piano chords.', query: 'Bill Evans Waltz for Debby' },
+    { format: 'Album', title: 'Head Hunters', artist: 'Herbie Hancock', vibe: 'Jazz-Funk · Infectious Synth Groove', note: 'Rubbery basslines and playful clavinet riffs that bridge classic jazz and hip-hop sampling.', query: 'Herbie Hancock Head Hunters' },
+    { format: 'Album', title: 'Is This It', artist: 'The Strokes', vibe: 'Indie Garage Rock · Effortless Cool', note: 'Tight interlocking guitars and zero wasted seconds—36 minutes of pure New York momentum.', query: 'The Strokes Is This It' },
+    { format: 'Album', title: 'AM', artist: 'Arctic Monkeys', vibe: 'Indie Rock · Midnight Swagger', note: 'Heavy hip-hop-inspired drums, slick guitar riffs, and late-night storytelling.', query: 'Arctic Monkeys AM album' },
+    { format: 'Album', title: 'Bloom', artist: 'Beach House', vibe: 'Dream Pop · Starlit Drift', note: 'Velvety organ swells and shimmering slide guitar—like floating over a quiet night city.', query: 'Beach House Bloom album' },
+    { format: 'Album', title: 'Love Deluxe', artist: 'Sade', vibe: 'Smooth Soul / Jazz · Velvet Calm', note: 'Unmatched restraint, smoky vocals, and timeless slow-burn production for unwinding.', query: 'Sade Love Deluxe' },
+    { format: 'Album', title: 'What’s Going On', artist: 'Marvin Gaye', vibe: 'Soul · Seamless Concept Album', note: 'Songs melt directly into one another with lush strings, congas, and urgent empathy.', query: 'Marvin Gaye Whats Going On' },
+    { format: 'Album', title: 'A Son of the Sun', artist: 'Uyama Hiroto', vibe: 'Japanese Jazz-Hop · Warm Saxophone', note: 'Nujabes’ closest collaborator crafting soaring sax melodies over crisp hip-hop percussion.', query: 'Uyama Hiroto A Son of the Sun' },
+    { format: 'Album', title: 'Cross (†)', artist: 'Justice', vibe: 'Electro / French Touch · Gym & Adrenaline', note: 'Crunchy distorted disco-house riffs that hit like a stadium anthem.', query: 'Justice Cross album' },
+    { format: 'Album', title: 'Sinestesia', artist: 'Efek Rumah Kaca', vibe: 'Indonesian Indie Rock · Poetic & Bold', note: 'Color-coded Indonesian alt-rock epic blending lush arrangements with sharp social storytelling.', query: 'Efek Rumah Kaca Sinestesia' },
+    { format: 'Album', title: 'Centralismo', artist: 'Sore', vibe: 'Indonesian Baroque Pop · Retro Cinema', note: 'Nostalgic Jakarta vintage pop-jazz with warm horns and film-score elegance.', query: 'Sore Centralismo album' },
+    { format: 'Album', title: 'Menari Dengan Bayangan', artist: 'Hindia', vibe: 'Indonesian Alt-Pop · Honest & Raw', note: 'Candid modern Jakarta stories wrapped in catchy synths and indie-rock catharsis.', query: 'Hindia Menari Dengan Bayangan' },
+    { format: 'Album', title: 'What Do You Really Know?', artist: 'Reality Club', vibe: 'Indonesian Indie Rock · Cinematic Hooks', note: 'Playful, theatrical indie rock from Jakarta full of sharp guitar riffs and late-night charm.', query: 'Reality Club What Do You Really Know' },
+
+    // --- SINGLES / TRACKS ---
+    { format: 'Single', title: 'Feather', artist: 'Nujabes (feat. Cise Starr & Akin)', vibe: 'Jazz-Hop · Timeless 3-Min Uplift', note: 'Weightless piano loop and poetic verses—an instant mood reset whenever your head feels cluttered.', query: 'Nujabes Feather' },
+    { format: 'Single', title: 'Something About Us', artist: 'Daft Punk', vibe: 'French Touch · Midnight Slow-Burn', note: 'Minimalist bassline, warm vocoder, and aching restraint—one of the most romantic electronic tracks ever cut.', query: 'Daft Punk Something About Us' },
+    { format: 'Single', title: 'Redbone', artist: 'Childish Gambino', vibe: 'Psychedelic Funk · Late-Night Groove', note: 'Swirling falsetto and elastic funk bass recorded with zero pitch-correction tricks—pure analog hypnosis.', query: 'Childish Gambino Redbone' },
+    { format: 'Single', title: 'Nights', artist: 'Frank Ocean', vibe: 'Alt R&B · Iconic Beat Switch', note: 'Splits clean down the exact midpoint—shifting from restless daytime hustle into dreamy 3 a.m. calm.', query: 'Frank Ocean Nights' },
+    { format: 'Single', title: 'Plastic Love', artist: 'Mariya Takeuchi', vibe: 'Japanese City Pop · 1984 Icon', note: 'Produced by Tatsuro Yamashita—crisp bass slaps, neon Tokyo strings, and an unforgettable bittersweet chorus.', query: 'Mariya Takeuchi Plastic Love' },
+    { format: 'Single', title: 'Stay With Me (Mayonaka no Door)', artist: 'Miki Matsubara', vibe: 'City Pop · Neon Nostalgia', note: 'Recorded when she was just 19—sparkling electric piano and city-lights nostalgia in four pure minutes.', query: 'Miki Matsubara Stay With Me' },
+    { format: 'Single', title: 'Midnight Pretenders', artist: 'Tomoko Aran', vibe: 'Japanese Synth-Funk · Night Drive', note: 'Velvet 1983 synth pads and silky guitars—later sampled by The Weeknd, still unbeatable in the original.', query: 'Tomoko Aran Midnight Pretenders' },
+    { format: 'Single', title: 'Let It Happen', artist: 'Tame Impala', vibe: 'Psychedelic Electronic · 7-Min Journey', note: 'Turns a deliberate CD-skipping loop into a euphoric wall-of-sound release—made for headphones.', query: 'Tame Impala Let It Happen' },
+    { format: 'Single', title: 'Feel Good Inc.', artist: 'Gorillaz', vibe: 'Alt Hip-Hop · Infectious Bassline', note: 'Gritty bass riff crashing straight into an acoustic windmill chorus—genre-blending pop genius.', query: 'Gorillaz Feel Good Inc' },
+    { format: 'Single', title: 'Weird Fishes / Arpeggi', artist: 'Radiohead', vibe: 'Art Rock · Interlocking Guitars', note: 'Three interwoven guitar arpeggios and relentless motorik drums building into a breathtaking quiet drop.', query: 'Radiohead Weird Fishes Arpeggi' },
+    { format: 'Single', title: 'Dreams', artist: 'Fleetwood Mac', vibe: 'Soft Rock · Effortless Groove', note: 'Built on basically two alternating chords and the smoothest drum-and-bass pocket in rock history.', query: 'Fleetwood Mac Dreams' },
+    { format: 'Single', title: 'September', artist: 'Earth, Wind & Fire', vibe: 'Disco-Funk · Instant Dopamine', note: 'Explosive horns and joyful call-and-response—scientifically impossible to hear without tapping your foot.', query: 'Earth Wind and Fire September' },
+    { format: 'Single', title: 'Sir Duke', artist: 'Stevie Wonder', vibe: 'Soul / Brass · Pure Sunshine', note: 'A joyous tribute to jazz legends featuring one of the most exhilarating horn unisons ever recorded.', query: 'Stevie Wonder Sir Duke' },
+    { format: 'Single', title: 'Time Moves Slow', artist: 'BADBADNOTGOOD (feat. Samuel T. Herring)', vibe: 'Jazz-Soul · Rainy-Window Classic', note: 'Slow-swaying organ, brushed snares, and raw crooning for moody evenings and quiet reflection.', query: 'BADBADNOTGOOD Time Moves Slow' },
+    { format: 'Single', title: 'Maria También', artist: 'Khruangbin', vibe: 'Psychedelic Funk · Driving Guitar', note: 'Middle-Eastern-tinged guitar melodies locking onto a tight pocket groove—effortless cool.', query: 'Khruangbin Maria Tambien' },
+    { format: 'Single', title: 'Resonance', artist: 'HOME', vibe: 'Synthwave · Retro Warmth', note: 'Sun-faded analog synth chords that feel like watching 1980s twilight through a CRT screen.', query: 'HOME Resonance synthwave' },
+    { format: 'Single', title: 'Rapp Snitch Knishes', artist: 'MF DOOM (feat. Mr. Fantastik)', vibe: 'Hip-Hop · Iconic Guitar Sample', note: 'A slick David Matthews guitar riff flipped into hip-hop’s sharpest, funniest cautionary tale.', query: 'MF DOOM Rapp Snitch Knishes' },
+    { format: 'Single', title: '93 ’Til Infinity', artist: 'Souls of Mischief', vibe: 'Golden-Era Hip-Hop · Breezy Classic', note: 'Floating Billy Cobham electric piano sample and laid-back Oakland flows that never age a day.', query: 'Souls of Mischief 93 Til Infinity' },
+    { format: 'Single', title: 'N.Y. State of Mind', artist: 'Nas', vibe: 'East Coast Hip-Hop · Cinematic Piano', note: 'DJ Premier’s ominous piano loop paired with one of the sharpest vivid-imagery opening verses ever written.', query: 'Nas NY State of Mind' },
+    { format: 'Single', title: 'Tank!', artist: 'Seatbelts', vibe: 'Big-Band Bebop · Instant Adrenaline', note: '“3, 2, 1, let’s jam!”—upright bass, fiery bongos, and blistering alto sax fireworks.', query: 'Seatbelts Tank Cowboy Bebop' },
+    { format: 'Single', title: 'One Summer’s Day', artist: 'Joe Hisaishi', vibe: 'Solo Piano · Instant Calm', note: 'Opens Spirited Away with a handful of luminous, unexpected jazz-tinted chords that melt stress immediately.', query: 'Joe Hisaishi One Summers Day' },
+    { format: 'Single', title: 'Aruarian Dance', artist: 'Nujabes', vibe: 'Lo-Fi Jazz-Hop · Rainy Study Loop', note: 'Acoustic Brazilian guitar sample over warm dusty drums—arguably the DNA of modern lo-fi study beats.', query: 'Nujabes Aruarian Dance' },
+    { format: 'Single', title: 'Space Song', artist: 'Beach House', vibe: 'Dream Pop · Floating Late-Night', note: 'Sighing slide guitar and hypnotic drum machine built for staring out bus windows at night.', query: 'Beach House Space Song' },
+    { format: 'Single', title: 'Do I Wanna Know?', artist: 'Arctic Monkeys', vibe: 'Indie Rock · Heavy Riff', note: 'Stomping bass drum and an unmistakable slinky guitar hook—pure midnight confidence.', query: 'Arctic Monkeys Do I Wanna Know' },
+    { format: 'Single', title: 'Reptilia', artist: 'The Strokes', vibe: 'Garage Rock · Pure Momentum', note: 'Staccato bassline exploding into dual-guitar fireworks—zero filler, maximum energy.', query: 'The Strokes Reptilia' },
+    { format: 'Single', title: 'Everlong', artist: 'Foo Fighters', vibe: 'Alt Rock · Cathartic Energy', note: 'Driving drop-D strumming and whispered bridge rising into one of rock’s most electric choruses.', query: 'Foo Fighters Everlong' },
+    { format: 'Single', title: 'Everything In Its Right Place', artist: 'Radiohead', vibe: 'Electronic Art Rock · Hypnotic', note: 'Warm Prophet-5 electric keyboard chords in 10/4 time—instant creative tunnel vision.', query: 'Radiohead Everything In Its Right Place' },
+    { format: 'Single', title: 'Windowlicker', artist: 'Aphex Twin', vibe: 'IDM / Electronic · Wild Sound Design', note: 'Playful vocal chops mutating into lush synth chords and jaw-dropping drum programming.', query: 'Aphex Twin Windowlicker' },
+    { format: 'Single', title: 'Runaway', artist: 'Kanye West (feat. Pusha T)', vibe: 'Art Rap · Iconic Single-Note Piano', note: 'Starts with one lonely high E note on piano and swells into a dramatic orchestral confession.', query: 'Kanye West Runaway' },
+    { format: 'Single', title: 'Electric Feel', artist: 'MGMT', vibe: 'Indie Synth-Pop · Odd-Meter Groove', note: 'A sneaky 6/4 groove disguised as an effortless psychedelic dancefloor anthem.', query: 'MGMT Electric Feel' },
+    { format: 'Single', title: 'Dan...', artist: 'Sheila on 7', vibe: 'Indonesian Pop-Rock · Timeless Classic', note: 'Crisp acoustic strums and an unforgettable sing-along chorus woven into Indonesian nostalgia.', query: 'Sheila on 7 Dan' },
+    { format: 'Single', title: 'Kangen', artist: 'Dewa 19', vibe: 'Indonesian Classic Rock · Iconic Chorus', note: '1992 Indonesian rock staple with lush keys and one of the most recognizable melodies in the archipelago.', query: 'Dewa 19 Kangen' },
+    { format: 'Single', title: 'Desember', artist: 'Efek Rumah Kaca', vibe: 'Indonesian Indie · Rainy-Day Classic', note: 'Melancholic minor-key shimmer that captures the exact mood of tropical afternoon rain.', query: 'Efek Rumah Kaca Desember' },
+    { format: 'Single', title: 'Evaluasi', artist: 'Hindia', vibe: 'Indonesian Alt-Pop · Night Reflection', note: 'Driving synths and gentle reassurance after a heavy day—quietly motivating without sounding cheesy.', query: 'Hindia Evaluasi' },
+    { format: 'Single', title: 'Alexandra', artist: 'Reality Club', vibe: 'Indonesian Indie Rock · Sharp & Catchy', note: 'Jangly guitars, dramatic storytelling, and an irresistible chorus straight out of Jakarta’s indie scene.', query: 'Reality Club Alexandra' },
+    { format: 'Single', title: 'Kisah Romantis', artist: 'Glenn Fredly', vibe: 'Indonesian Soul-Pop · Warm Groove', note: 'Silky horns, infectious upbeat bounce, and joyful vocal warmth from start to finish.', query: 'Glenn Fredly Kisah Romantis' }
   ];
 
   const MOVIE_RECS = [
@@ -575,7 +614,8 @@
     radarTopic: '',
     radarLang: 'en', // 'en' | 'id'
     radarCache: {}, // key -> { loading, items, error }
-    musicIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(MUSIC_RECS, (m) => [m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, daySeed()) : daySeed() % MUSIC_RECS.length,
+    listenType: S.getNavPref ? S.getNavPref('listenType', 'All') : 'All', // 'All' | 'Album' | 'Single'
+    musicIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(MUSIC_RECS, (m) => [m.format, m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, daySeed()) : daySeed() % MUSIC_RECS.length,
     watchType: S.getNavPref ? S.getNavPref('watchType', 'All') : 'All', // 'All' | 'Movie' | 'Series'
     movieIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(MOVIE_RECS, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, null, (m) => `${m.title} ${m.note}`, daySeed()) : daySeed() % MOVIE_RECS.length,
     factIndex: daySeed() % FUN_FACTS.length,
@@ -1771,7 +1811,10 @@
       loadLiveFeeds(false);
     }
 
-    const music = MUSIC_RECS[feedState.musicIndex % MUSIC_RECS.length];
+    const listenType = ['All', 'Album', 'Single'].includes(feedState.listenType) ? feedState.listenType : 'All';
+    const musicPool = listenType === 'All' ? MUSIC_RECS : MUSIC_RECS.filter((m) => m.format === listenType);
+    const music = musicPool[feedState.musicIndex % musicPool.length] || MUSIC_RECS[0];
+    const isSingle = music.format === 'Single';
     const watchType = ['All', 'Movie', 'Series'].includes(feedState.watchType) ? feedState.watchType : 'All';
     const watchPool = watchType === 'All' ? MOVIE_RECS : MOVIE_RECS.filter((w) => w.format === watchType);
     const movie = watchPool[feedState.movieIndex % watchPool.length] || MOVIE_RECS[0];
@@ -1802,19 +1845,24 @@
           <span class="pill pill-craft">${S.prettyDate()}</span>
         </div>
         <div class="grid-3" style="padding-top:6px;">
-          <!-- Daily Music Recommendation -->
+          <!-- Daily Music Recommendation (Albums & Singles) -->
           <div class="item-card pick-music">
             <span class="washi-tape tape-craft" aria-hidden="true"></span>
-            <div class="item-top">
-              <span class="pill pill-craft">♫ Listen</span>
-              <button class="btn btn-ghost btn-xs" id="btn-roll-music" title="Next music pick (${MUSIC_RECS.length} in deck)">Next ↻</button>
+            <div class="item-top" style="gap:6px;flex-wrap:wrap;">
+              <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+                <span class="pill pill-craft">${isSingle ? '🎵 Single' : '💿 Album'}</span>
+                <button type="button" class="filter-chip ${listenType === 'All' ? 'active' : ''}" data-listen-type="All" style="padding:2px 7px;font-size:10.5px;">All</button>
+                <button type="button" class="filter-chip ${listenType === 'Album' ? 'active' : ''}" data-listen-type="Album" style="padding:2px 7px;font-size:10.5px;">Albums</button>
+                <button type="button" class="filter-chip ${listenType === 'Single' ? 'active' : ''}" data-listen-type="Single" style="padding:2px 7px;font-size:10.5px;">Singles</button>
+              </div>
+              <button class="btn btn-ghost btn-xs" id="btn-roll-music" title="Next music pick (${musicPool.length} in deck)">Next ↻</button>
             </div>
             <div>
               <h3 class="item-title">${esc(music.title)}</h3>
               <div class="text-muted" style="font-size:12.5px;">${esc(music.artist)} · ${esc(music.vibe)}</div>
             </div>
             <p class="item-note">${esc(music.note)}</p>
-            ${T ? T.renderStarsHTML({ key: 'music:' + music.title, kind: 'Music', title: `${music.title} — ${music.artist}`, tags: [music.vibe, music.artist], url: ytMusicUrl }) : ''}
+            ${T ? T.renderStarsHTML({ key: 'music:' + music.title, kind: 'Music', title: `${music.title} — ${music.artist}`, tags: [music.format, music.vibe, music.artist], url: ytMusicUrl }) : ''}
             <div class="item-footer">
               <div style="display:flex;gap:10px;">
                 <a class="ext-link-sm" href="${ytMusicUrl}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
@@ -1823,7 +1871,7 @@
               <div style="display:flex;gap:5px;">
                 ${heartBtnHTML('music:' + music.title, 'btn-heart-music')}
                 <button class="btn btn-ghost btn-xs" id="btn-pin-music" title="Pin to Currently Into (Listening)">📌</button>
-                <button class="btn btn-ghost btn-xs" id="btn-share-music" title="Share album with a friend">📤</button>
+                <button class="btn btn-ghost btn-xs" id="btn-share-music" title="Share ${isSingle ? 'single' : 'album'} with a friend">📤</button>
                 <button class="btn btn-xs" id="btn-spark-music" title="Save music vibe to Creative Studio">→ Spark</button>
               </div>
             </div>
@@ -1931,21 +1979,35 @@
       S.pinCurrentlyInto?.('watching', `${movie.title} (${movie.year})`);
       window.AtelierUI?.toast(`Pinned "${movie.title}" to 🎬 Watching! 📌`);
     });
-    hostEl.querySelector('#btn-share-music')?.addEventListener('click', () => shareSnippet(`♫ Listen: ${music.title} — ${music.artist}`, music.note, ytMusicUrl));
+    hostEl.querySelector('#btn-share-music')?.addEventListener('click', () => shareSnippet(`${isSingle ? '🎵 Listen Single' : '💿 Listen Album'}: ${music.title} — ${music.artist}`, music.note, ytMusicUrl));
     hostEl.querySelector('#btn-share-movie')?.addEventListener('click', () => shareSnippet(`${isSeries ? '📺 Watch Series' : '🎬 Watch'}: ${movie.title} (${movie.year})`, movie.note, lbMovieUrl));
     hostEl.querySelector('#btn-share-fact')?.addEventListener('click', () => shareSnippet('✦ Fun Fact', factText));
 
+    hostEl.querySelectorAll('[data-listen-type]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const nextType = b.dataset.listenType;
+        if (nextType === feedState.listenType) return;
+        feedState.listenType = nextType;
+        if (S.saveNavPref) S.saveNavPref('listenType', nextType);
+        const nextPool = nextType === 'All' ? MUSIC_RECS : MUSIC_RECS.filter((m) => m.format === nextType);
+        feedState.musicIndex = (T && T.pickBestInitialIndex)
+          ? T.pickBestInitialIndex(nextPool, (m) => [m.format, m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, daySeed())
+          : 0;
+        renderDashboardPicksWidget(hostEl);
+      });
+    });
+
     hostEl.querySelector('#btn-roll-music').addEventListener('click', () => {
       feedState.musicIndex = T
-        ? T.pickSmartNextIndex(MUSIC_RECS, feedState.musicIndex, (m) => [m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`)
-        : (feedState.musicIndex + 1) % MUSIC_RECS.length;
+        ? T.pickSmartNextIndex(musicPool, feedState.musicIndex, (m) => [m.format, m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, 'Music:' + listenType)
+        : (feedState.musicIndex + 1) % musicPool.length;
       renderDashboardPicksWidget(hostEl);
     });
 
     hostEl.querySelector('#btn-heart-music').addEventListener('click', () => {
-      const added = S.toggleScrapbook({ key: 'music:' + music.title, kind: 'Music', title: music.title, subtitle: `${music.artist} · ${music.vibe}`, body: music.note, url: ytMusicUrl });
-      if (added) T?.recordSignal?.([music.vibe, music.artist], 1.2);
-      window.AtelierUI.toast(added ? 'Saved album to Scrapbook ♥' : 'Removed from Scrapbook');
+      const added = S.toggleScrapbook({ key: 'music:' + music.title, kind: isSingle ? 'Single' : 'Music', title: music.title, subtitle: `${music.artist} · ${music.vibe}`, body: music.note, url: ytMusicUrl });
+      if (added) T?.recordSignal?.([music.format, music.vibe, music.artist], 1.2);
+      window.AtelierUI.toast(added ? `Saved ${isSingle ? 'single' : 'album'} to Scrapbook ♥` : 'Removed from Scrapbook');
     });
 
     hostEl.querySelector('#btn-spark-music').addEventListener('click', () => {
@@ -2118,7 +2180,8 @@
   function applyPersonalTasteToPicks() {
     if (!T || !T.pickBestInitialIndex) return;
     const d = daySeed();
-    feedState.musicIndex = T.pickBestInitialIndex(MUSIC_RECS, (m) => [m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, d);
+    const activeMusicPool = feedState.listenType === 'All' ? MUSIC_RECS : MUSIC_RECS.filter((m) => m.format === feedState.listenType);
+    feedState.musicIndex = T.pickBestInitialIndex(activeMusicPool, (m) => [m.format, m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, d);
     const activeWatchPool = feedState.watchType === 'All' ? MOVIE_RECS : MOVIE_RECS.filter((w) => w.format === feedState.watchType);
     feedState.movieIndex = T.pickBestInitialIndex(activeWatchPool, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, feedState.watchType === 'All' ? null : feedState.watchType, (m) => `${m.title} ${m.note}`, d);
     feedState.articleIndex = T.pickBestInitialIndex(HISTORY_ARTICLES, (a) => [a.era, a.region], (a) => 'article:' + a.title, 'History Article', (a) => `${a.title} ${a.body}`, d);
