@@ -73,6 +73,7 @@
       const prev = taste.ratings[key];
       if (prev && prev.stars === stars) {
         delete taste.ratings[key];
+        if (activeNoteKey === key) activeNoteKey = null;
       } else {
         taste.ratings[key] = {
           key,
@@ -81,16 +82,36 @@
           title: title || key,
           tags: cleanTags,
           url: url || '',
+          note: prev?.note || '',
           date: S.prettyDate(),
           ts: Date.now()
         };
+        activeNoteKey = key;
       }
     });
+  }
+
+  function setRatingNote(key, noteText) {
+    if (!key) return;
+    activeNoteKey = null;
+    S.mutate(() => {
+      const r = ensureTaste().ratings[key];
+      if (r) {
+        r.note = String(noteText || '').trim();
+        r.ts = Date.now();
+      }
+    });
+  }
+
+  function getRatingEntry(key) {
+    return ensureTaste().ratings[key] || null;
   }
 
   function getRating(key) {
     return ensureTaste().ratings[key]?.stars || 0;
   }
+
+  let activeNoteKey = null;
 
   // Passive signal learning (saves, reads, discussions) without cluttering star ratings
   function recordSignal(tags, weight = 0.7) {
@@ -228,7 +249,7 @@
 
     newsRatings.forEach((r) => {
       const w = starWeight(r.stars);
-      const words = (r.title || '').toLowerCase().split(/[^a-z0-9]+/).filter((x) => x.length >= 4);
+      const words = `${r.title || ''} ${r.note || ''}`.toLowerCase().split(/[^a-z0-9]+/).filter((x) => x.length >= 4);
       let hits = 0;
       words.forEach((wd) => { if (hay.includes(wd)) hits += 1; });
       if (hits >= 1) score += (w * Math.min(2, hits) * 0.65);
@@ -237,17 +258,36 @@
   }
 
   function renderStarsHTML({ key, kind, title, tags = [], url = '' }) {
-    const current = getRating(key);
+    const entry = getRatingEntry(key);
+    const current = entry?.stars || 0;
+    const note = entry?.note || '';
+    const isEditing = current > 0 && activeNoteKey === key;
     const dataPayload = esc(JSON.stringify({ key, kind, title, tags, url }));
     const label = current ? `${current}/5` : 'Rate';
+    const notePlaceholder = current <= 2
+      ? 'Why wasn’t this for you? (optional — helps tune your picks!)'
+      : current === 3
+        ? 'Quick thought or what felt mixed? (optional)'
+        : 'What did you love about it? (optional)';
+
     return `
-      <div class="taste-rate-bar" data-rate-payload="${dataPayload}">
-        <span class="taste-rate-label">${label}</span>
-        <div class="stars">
-          ${[1, 2, 3, 4, 5].map((n) => `
-            <button type="button" class="star-btn ${current >= n ? 'lit' : ''}" data-rate-star="${n}" title="Rate ${n}/5 stars">★</button>
-          `).join('')}
+      <div class="taste-rate-wrap" data-rate-key="${esc(key)}">
+        <div class="taste-rate-bar" data-rate-payload="${dataPayload}">
+          <span class="taste-rate-label">${label}</span>
+          <div class="stars">
+            ${[1, 2, 3, 4, 5].map((n) => `
+              <button type="button" class="star-btn ${current >= n ? 'lit' : ''}" data-rate-star="${n}" title="Rate ${n}/5 stars">★</button>
+            `).join('')}
+          </div>
+          ${current > 0 ? `<button type="button" class="taste-note-toggle" data-edit-note="${esc(key)}" title="${note ? 'Edit your review note' : 'Add a quick note on why'}">${note ? '💬' : '✎'}</button>` : ''}
         </div>
+        ${isEditing ? `
+          <form class="taste-note-form" data-save-note="${esc(key)}">
+            <input class="input taste-note-input" name="note" value="${esc(note)}" placeholder="${esc(notePlaceholder)}" autocomplete="off" />
+            <button type="submit" class="btn btn-primary btn-xs">Save</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-cancel-note="1" title="Skip note">✕</button>
+          </form>
+        ` : (note ? `<div class="taste-note-preview" data-edit-note="${esc(key)}" title="Click to edit note">“${esc(note)}”</div>` : '')}
       </div>
     `;
   }
@@ -266,12 +306,40 @@
             setRating(Object.assign({}, payload, { stars }));
             if (window.AtelierUI) {
               if (prev === stars) window.AtelierUI.toast('Rating cleared');
-              else if (stars >= 4) window.AtelierUI.toast(`Rated ${stars}★ — Got it! Recommending more like this.`);
-              else if (stars <= 2) window.AtelierUI.toast(`Rated ${stars}★ — Noted! Dialing this down for you.`);
-              else window.AtelierUI.toast(`Rated ${stars}★ — Saved to your Taste Profile!`);
+              else if (stars <= 2) window.AtelierUI.toast(`Rated ${stars}★ — Tell me why below (optional) so I tune your picks!`);
+              else if (stars >= 4) window.AtelierUI.toast(`Rated ${stars}★ — Got it! Add a quick note below if you like.`);
+              else window.AtelierUI.toast(`Rated ${stars}★ — Saved!`);
             }
           } catch {}
         });
+      });
+    });
+
+    scopeEl.querySelectorAll('[data-edit-note]').forEach((btn) => {
+      if (btn.dataset.noteBound) return;
+      btn.dataset.noteBound = '1';
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.editNote;
+        activeNoteKey = activeNoteKey === k ? null : k;
+        window.AtelierUI?.refreshCurrentView?.();
+      });
+    });
+
+    scopeEl.querySelectorAll('[data-save-note]').forEach((form) => {
+      if (form.dataset.noteBound) return;
+      form.dataset.noteBound = '1';
+      const inp = form.querySelector('.taste-note-input');
+      if (inp) setTimeout(() => inp.focus(), 20);
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const k = form.dataset.saveNote;
+        const val = (new FormData(form).get('note') || '').trim();
+        setRatingNote(k, val);
+        window.AtelierUI?.toast(val ? 'Review note saved to your Taste Profile! 💬' : 'Note cleared');
+      });
+      form.querySelector('[data-cancel-note]')?.addEventListener('click', () => {
+        activeNoteKey = null;
+        window.AtelierUI?.refreshCurrentView?.();
       });
     });
   }
@@ -283,13 +351,15 @@
     const scores = Object.values(getTagScores(null)).sort((a, b) => b.score - a.score);
     const lovedTags = scores.filter((x) => x.score > 0.5).slice(0, 8).map((x) => x.label);
     const dislikedTags = scores.filter((x) => x.score < -0.5).slice(-5).map((x) => x.label);
-    const topFavorites = ratings.filter((r) => r.stars >= 4).sort((a, b) => b.stars - a.stars || b.ts - a.ts).slice(0, 6).map((r) => `${r.title} (${r.kind}, ${r.stars}★)`);
+    const topFavorites = ratings.filter((r) => r.stars >= 4).sort((a, b) => b.stars - a.stars || b.ts - a.ts).slice(0, 6).map((r) => `${r.title} (${r.kind}, ${r.stars}★${r.note ? ` — "${r.note}"` : ''})`);
+    const lowRatedNotes = ratings.filter((r) => r.stars <= 2).sort((a, b) => b.ts - a.ts).slice(0, 5).map((r) => `${r.title} (${r.stars}★${r.note ? ` — "${r.note}"` : ''})`);
 
     const lines = [];
     if (pickedLabels.length) lines.push(`Selected Interests: ${pickedLabels.join(', ')}`);
     if (lovedTags.length) lines.push(`Strongest Taste Affinities: ${lovedTags.join(', ')}`);
     if (dislikedTags.length) lines.push(`Prefers less of: ${dislikedTags.join(', ')}`);
     if (topFavorites.length) lines.push(`Top rated favorites: ${topFavorites.join('; ')}`);
+    if (lowRatedNotes.length) lines.push(`Didn't click / Avoid: ${lowRatedNotes.join('; ')}`);
     return lines.join('\n');
   }
 

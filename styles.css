@@ -1962,16 +1962,70 @@ input[type="range"] { accent-color: var(--craft); cursor: pointer; }
   .sound-popover { right: 16px; bottom: 132px; }
 }
 
-/* ---------- Taste Star Rating Bar ---------- */
+/* ---------- Taste Star Rating Bar & Post-Star Review Note ---------- */
+.taste-rate-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 100%;
+}
+
 .taste-rate-bar {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 2px 9px;
-  border-radius: 999px;
+  border-radius: 210px 18px 195px 20px / 20px 190px 18px 210px;
   background: var(--bg-elevated);
   border: 1.5px solid var(--border);
   width: fit-content;
+}
+
+.taste-note-toggle {
+  background: none;
+  border: none;
+  padding: 0 2px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-muted);
+  transition: transform 0.14s var(--bounce), color 0.12s ease;
+}
+
+.taste-note-toggle:hover {
+  color: var(--craft);
+  transform: scale(1.18);
+}
+
+.taste-note-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  border: 1.5px dashed var(--craft);
+  animation: fadeSoft 0.15s ease;
+}
+
+.taste-note-input {
+  flex: 1;
+  min-width: 140px;
+  padding: 5px 9px;
+  font-size: 12.5px;
+}
+
+.taste-note-preview {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--text-muted);
+  padding: 3px 9px;
+  border-left: 2.5px solid var(--craft);
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.taste-note-preview:hover {
+  color: var(--text);
 }
 
 .taste-rate-label {
