@@ -114,9 +114,12 @@
     <div class="tag">Personal Issue · ${esc(S.prettyDate())}</div>
     <h1>✦ My Atelier Zine ✦</h1>
     <p class="muted">
-      ${cur.listening ? `♫ Listening: <strong>${esc(cur.listening)}</strong> · ` : ''}
-      ${cur.watching ? `🎬 Watching: <strong>${esc(cur.watching)}</strong> · ` : ''}
-      ${cur.reading ? `📖 Reading: <strong>${esc(cur.reading)}</strong>` : ''}
+      ${[
+        cur.listening ? `♫ Listening: <strong>${esc(cur.listening)}</strong>` : '',
+        cur.watching ? `🎬 Watching: <strong>${esc(cur.watching)}</strong>` : '',
+        cur.reading ? `📖 Reading: <strong>${esc(cur.reading)}</strong>` : '',
+        cur.playing ? `🎮 Playing: <strong>${esc(cur.playing)}</strong>` : ''
+      ].filter(Boolean).join(' · ')}
     </p>
   </header>
 

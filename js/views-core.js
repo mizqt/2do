@@ -207,7 +207,7 @@
     const prCount = (st.sports?.prs || []).length;
     const club = st.sports?.clubSim;
     const photoCount = saved.filter((x) => x.photo).length + (st.sketches || []).length + (st.worldcraft?.foodZine || []).filter((z) => z.photo).length;
-    const summaryText = `My Atelier Postcard (${S.prettyDate()})\n• Currently Into: ${cur.listening || '—'} / ${cur.watching || '—'} / ${cur.reading || '—'}\n• Scrapbook & Photos: ${saved.length} saved (${photoCount} visuals) · ${ratings.length} rated\n• Play & Stories: ${ttrpgTurns} TTRPG moments · Mini-Game Score ${st.worldcraft?.geoScore || 0} · Trivia ${st.triviaSolved || 0}\n• Sports & Body: ${totalMin} min movement · ${prCount} PRs${club && club.matchday ? ` · ${club.name} (${club.w}W-${club.d}D-${club.l}L)` : ''}\n• Studio & Zine: ${(st.projects || []).length} projects · ${(st.sparks || []).length} sparks · ${(st.worldcraft?.foodZine || []).length} food/brew logs`;
+    const summaryText = `My Atelier Postcard (${S.prettyDate()})\n• Currently Into: ♫ ${cur.listening || '—'} · 🎬 ${cur.watching || '—'} · 📖 ${cur.reading || '—'} · 🎮 ${cur.playing || '—'}\n• Scrapbook & Photos: ${saved.length} saved (${photoCount} visuals) · ${ratings.length} rated\n• Play & Stories: ${ttrpgTurns} TTRPG moments · Mini-Game Score ${st.worldcraft?.geoScore || 0} · Trivia ${st.triviaSolved || 0}\n• Sports & Body: ${totalMin} min movement · ${prCount} PRs${club && club.matchday ? ` · ${club.name} (${club.w}W-${club.d}D-${club.l}L)` : ''}\n• Studio & Zine: ${(st.projects || []).length} projects · ${(st.sparks || []).length} sparks · ${(st.worldcraft?.foodZine || []).length} food/brew logs`;
 
     hostEl.innerHTML = `
       <div class="week-postcard">
@@ -226,6 +226,7 @@
             <div style="font-size:13px;">♫ ${esc(cur.listening || '—')}</div>
             <div style="font-size:13px;">🎬 ${esc(cur.watching || '—')}</div>
             <div style="font-size:13px;">📖 ${esc(cur.reading || '—')}</div>
+            <div style="font-size:13px;">🎮 ${esc(cur.playing || '—')}</div>
           </div>
           <div class="vibe-slot">
             <span class="pill pill-mind">🎲 Play &amp; Curiosity</span>

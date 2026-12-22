@@ -1540,11 +1540,12 @@
       container.querySelector('#form-add-deck').addEventListener('submit', (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
+        const gameName = fd.get('game').trim();
         S.mutate((s) => {
           if (!s.gameDecks) s.gameDecks = [];
           s.gameDecks.unshift({
             id: S.uid('gd'),
-            game: fd.get('game').trim(),
+            game: gameName,
             buildTitle: fd.get('buildTitle').trim(),
             classInfo: fd.get('classInfo').trim(),
             buildUrl: fd.get('buildUrl').trim(),
@@ -1552,8 +1553,12 @@
             bossTips: '',
             checklist: []
           });
+          if (gameName) {
+            if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '' };
+            s.currentlyInto.playing = gameName;
+          }
         });
-        window.AtelierUI.toast('Pinned new Game Build Deck!');
+        window.AtelierUI.toast(gameName ? `Created sheet & pinned "${gameName}" to 🎮 Playing! 📌` : 'Pinned new Game Build Deck!');
       });
       return;
     }
@@ -1732,8 +1737,9 @@
           if (!item) return;
           item.status = sel.value;
           if (item.status === 'Active') {
-            if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '' };
+            if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '' };
             if (item.type === 'Movie' || item.type === 'Anime') s.currentlyInto.watching = item.title;
+            else if (item.type === 'Game') s.currentlyInto.playing = item.title;
             else s.currentlyInto.reading = item.title;
             window.AtelierUI.toast(`Pinned "${item.title}" to Currently Into! 📌`);
           } else if (item.status === 'Completed') {
@@ -1788,8 +1794,9 @@
           takeaway: fd.get('takeaway').trim()
         });
         if (status === 'Active') {
-          if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '' };
+          if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '' };
           if (type === 'Movie' || type === 'Anime') s.currentlyInto.watching = title;
+          else if (type === 'Game') s.currentlyInto.playing = title;
           else s.currentlyInto.reading = title;
         }
         s.xp[pillar] += 15;

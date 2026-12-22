@@ -116,8 +116,8 @@
      ------------------------------------------------------- */
   function renderSidebarProfile() {
     const st = S.getState();
-    const cur = st.currentlyInto || { listening: '', watching: '', reading: '' };
-    // Avoid overwriting while user is actively typing inside one of the 3 inputs
+    const cur = st.currentlyInto || { listening: '', watching: '', reading: '', playing: '' };
+    // Avoid overwriting while user is actively typing inside one of the inputs
     if (document.activeElement && els.profile.contains(document.activeElement)) return;
 
     els.profile.innerHTML = `
@@ -132,8 +132,12 @@
           <input class="currently-input" data-cur-key="watching" value="${esc(cur.watching || '')}" placeholder="Watching lately..." />
         </label>
         <label class="currently-row">
-          <span title="Reading or Playing">📖</span>
-          <input class="currently-input" data-cur-key="reading" value="${esc(cur.reading || '')}" placeholder="Reading or playing..." />
+          <span title="Reading">📖</span>
+          <input class="currently-input" data-cur-key="reading" value="${esc(cur.reading || '')}" placeholder="Reading..." />
+        </label>
+        <label class="currently-row">
+          <span title="Playing">🎮</span>
+          <input class="currently-input" data-cur-key="playing" value="${esc(cur.playing || '')}" placeholder="Playing..." />
         </label>
       </div>
     `;
@@ -143,7 +147,7 @@
       inp.addEventListener('change', () => {
         const key = inp.dataset.curKey;
         S.mutate((s) => {
-          if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '' };
+          if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '' };
           s.currentlyInto[key] = inp.value.trim();
         });
       });
@@ -550,8 +554,9 @@
       S.mutate((s) => {
         s.vault.unshift({ id: S.uid('vlt'), type, pillar: pil, title, status, progress: 'Started', rating: 0, takeaway: fd.get('takeaway').trim() });
         if (status === 'Active') {
-          if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '' };
+          if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '' };
           if (type === 'Movie' || type === 'Anime') s.currentlyInto.watching = title;
+          else if (type === 'Game') s.currentlyInto.playing = title;
           else s.currentlyInto.reading = title;
         }
       });

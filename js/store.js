@@ -197,7 +197,8 @@
       currentlyInto: {
         listening: '',
         watching: '',
-        reading: ''
+        reading: '',
+        playing: ''
       },
       scrapbook: [],
       userName: '',
@@ -555,8 +556,8 @@
   }
 
   function pinCurrentlyInto(slot, value) {
-    if (!['listening', 'watching', 'reading'].includes(slot)) return;
-    if (!state.currentlyInto) state.currentlyInto = { listening: '', watching: '', reading: '' };
+    if (!['listening', 'watching', 'reading', 'playing'].includes(slot)) return;
+    if (!state.currentlyInto) state.currentlyInto = { listening: '', watching: '', reading: '', playing: '' };
     state.currentlyInto[slot] = String(value || '').trim();
     notify();
   }
