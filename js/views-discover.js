@@ -612,18 +612,18 @@
     triviaCategory: 'any',
     customFeedItems: {}, // feedId -> items[]
     linkCategory: 'All',
-    newsFilter: 'All',
+    newsFilter: (T && T.hasAnyTasteData && T.hasAnyTasteData()) ? 'For You' : 'All',
     newsSubTab: 'headlines', // 'headlines' | 'radar' | 'trivia' | 'rss' | 'links'
     radarTopic: '',
     radarLang: 'en', // 'en' | 'id'
     radarCache: {}, // key -> { loading, items, error }
-    musicIndex: daySeed() % MUSIC_RECS.length,
-    movieIndex: daySeed() % MOVIE_RECS.length,
+    musicIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(MUSIC_RECS, (m) => [m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, daySeed()) : daySeed() % MUSIC_RECS.length,
+    movieIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(MOVIE_RECS, (m) => [m.genre, m.director], (m) => 'movie:' + m.title, 'Movie', (m) => `${m.title} ${m.note}`, daySeed()) : daySeed() % MOVIE_RECS.length,
     factIndex: daySeed() % FUN_FACTS.length,
     promptIndex: daySeed() % WRITING_PROMPTS.length,
-    articleIndex: daySeed() % HISTORY_ARTICLES.length,
-    nicheIndex: daySeed() % NICHE_FACTS.length,
-    uniqueIndex: daySeed() % UNIQUE_ARTICLES.length,
+    articleIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(HISTORY_ARTICLES, (a) => [a.era, a.region], (a) => 'article:' + a.title, 'History Article', (a) => `${a.title} ${a.body}`, daySeed()) : daySeed() % HISTORY_ARTICLES.length,
+    nicheIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(NICHE_FACTS, (n) => [n.kind], (n) => 'niche:' + n.title, 'Niche Fact', (n) => `${n.title} ${n.fact}`, daySeed()) : daySeed() % NICHE_FACTS.length,
+    uniqueIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(UNIQUE_ARTICLES, (u) => [u.topic, u.source], (u) => 'unique:' + u.title, 'Unique Read', (u) => `${u.title} ${u.body}`, daySeed()) : daySeed() % UNIQUE_ARTICLES.length,
     uniquePool: UNIQUE_ARTICLES.slice(),
     showGeoMap: true,
     remixedPrompt: null,
@@ -1575,7 +1575,10 @@
     container.querySelectorAll('[data-news-read]').forEach((b) => {
       b.addEventListener('click', () => {
         const story = filteredNews[Number(b.dataset.newsRead)];
-        if (story && window.AtelierReader) window.AtelierReader.open(story.url, story.title, story.summary);
+        if (story && window.AtelierReader) {
+          T?.recordSignal?.([story.tag, story.source], 0.7);
+          window.AtelierReader.open(story.url, story.title, story.summary);
+        }
       });
     });
 
@@ -1583,6 +1586,7 @@
       b.addEventListener('click', () => {
         const story = filteredNews[Number(b.dataset.newsTldr)];
         if (story && window.AtelierBubble) {
+          T?.recordSignal?.([story.tag, story.source], 0.7);
           window.AtelierBubble.openWithPrompt(`Give me a crisp 3-bullet TL;DR in plain language for (${story.source}): "${story.title}". Summary: ${story.summary}`);
         }
       });
@@ -1899,13 +1903,14 @@
 
     hostEl.querySelector('#btn-roll-music').addEventListener('click', () => {
       feedState.musicIndex = T
-        ? T.pickSmartNextIndex(MUSIC_RECS, feedState.musicIndex, (m) => [m.vibe, m.artist], (m) => 'music:' + m.title, 'Music')
+        ? T.pickSmartNextIndex(MUSIC_RECS, feedState.musicIndex, (m) => [m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`)
         : (feedState.musicIndex + 1) % MUSIC_RECS.length;
       renderDashboardPicksWidget(hostEl);
     });
 
     hostEl.querySelector('#btn-heart-music').addEventListener('click', () => {
       const added = S.toggleScrapbook({ key: 'music:' + music.title, kind: 'Music', title: music.title, subtitle: `${music.artist} · ${music.vibe}`, body: music.note, url: ytMusicUrl });
+      if (added) T?.recordSignal?.([music.vibe, music.artist], 1.2);
       window.AtelierUI.toast(added ? 'Saved album to Scrapbook ♥' : 'Removed from Scrapbook');
     });
 
@@ -1915,12 +1920,13 @@
 
     hostEl.querySelector('#btn-heart-movie').addEventListener('click', () => {
       const added = S.toggleScrapbook({ key: 'movie:' + movie.title, kind: 'Movie', title: `${movie.title} (${movie.year})`, subtitle: `${movie.director} · ${movie.genre}`, body: movie.note, url: lbMovieUrl });
+      if (added) T?.recordSignal?.([movie.genre, movie.director], 1.2);
       window.AtelierUI.toast(added ? 'Saved movie to Scrapbook ♥' : 'Removed from Scrapbook');
     });
 
     hostEl.querySelector('#btn-roll-movie').addEventListener('click', () => {
       feedState.movieIndex = T
-        ? T.pickSmartNextIndex(MOVIE_RECS, feedState.movieIndex, (m) => [m.genre, m.director], (m) => 'movie:' + m.title, 'Movie')
+        ? T.pickSmartNextIndex(MOVIE_RECS, feedState.movieIndex, (m) => [m.genre, m.director], (m) => 'movie:' + m.title, 'Movie', (m) => `${m.title} ${m.note}`)
         : (feedState.movieIndex + 1) % MOVIE_RECS.length;
       renderDashboardPicksWidget(hostEl);
     });
@@ -2027,6 +2033,20 @@
     }
   }
 
+  function applyPersonalTasteToPicks() {
+    if (!T || !T.pickBestInitialIndex) return;
+    const d = daySeed();
+    feedState.musicIndex = T.pickBestInitialIndex(MUSIC_RECS, (m) => [m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, d);
+    feedState.movieIndex = T.pickBestInitialIndex(MOVIE_RECS, (m) => [m.genre, m.director], (m) => 'movie:' + m.title, 'Movie', (m) => `${m.title} ${m.note}`, d);
+    feedState.articleIndex = T.pickBestInitialIndex(HISTORY_ARTICLES, (a) => [a.era, a.region], (a) => 'article:' + a.title, 'History Article', (a) => `${a.title} ${a.body}`, d);
+    feedState.nicheIndex = T.pickBestInitialIndex(NICHE_FACTS, (n) => [n.kind], (n) => 'niche:' + n.title, 'Niche Fact', (n) => `${n.title} ${n.fact}`, d);
+    const pool = feedState.uniquePool.length ? feedState.uniquePool : UNIQUE_ARTICLES;
+    feedState.uniqueIndex = T.pickBestInitialIndex(pool, (u) => [u.topic, u.source], (u) => 'unique:' + u.title, 'Unique Read', (u) => `${u.title} ${u.body}`, d);
+    if (T.hasAnyTasteData()) feedState.newsFilter = 'For You';
+    feedState.radarTopic = '';
+    if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
+  }
+
   window.AtelierDiscoverView = {
     renderDiscover,
     renderDashboardBriefWidget,
@@ -2034,6 +2054,7 @@
     renderDailyNewsStrip,
     loadLiveFeeds,
     getRandomVibeCombo,
+    applyPersonalTasteToPicks,
     setNewsSubTab: (t) => { feedState.newsSubTab = t; }
   };
 })();

@@ -71,18 +71,19 @@
   function timeGreeting() {
     const hr = new Date().getHours();
     const isId = state && state.lang === 'id';
+    const nick = (state && state.userName) ? `, ${state.userName}` : '';
     if (isId) {
-      if (hr < 5) return 'Dini hari yang tenang';
-      if (hr < 11) return 'Selamat pagi';
-      if (hr < 15) return 'Selamat siang';
-      if (hr < 19) return 'Selamat sore';
-      return 'Selamat malam';
+      if (hr < 5) return `Dini hari yang tenang${nick}`;
+      if (hr < 11) return `Selamat pagi${nick}`;
+      if (hr < 15) return `Selamat siang${nick}`;
+      if (hr < 19) return `Selamat sore${nick}`;
+      return `Selamat malam${nick}`;
     }
-    if (hr < 5) return 'Quiet late night';
-    if (hr < 12) return 'Good morning';
-    if (hr < 17) return 'Good afternoon';
-    if (hr < 21) return 'Good evening';
-    return 'Cozy night';
+    if (hr < 5) return `Quiet late night${nick}`;
+    if (hr < 12) return `Good morning${nick}`;
+    if (hr < 17) return `Good afternoon${nick}`;
+    if (hr < 21) return `Good evening${nick}`;
+    return `Cozy night${nick}`;
   }
 
   function isWeekendNow() {
@@ -199,7 +200,8 @@
         reading: 'Something curious'
       },
       scrapbook: [],
-      taste: { ratings: {} },
+      userName: '',
+      taste: { ratings: {}, interests: [], signals: {}, onboarded: false },
       worldcraft: {
         mapName: 'The Brinehaven Archipelago',
         mapSeed: 4217,

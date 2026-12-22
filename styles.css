@@ -2847,6 +2847,42 @@ body.is-locked .app-shell {
   transform: rotate(-0.8deg);
 }
 
+/* ---------- Per-User Interest Onboarding Stickers ---------- */
+.interest-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.interest-sticker {
+  border: 2px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text);
+  padding: 7px 13px;
+  border-radius: 210px 18px 195px 20px / 20px 190px 18px 210px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 2px 3px 0px var(--ink-shadow);
+  transition: transform 0.16s var(--bounce), background 0.14s ease, border-color 0.14s ease;
+}
+
+.interest-sticker:nth-child(odd) { transform: rotate(-1.1deg); }
+.interest-sticker:nth-child(even) { transform: rotate(0.9deg); }
+
+.interest-sticker:hover {
+  transform: rotate(0deg) translateY(-2px);
+  border-color: var(--craft);
+}
+
+.interest-sticker.is-picked {
+  background: var(--craft);
+  border-color: var(--text);
+  color: #18141e;
+  box-shadow: 4px 4px 0px var(--ink-shadow);
+  transform: rotate(-1.4deg) scale(1.03);
+}
+
 /* ---------- Interactive Back-and-Forth TTRPG GM Stage ---------- */
 .gm-stage-card {
   display: flex;

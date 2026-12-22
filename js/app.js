@@ -513,6 +513,9 @@
   const lockBtn = document.getElementById('btn-passcode-lock');
   if (lockBtn) lockBtn.addEventListener('click', () => { closeTopMenu(); window.AtelierLock?.openSettingsModal?.(); });
 
+  const intBtn = document.getElementById('btn-my-interests');
+  if (intBtn) intBtn.addEventListener('click', () => { closeTopMenu(); window.AtelierTaste?.openInterestPicker?.(false); });
+
   document.getElementById('btn-quick-capture').addEventListener('click', () => openQuickCapture());
   document.getElementById('modal-close').addEventListener('click', closeQuickCapture);
   els.modalBackdrop.addEventListener('click', (e) => {
