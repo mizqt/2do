@@ -587,7 +587,228 @@
   }
 
   const DAILY_PICKS_KEY = 'atelier_daily_picks_v1';
+  const DAILY_WARMUP_KEY = 'atelier_daily_warmup_v1';
   const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+  const WARMUP_GEO = [
+    { answer: 'Petra, Jordan', choices: ['Petra, Jordan', 'Luxor, Egypt', 'Persepolis, Iran', 'Palmyra, Syria'], clues: ['An ancient Nabataean trading capital carved directly into rose-red sandstone cliffs.', 'Entered through a narrow 1.2 km canyon called the Siq.', 'Its most famous façade is Al-Khazneh ("The Treasury").'], fact: 'Petra controlled frankincense and spice caravan routes over 2,000 years ago using ingenious flash-flood dams and cisterns.' },
+    { answer: 'Lake Toba, Indonesia', choices: ['Lake Toba, Indonesia', 'Lake Taal, Philippines', 'Lake Baikal, Russia', 'Crater Lake, USA'], clues: ['The world’s largest volcanic caldera lake, stretching ~100 km long in northern Sumatra.', 'Contains an island inside the lake (Samosir) that has two smaller lakes of its own.', 'Formed by a supereruption roughly 74,000 years ago.'], fact: 'Lake Toba is the ancestral homeland of the Batak people and one of Earth’s largest known Quaternary eruptions.' },
+    { answer: 'Svalbard, Norway', choices: ['Svalbard, Norway', 'Nuuk, Greenland', 'Tromsø, Norway', 'Reykjavik, Iceland'], clues: ['An Arctic archipelago roughly halfway between mainland Norway and the North Pole.', 'Home to the Global Seed Vault buried deep inside permafrost.', 'Outnumbered by polar bears in parts of the islands; midnight sun lasts four months.'], fact: 'The Svalbard Global Seed Vault safeguards over 1.2 million crop seed samples from gene banks worldwide.' },
+    { answer: 'Timbuktu, Mali', choices: ['Timbuktu, Mali', 'Fez, Morocco', 'Khartoum, Sudan', 'Zanzibar, Tanzania'], clues: ['Stood near the southern edge of the Sahara along the great bend of the Niger River.', 'Became a medieval crossroads of trans-Saharan gold and salt caravans.', 'Its Sankore mosques and libraries preserved hundreds of thousands of astronomy, law, and poetry manuscripts.'], fact: 'At its 15th–16th century peak under the Songhai Empire, Timbuktu was one of Africa’s premier centers of scholarship.' },
+    { answer: 'Socotra, Yemen', choices: ['Socotra, Yemen', 'Galápagos, Ecuador', 'Madagascar', 'Jeju Island, South Korea'], clues: ['An isolated Indian Ocean island off the Horn of Africa.', 'More than a third of its plant species grow nowhere else on Earth.', 'Iconic for umbrella-shaped Dragon’s Blood trees that ooze crimson resin.'], fact: 'Socotra’s long geological isolation earned it the nickname “the Galápagos of the Indian Ocean.”' },
+    { answer: 'Kyoto, Japan', choices: ['Kyoto, Japan', 'Nara, Japan', 'Gyeongju, South Korea', 'Luang Prabang, Laos'], clues: ['Served as an imperial capital for over a thousand years until 1868.', 'Home to Fushimi Inari’s thousands of vermilion torii gates and Kinkaku-ji’s golden pavilion.', 'Laid out on a Tang-dynasty-inspired street grid ringed by forested hills.'], fact: 'Kyoto retains over 1,600 Buddhist temples and 400 Shinto shrines, plus centuries-old wooden machiya townhouses.' },
+    { answer: 'Machu Picchu, Peru', choices: ['Machu Picchu, Peru', 'Tikal, Guatemala', 'Chichén Itzá, Mexico', 'Tiwanaku, Bolivia'], clues: ['Perched 2,430 meters high on an Andean mountain ridge above the Urubamba River.', 'Built in the 15th century with dry-stone granite blocks fitted without mortar.', 'Left untouched by Spanish conquistadors and brought to global fame in 1911.'], fact: 'Its mortarless ashlar masonry flexes slightly during Andean earthquakes and settles back into place.' },
+    { answer: 'Cappadocia, Turkey', choices: ['Cappadocia, Turkey', 'Meteora, Greece', 'Wadi Rum, Jordan', 'Bagan, Myanmar'], clues: ['A central Anatolian region famous for conical “fairy chimney” volcanic rock formations.', 'Ancient inhabitants carved entire multi-story underground cities like Derinkuyu into soft tuff stone.', 'Every sunrise fills the sky with dozens of colorful hot-air balloons.'], fact: 'Derinkuyu’s underground tunnels could shelter up to 20,000 people complete with ventilation shafts and rolling stone doors.' },
+    { answer: 'Angkor Wat, Cambodia', choices: ['Angkor Wat, Cambodia', 'Borobudur, Indonesia', 'Bagan, Myanmar', 'Ayutthaya, Thailand'], clues: ['The largest religious monument in the world, surrounded by a vast rectangular moat.', 'Originally built in the early 12th century as a Hindu temple before gradually becoming Buddhist.', 'Its five lotus-bud towers appear on Cambodia’s national flag.'], fact: 'LiDAR scans revealed Angkor was once a sprawling hydraulic metropolis supporting hundreds of thousands of residents.' },
+    { answer: 'Atacama Desert, Chile', choices: ['Atacama Desert, Chile', 'Namib Desert, Namibia', 'Gobi Desert, Mongolia', 'Mojave Desert, USA'], clues: ['Sandwiched between the Andes and the Pacific, making it the driest non-polar desert on Earth.', 'Some weather stations here went decades without recording a single drop of rain.', 'NASA tests Mars rovers on its soil, and giant radio telescopes (ALMA) watch the cosmos from its plateau.'], fact: 'High altitude, zero light pollution, and bone-dry air make the Atacama’s night skies among the clearest on the planet.' },
+    { answer: 'Samarkand, Uzbekistan', choices: ['Samarkand, Uzbekistan', 'Baku, Azerbaijan', 'Isfahan, Iran', 'Kabul, Afghanistan'], clues: ['One of the oldest continuously inhabited cities in Central Asia and a jewel of the Silk Road.', 'Centered around Registan Square, framed by three turquoise-tiled madrasas.', 'Became the dazzling capital of Timur’s empire in the late 14th century.'], fact: 'Ulugh Beg’s 15th-century observatory in Samarkand calculated the length of the sidereal year to within one minute.' },
+    { answer: 'Dubrovnik, Croatia', choices: ['Dubrovnik, Croatia', 'Valletta, Malta', 'Kotor, Montenegro', 'Venice, Italy'], clues: ['A walled limestone port jutting into the Adriatic Sea with terracotta-tiled roofs.', 'Ruled itself for centuries as the maritime Republic of Ragusa, rivaling Venice.', 'Its medieval Stradun boulevard and sea fortifications doubled as King’s Landing on TV.'], fact: 'In 1377, Dubrovnik enacted the world’s earliest known maritime quarantine law (“trentino”) to keep plague at bay.' },
+    { answer: 'Komodo Island, Indonesia', choices: ['Komodo Island, Indonesia', 'Raja Ampat, Indonesia', 'Palawan, Philippines', 'Tasmania, Australia'], clues: ['Part of East Nusa Tenggara’s volcanic Lesser Sunda Islands.', 'Famous for rare pink-tinted beaches formed by microscopic red foraminifera mixed with white coral sand.', 'Native home of the world’s largest living lizard.'], fact: 'Komodo National Park spans three major islands and some of the richest coral reef currents in the Coral Triangle.' },
+    { answer: 'Reykjavik, Iceland', choices: ['Reykjavik, Iceland', 'Oslo, Norway', 'Helsinki, Finland', 'Tórshavn, Faroe Islands'], clues: ['The world’s northernmost capital of a sovereign state.', 'Its name translates roughly to “Smoky Bay,” inspired by steam rising from geothermal hot springs.', 'Almost all of its homes and sidewalks are heated by underground volcanic water.'], fact: 'Iceland’s first permanent Norse settler, Ingólfur Arnarson, founded Reykjavik around 874 CE.' },
+    { answer: 'Zanzibar, Tanzania', choices: ['Zanzibar, Tanzania', 'Mombasa, Kenya', 'Mauritius', 'Muscat, Oman'], clues: ['An East African Indian Ocean archipelago famed historically as the “Spice Islands.”', 'Its UNESCO-listed Stone Town blends Swahili, Arab, Persian, and Indian carved wooden doors.', 'Once the world’s leading producer of cloves and birthplace of Freddie Mercury.'], fact: 'Monsoon trade winds connected Zanzibar to Oman, India, and Southeast Asia for over a millennium.' }
+  ];
+
+  const WARMUP_HISTORY = [
+    { a: { label: 'Oxford University begins teaching', year: '1096' }, b: { label: 'Tenochtitlán (Aztec capital) founded', year: '1325' }, first: 'a', note: 'Oxford was already teaching scholars more than 200 years before the Aztecs founded Tenochtitlán.' },
+    { a: { label: 'Borobudur Temple completed (Java)', year: '~825 CE' }, b: { label: 'Angkor Wat built (Cambodia)', year: '~1150 CE' }, first: 'a', note: 'Borobudur stood in Central Java more than three centuries before Angkor Wat rose in Cambodia.' },
+    { a: { label: 'Gutenberg’s movable-type Printing Press', year: '~1440' }, b: { label: 'Majapahit Empire founded in Java', year: '1293' }, first: 'b', note: 'Raden Wijaya founded Majapahit nearly 150 years before Gutenberg printed his first book in Mainz.' },
+    { a: { label: 'Fax machine patented (Alexander Bain)', year: '1843' }, b: { label: 'Telephone patented (Alexander Graham Bell)', year: '1876' }, first: 'a', note: 'The electric printing telegraph (early fax) beat the telephone by 33 years!' },
+    { a: { label: 'Nintendo founded as a card maker', year: '1889' }, b: { label: 'Wright brothers’ first powered flight', year: '1903' }, first: 'a', note: 'Nintendo started crafting handmade hanafuda playing cards in Kyoto 14 years before the first airplane flew.' },
+    { a: { label: 'University of al-Qarawiyyin founded (Fez)', year: '859 CE' }, b: { label: 'Machu Picchu built in the Andes', year: '~1450' }, first: 'a', note: 'Fatima al-Fihri founded al-Qarawiyyin nearly 600 years before Inca stonemasons built Machu Picchu.' },
+    { a: { label: 'First modern Olympic Games (Athens)', year: '1896' }, b: { label: 'First FIFA World Cup (Uruguay)', year: '1930' }, first: 'a', note: 'The modern Olympics launched 34 years before Uruguay hosted and won the inaugural 1930 World Cup.' },
+    { a: { label: 'Eiffel Tower completed in Paris', year: '1889' }, b: { label: 'Krakatoa’s cataclysmic eruption', year: '1883' }, first: 'b', note: 'Krakatoa erupted six years earlier — its volcanic ash painted vivid crimson sunsets across Europe.' },
+    { a: { label: 'Magna Carta signed in England', year: '1215' }, b: { label: 'Kamakura Shogunate begins in Japan', year: '1192' }, first: 'b', note: 'Minamoto no Yoritomo became Japan’s first shogun 23 years before King John sealed Magna Carta.' },
+    { a: { label: 'First permanent photograph taken', year: '~1826' }, b: { label: 'First steam passenger railway opens', year: '1830' }, first: 'a', note: 'Nicéphore Niépce captured his courtyard view from a window four years before the Liverpool–Manchester rail line.' },
+    { a: { label: 'Apollo 11 Moon landing', year: '1969' }, b: { label: 'Wheeled rolling suitcase patented', year: '1970' }, first: 'a', note: 'Humanity put footprints on the Moon a full year before Bernard Sadow patented rolling luggage!' },
+    { a: { label: 'First transatlantic radio signal', year: '1901' }, b: { label: 'Lumière brothers’ first public cinema show', year: '1895' }, first: 'b', note: 'Paying audiences watched cinema in Paris six years before Marconi received a wireless signal across the Atlantic.' },
+    { a: { label: 'First email sent over ARPANET', year: '1971' }, b: { label: 'First handheld mobile phone call', year: '1973' }, first: 'a', note: 'Ray Tomlinson sent the first networked @ email two years before Martin Cooper placed the first cellphone call.' },
+    { a: { label: 'Stonehenge’s main stone circle built', year: '~2500 BCE' }, b: { label: 'Last woolly mammoths die on Wrangel Island', year: '~2000 BCE' }, first: 'a', note: 'Stonehenge and Egypt’s Great Pyramid were already standing while small populations of woolly mammoths still lived!' },
+    { a: { label: 'First Formula 1 World Championship', year: '1950' }, b: { label: 'First NBA season (as BAA)', year: '1946' }, first: 'b', note: 'The NBA tipped off at Maple Leaf Gardens four years before Silverstone hosted the first F1 championship race.' }
+  ];
+
+  const WARMUP_MODES = ['geo', 'history', 'trivia'];
+
+  function readWarmupState() {
+    const today = S.todayISO();
+    const defaultMode = WARMUP_MODES[localDayNumber() % WARMUP_MODES.length];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(DAILY_WARMUP_KEY) || '{}');
+      if (parsed && parsed.day === today) return parsed;
+    } catch {}
+    return {
+      day: today,
+      activeMode: defaultMode,
+      geo: { cluesShown: 1, chosen: null, correct: false },
+      history: { chosen: null, correct: false },
+      trivia: { chosen: null, correct: false }
+    };
+  }
+
+  function writeWarmupState(stObj) {
+    try { localStorage.setItem(DAILY_WARMUP_KEY, JSON.stringify(stObj)); } catch {}
+  }
+
+  function deterministicOrder(arr, seed) {
+    const out = arr.slice();
+    let s = (seed >>> 0) || 1;
+    for (let i = out.length - 1; i > 0; i--) {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      const j = s % (i + 1);
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+
+  let warmupState = readWarmupState();
+
+  function renderDailyWarmupHTML() {
+    if (warmupState.day !== S.todayISO()) {
+      warmupState = readWarmupState();
+    }
+    const featuredMode = WARMUP_MODES[localDayNumber() % WARMUP_MODES.length];
+    const mode = warmupState.activeMode || featuredMode;
+    const solvedAny = Boolean(warmupState.geo?.chosen || warmupState.history?.chosen || warmupState.trivia?.chosen);
+    const modeCorrect = Boolean(warmupState[mode]?.correct);
+
+    let bodyHTML = '';
+    if (mode === 'geo') {
+      const item = WARMUP_GEO[daySeed(41) % WARMUP_GEO.length];
+      const orderedChoices = deterministicOrder(item.choices, daySeed(97));
+      const shown = Math.min(3, Math.max(1, warmupState.geo.cluesShown || 1));
+      const answered = warmupState.geo.chosen !== null;
+      const visibleClues = answered ? item.clues : item.clues.slice(0, shown);
+      bodyHTML = `
+        <ol class="warmup-clue-list">
+          ${visibleClues.map((c) => `<li>${esc(c)}</li>`).join('')}
+        </ol>
+        ${!answered && shown < 3 ? `
+          <div><button type="button" class="btn btn-ghost btn-xs" id="btn-warmup-clue">+ Reveal Clue ${shown + 1} / 3</button></div>
+        ` : ''}
+        <div class="warmup-choices">
+          ${orderedChoices.map((ch) => {
+            let cls = 'warmup-choice';
+            if (answered) {
+              if (ch === item.answer) cls += ' is-correct';
+              else if (ch === warmupState.geo.chosen) cls += ' is-wrong';
+            }
+            return `<button type="button" class="${cls}" data-warmup-geo="${esc(ch)}" ${answered ? 'disabled' : ''}>${esc(ch)}</button>`;
+          }).join('')}
+        </div>
+        ${answered ? `<div class="text-muted" style="font-size:12.5px;"><strong>${modeCorrect ? '✓ Spot on!' : `Answer: ${esc(item.answer)}.`}</strong> ${esc(item.fact)}</div>` : ''}
+      `;
+    } else if (mode === 'history') {
+      const pair = WARMUP_HISTORY[daySeed(53) % WARMUP_HISTORY.length];
+      const answered = warmupState.history.chosen !== null;
+      const clsFor = (side) => {
+        let c = 'warmup-choice';
+        if (answered) {
+          if (side === pair.first) c += ' is-correct';
+          else if (side === warmupState.history.chosen) c += ' is-wrong';
+        }
+        return c;
+      };
+      bodyHTML = `
+        <div style="font-size:13.5px;font-weight:700;">Which happened FIRST in history?</div>
+        <div class="warmup-choices">
+          <button type="button" class="${clsFor('a')}" data-warmup-hist="a" ${answered ? 'disabled' : ''}>
+            <div>${esc(pair.a.label)}</div>
+            ${answered ? `<div class="mono" style="font-size:12px;margin-top:4px;">${esc(pair.a.year)}</div>` : ''}
+          </button>
+          <button type="button" class="${clsFor('b')}" data-warmup-hist="b" ${answered ? 'disabled' : ''}>
+            <div>${esc(pair.b.label)}</div>
+            ${answered ? `<div class="mono" style="font-size:12px;margin-top:4px;">${esc(pair.b.year)}</div>` : ''}
+          </button>
+        </div>
+        ${answered ? `<div class="text-muted" style="font-size:12.5px;"><strong>${modeCorrect ? '✓ Nailed it!' : 'Close!'}</strong> ${esc(pair.note)}</div>` : ''}
+      `;
+    } else {
+      const q = warmupState.trivia?.snap || feedState.triviaList[daySeed(61) % feedState.triviaList.length] || FALLBACK_TRIVIA[0];
+      const answered = warmupState.trivia.chosen !== null;
+      bodyHTML = `
+        <div style="font-size:14px;font-weight:700;line-height:1.45;">${esc(q.question)}</div>
+        <div class="warmup-choices">
+          ${q.choices.map((ch) => {
+            let cls = 'warmup-choice';
+            if (answered) {
+              if (ch === q.correct) cls += ' is-correct';
+              else if (ch === warmupState.trivia.chosen) cls += ' is-wrong';
+            }
+            return `<button type="button" class="${cls}" data-warmup-trivia="${esc(ch)}" ${answered ? 'disabled' : ''}>${esc(ch)}</button>`;
+          }).join('')}
+        </div>
+        ${answered ? `<div class="text-muted" style="font-size:12.5px;"><strong>${modeCorrect ? '✓ Correct!' : `Answer: ${esc(q.correct)}`}</strong> · ${esc(q.category)}</div>` : ''}
+      `;
+    }
+
+    return `
+      <div class="item-card editorial-strip" style="margin-top:8px;border-top-color:var(--culture);">
+        <div class="item-top" style="align-items:center;flex-wrap:wrap;">
+          <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+            <span class="pill pill-culture">🧩 30-Second Warmup</span>
+            ${solvedAny ? '<span class="pill pill-body">✓ Solved Today</span>' : ''}
+          </div>
+          <div class="filter-bar">
+            <button type="button" class="filter-chip ${mode === 'geo' ? 'active' : ''}" data-warmup-mode="geo" style="padding:2px 8px;font-size:11px;">🌍 Geo${warmupState.geo?.chosen ? ' ✓' : ''}</button>
+            <button type="button" class="filter-chip ${mode === 'history' ? 'active' : ''}" data-warmup-mode="history" style="padding:2px 8px;font-size:11px;">⏳ Timeline${warmupState.history?.chosen ? ' ✓' : ''}</button>
+            <button type="button" class="filter-chip ${mode === 'trivia' ? 'active' : ''}" data-warmup-mode="trivia" style="padding:2px 8px;font-size:11px;">🧠 Trivia${warmupState.trivia?.chosen ? ' ✓' : ''}</button>
+          </div>
+        </div>
+        ${bodyHTML}
+      </div>
+    `;
+  }
+
+  function bindDailyWarmup(hostEl) {
+    hostEl.querySelectorAll('[data-warmup-mode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        warmupState.activeMode = b.dataset.warmupMode;
+        writeWarmupState(warmupState);
+        renderDashboardPicksWidget(hostEl);
+      });
+    });
+    hostEl.querySelector('#btn-warmup-clue')?.addEventListener('click', () => {
+      warmupState.geo.cluesShown = Math.min(3, (warmupState.geo.cluesShown || 1) + 1);
+      writeWarmupState(warmupState);
+      renderDashboardPicksWidget(hostEl);
+    });
+    hostEl.querySelectorAll('[data-warmup-geo]').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (warmupState.geo.chosen !== null) return;
+        const item = WARMUP_GEO[daySeed(41) % WARMUP_GEO.length];
+        const pick = b.dataset.warmupGeo;
+        warmupState.geo.chosen = pick;
+        warmupState.geo.correct = pick === item.answer;
+        writeWarmupState(warmupState);
+        window.AtelierUI?.toast(warmupState.geo.correct ? '🌍 Spot on! Daily Geo solved ✓' : `It was ${item.answer}!`);
+        renderDashboardPicksWidget(hostEl);
+      });
+    });
+    hostEl.querySelectorAll('[data-warmup-hist]').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (warmupState.history.chosen !== null) return;
+        const pair = WARMUP_HISTORY[daySeed(53) % WARMUP_HISTORY.length];
+        const pick = b.dataset.warmupHist;
+        warmupState.history.chosen = pick;
+        warmupState.history.correct = pick === pair.first;
+        writeWarmupState(warmupState);
+        window.AtelierUI?.toast(warmupState.history.correct ? '⏳ Nailed the timeline ✓' : 'Surprising timeline, right?');
+        renderDashboardPicksWidget(hostEl);
+      });
+    });
+    hostEl.querySelectorAll('[data-warmup-trivia]').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (warmupState.trivia.chosen !== null) return;
+        const q = warmupState.trivia?.snap || feedState.triviaList[daySeed(61) % feedState.triviaList.length] || FALLBACK_TRIVIA[0];
+        const pick = b.dataset.warmupTrivia;
+        warmupState.trivia.chosen = pick;
+        warmupState.trivia.correct = pick === q.correct;
+        warmupState.trivia.snap = { question: q.question, choices: q.choices, correct: q.correct, category: q.category };
+        writeWarmupState(warmupState);
+        S.mutate((s) => { s.triviaSolved = (s.triviaSolved || 0) + 1; });
+        window.AtelierUI?.toast(warmupState.trivia.correct ? '🧠 Spot on! Daily Trivia solved ✓' : `Answer: ${q.correct}`);
+      });
+    });
+  }
 
   // Monotonic local calendar day number — advances by strictly +1 every local midnight (zero month/year collisions)
   function localDayNumber() {
@@ -2548,6 +2769,9 @@
           </div>
         </div>
 
+        <!-- Daily 30-Second Brain Warmup (Rotates Every Midnight) -->
+        ${renderDailyWarmupHTML()}
+
         ${activeFriendPick ? `
           <div class="item-card friend-pick-strip" style="margin-top:8px;border-color:var(--mind);">
             <span class="washi-tape tape-mind" aria-hidden="true"></span>
@@ -2963,6 +3187,9 @@
       window.AtelierUI.toast('+20 Craft pts — Saved your writing to Creative Studio!');
     });
 
+    // Bind Daily 30-Second Brain Warmup
+    bindDailyWarmup(hostEl);
+
     // Mount Food Near Me card inside Today's Picks
     if (window.AtelierFoodView) {
       window.AtelierFoodView.renderFoodWidget(hostEl.querySelector('#home-food-host'));
@@ -3024,8 +3251,17 @@
     feedState.customFeedItems = {};
 
     T?.resetAllSeenDecks?.();
+    warmupState = {
+      day: today,
+      activeMode: WARMUP_MODES[localDayNumber() % WARMUP_MODES.length],
+      geo: { cluesShown: 1, chosen: null, correct: false },
+      history: { chosen: null, correct: false },
+      trivia: { chosen: null, correct: false }
+    };
+    writeWarmupState(warmupState);
     computeDailyPicks(prevPicks);
     window.AtelierFoodView?.syncDailyFood?.();
+    window.AtelierModuleViews?.resetSportsScoreCache?.();
     window.AtelierUI?.refreshHeader?.();
 
     loadLiveFeeds(true).then(() => {

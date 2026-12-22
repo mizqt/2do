@@ -12,6 +12,7 @@
     studioMedium: 'All',
     bodyTab: ['sports', 'tactics', 'learn'].includes(S.getNavPref('bodyTab', 'sports')) ? S.getNavPref('bodyTab', 'sports') : 'sports', // 'sports' | 'tactics' | 'learn'
     sportFeedCat: 'Soccer',
+    scoreLeague: S.getNavPref('scoreLeague', 'epl'),
     learnSportIdx: 0,
     vaultTab: S.getNavPref('vaultTab', 'library'), // 'library' | 'guides'
     vaultType: 'All',
@@ -19,6 +20,135 @@
     vaultQuery: '',
     vaultRoulettePick: null
   };
+
+  const SCOREBOARD_LEAGUES = {
+    epl:    { label: '⚽ Premier League',  kind: 'team', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard' },
+    ucl:    { label: '⭐ Champions League', kind: 'team', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard' },
+    laliga: { label: '🇪🇸 La Liga',        kind: 'team', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard' },
+    nba:    { label: '🏀 NBA',             kind: 'team', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard' },
+    ufc:    { label: '🥊 UFC / MMA',       kind: 'mma',  url: 'https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard' },
+    f1:     { label: '🏎️ Formula 1',       kind: 'f1',   url: 'https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard' }
+  };
+  const sportsScoreCache = {};
+
+  function formatLocalKickoff(isoStr) {
+    if (!isoStr) return 'Scheduled';
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return 'Scheduled';
+    return d.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function parseEspnScoreboard(cfg, data) {
+    const events = Array.isArray(data?.events) ? data.events : [];
+    if (cfg.kind === 'mma') {
+      return events.slice(0, 2).map((ev) => {
+        const comps = Array.isArray(ev.competitions) ? ev.competitions : [];
+        const bouts = comps.slice(-6).reverse().map((c, idx) => {
+          const c0 = c.competitors?.[0];
+          const c1 = c.competitors?.[1];
+          const n0 = c0?.athlete?.displayName || c0?.team?.shortDisplayName || 'TBA';
+          const n1 = c1?.athlete?.displayName || c1?.team?.shortDisplayName || 'TBA';
+          const st = c.status?.type?.state || ev.status?.type?.state || 'pre';
+          const det = st === 'in'
+            ? `🔴 LIVE · ${c.status?.type?.shortDetail || 'Live'}`
+            : (st === 'post' ? (c.status?.type?.shortDetail || 'Final') : formatLocalKickoff(c.date || ev.date));
+          return {
+            isMain: idx === 0,
+            weight: c.type?.abbreviation || 'Bout',
+            f1: n0, f1Win: !!c0?.winner,
+            f2: n1, f2Win: !!c1?.winner,
+            state: st,
+            detail: det,
+            searchText: `${n0} ${n1} ${ev.name || ''}`.toLowerCase()
+          };
+        });
+        return { kind: 'mma', eventName: ev.name || 'UFC Event', eventDate: formatLocalKickoff(ev.date), bouts };
+      });
+    }
+    if (cfg.kind === 'f1') {
+      return events.slice(0, 1).map((ev) => {
+        const comps = Array.isArray(ev.competitions) ? ev.competitions : [];
+        const race = comps.find((c) => /race/i.test(c.type?.abbreviation || c.type?.text || '')) || comps[comps.length - 1];
+        const st = race?.status?.type?.state || ev.status?.type?.state || 'pre';
+        const det = st === 'in'
+          ? `🔴 LIVE · ${race?.status?.type?.shortDetail || 'Racing'}`
+          : (st === 'post' ? (race?.status?.type?.shortDetail || 'Final') : formatLocalKickoff(race?.date || ev.date));
+        const drivers = (race?.competitors || [])
+          .slice()
+          .sort((a, b) => (a.order || 99) - (b.order || 99))
+          .slice(0, 6)
+          .map((cm, idx) => ({
+            pos: cm.order || (idx + 1),
+            name: cm.athlete?.displayName || cm.team?.shortDisplayName || 'Driver',
+            winner: !!cm.winner || idx === 0
+          }));
+        return {
+          kind: 'f1',
+          eventName: ev.name || 'Formula 1 Grand Prix',
+          session: race?.type?.abbreviation || 'Race',
+          state: st,
+          detail: det,
+          drivers,
+          searchText: `${ev.name || ''} ${drivers.map((d) => d.name).join(' ')}`.toLowerCase()
+        };
+      });
+    }
+    // Team sports: Soccer & NBA
+    return events.slice(0, 14).map((ev) => {
+      const comp = ev.competitions?.[0];
+      const comps = comp?.competitors || [];
+      const home = comps.find((c) => c.homeAway === 'home') || comps[0] || {};
+      const away = comps.find((c) => c.homeAway === 'away') || comps[1] || {};
+      const hTeam = home.team || {};
+      const aTeam = away.team || {};
+      const st = ev.status?.type?.state || 'pre';
+      const det = st === 'in'
+        ? `🔴 LIVE · ${ev.status?.type?.shortDetail || 'Live'}`
+        : (st === 'post' ? (ev.status?.type?.shortDetail || 'Final') : formatLocalKickoff(ev.date));
+      const hName = hTeam.shortDisplayName || hTeam.displayName || 'Home';
+      const aName = aTeam.shortDisplayName || aTeam.displayName || 'Away';
+      return {
+        kind: 'team',
+        id: ev.id,
+        name: ev.shortName || `${aName} @ ${hName}`,
+        state: st,
+        detail: det,
+        homeName: hName,
+        homeAbbr: hTeam.abbreviation || '',
+        homeScore: st === 'pre' ? '—' : (home.score ?? '0'),
+        homeWin: !!home.winner,
+        awayName: aName,
+        awayAbbr: aTeam.abbreviation || '',
+        awayScore: st === 'pre' ? '—' : (away.score ?? '0'),
+        awayWin: !!away.winner,
+        searchText: `${hName} ${aName} ${hTeam.displayName || ''} ${aTeam.displayName || ''} ${hTeam.abbreviation || ''} ${aTeam.abbreviation || ''}`.toLowerCase()
+      };
+    });
+  }
+
+  async function loadScoreboard(leagueKey, force = false) {
+    const cfg = SCOREBOARD_LEAGUES[leagueKey];
+    if (!cfg) return;
+    if (!force && sportsScoreCache[leagueKey] && !sportsScoreCache[leagueKey].error) return;
+    sportsScoreCache[leagueKey] = { loading: true, items: [] };
+    if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
+    try {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 8500);
+      const res = await fetch(cfg.url, { signal: ctrl.signal });
+      clearTimeout(tid);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      sportsScoreCache[leagueKey] = { loading: false, items: parseEspnScoreboard(cfg, data), updatedAt: Date.now() };
+    } catch {
+      sportsScoreCache[leagueKey] = { loading: false, items: [], error: 'Live scoreboard temporarily unavailable.' };
+    }
+    if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
+  }
+
+  function resetSportsScoreCache() {
+    Object.keys(sportsScoreCache).forEach((k) => delete sportsScoreCache[k]);
+  }
 
   const SPORTS_FEEDS = {
     Soccer:     { label: '⚽ Soccer',     url: 'https://feeds.bbci.co.uk/sport/football/rss.xml' },
@@ -815,11 +945,115 @@
       </div>
     `;
 
-    /* --- TAB B: SPORTS NEWS, TEAMS FOLLOWED & MATCHDAY LOG --- */
+    /* --- TAB A: LIVE SCORES, SPORTS NEWS, TEAMS FOLLOWED & MATCHDAY LOG --- */
     if (filters.bodyTab === 'sports') {
       const cat = filters.sportFeedCat;
       if (!sportsFeedCache[cat]) loadSportsFeed(cat);
       const feedSlot = sportsFeedCache[cat] || { loading: true, items: [] };
+
+      const lg = SCOREBOARD_LEAGUES[filters.scoreLeague] ? filters.scoreLeague : 'epl';
+      if (!sportsScoreCache[lg]) loadScoreboard(lg);
+      const scoreSlot = sportsScoreCache[lg] || { loading: true, items: [] };
+
+      const followedTerms = (sp.following || [])
+        .map((f) => String(f.name || '').trim().toLowerCase())
+        .filter((s) => s.length >= 3);
+      const matchesFollowed = (hay) => followedTerms.some((term) => hay.includes(term));
+
+      let scoresHTML = '';
+      if (scoreSlot.loading) {
+        scoresHTML = '<div class="empty-state">Loading live scores &amp; fixtures…</div>';
+      } else if (!scoreSlot.items?.length) {
+        scoresHTML = `<div class="empty-state">${esc(scoreSlot.error || 'No matches scheduled in this window right now.')}</div>`;
+      } else if (SCOREBOARD_LEAGUES[lg].kind === 'mma') {
+        scoresHTML = scoreSlot.items.map((ev) => `
+          <div style="margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <strong style="font-size:15px;">🥊 ${esc(ev.eventName)}</strong>
+              <span class="text-muted" style="font-size:12px;">${esc(ev.eventDate)}</span>
+            </div>
+            <div class="grid-2" style="gap:10px;">
+              ${ev.bouts.map((b, bi) => {
+                const isFav = matchesFollowed(b.searchText);
+                return `
+                  <div class="score-row ${isFav ? 'is-followed' : ''} ${b.state === 'in' ? 'is-live' : ''}">
+                    <div class="score-row-top">
+                      <span class="pill ${b.isMain ? 'pill-craft' : 'pill-culture'}" style="font-size:10.5px;">${b.isMain ? 'Main Event' : esc(b.weight)}</span>
+                      <div style="display:flex;gap:5px;align-items:center;">
+                        ${isFav ? '<span class="pill pill-body" style="font-size:10px;">★ Following</span>' : ''}
+                        <span class="text-muted" style="font-size:11.5px;">${esc(b.detail)}</span>
+                      </div>
+                    </div>
+                    <div class="score-teams-mma">
+                      <span class="${b.f1Win ? 'score-winner' : ''}">${esc(b.f1)}${b.f1Win ? ' ✓' : ''}</span>
+                      <span class="text-muted" style="font-size:11px;font-weight:700;">vs</span>
+                      <span class="${b.f2Win ? 'score-winner' : ''}">${esc(b.f2)}${b.f2Win ? ' ✓' : ''}</span>
+                    </div>
+                    <div style="display:flex;justify-content:flex-end;margin-top:4px;">
+                      <button type="button" class="btn btn-ghost btn-xs" data-score-discuss="${esc(`${b.f1} vs ${b.f2} (${ev.eventName})`)}">💬 Break Down</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `).join('');
+      } else if (SCOREBOARD_LEAGUES[lg].kind === 'f1') {
+        scoresHTML = scoreSlot.items.map((ev) => `
+          <div class="score-row ${ev.state === 'in' ? 'is-live' : ''}">
+            <div class="score-row-top" style="margin-bottom:8px;">
+              <div>
+                <strong style="font-size:15.5px;">🏎️ ${esc(ev.eventName)}</strong>
+                <span class="pill pill-craft" style="margin-left:6px;font-size:10.5px;">${esc(ev.session)}</span>
+              </div>
+              <span class="text-muted" style="font-size:12px;">${esc(ev.detail)}</span>
+            </div>
+            <div class="grid-2" style="gap:6px 18px;">
+              ${ev.drivers.map((d) => {
+                const isFav = matchesFollowed(d.name.toLowerCase());
+                return `
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);font-size:13px;">
+                    <span><strong class="mono" style="color:var(--craft);margin-right:8px;">P${d.pos}</strong><span class="${d.pos === 1 && ev.state === 'post' ? 'score-winner' : ''}">${esc(d.name)}</span></span>
+                    ${isFav ? '<span class="pill pill-body" style="font-size:10px;">★</span>' : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+              <button type="button" class="btn btn-ghost btn-xs" data-score-discuss="${esc(ev.eventName + ' F1 race strategy and result')}">💬 Discuss Strategy</button>
+            </div>
+          </div>
+        `).join('');
+      } else {
+        const stateOrder = { in: 0, pre: 1, post: 2 };
+        const sortedMatches = scoreSlot.items
+          .map((m) => Object.assign({}, m, { isFav: matchesFollowed(m.searchText) }))
+          .sort((a, b) => (Number(b.isFav) - Number(a.isFav)) || ((stateOrder[a.state] ?? 2) - (stateOrder[b.state] ?? 2)));
+
+        scoresHTML = `
+          <div class="grid-2" style="gap:10px;">
+            ${sortedMatches.map((m) => `
+              <div class="score-row ${m.isFav ? 'is-followed' : ''} ${m.state === 'in' ? 'is-live' : ''}">
+                <div class="score-row-top">
+                  <span class="text-muted" style="font-size:11.5px;font-weight:700;${m.state === 'in' ? 'color:var(--danger);' : ''}">${esc(m.detail)}</span>
+                  <div style="display:flex;gap:5px;align-items:center;">
+                    ${m.isFav ? '<span class="pill pill-body" style="font-size:10px;">★ Following</span>' : ''}
+                    <button type="button" class="btn btn-ghost btn-xs" data-score-discuss="${esc(`${m.homeName} vs ${m.awayName} (${m.detail})`)}">💬</button>
+                  </div>
+                </div>
+                <div class="score-line ${m.homeWin ? 'score-winner' : ''}">
+                  <span>${esc(m.homeName)}</span>
+                  <span class="mono score-num">${esc(m.homeScore)}</span>
+                </div>
+                <div class="score-line ${m.awayWin ? 'score-winner' : ''}">
+                  <span>${esc(m.awayName)}</span>
+                  <span class="mono score-num">${esc(m.awayScore)}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
 
       const feedHTML = feedSlot.loading
         ? '<div class="empty-state">Loading live headlines…</div>'
@@ -838,6 +1072,19 @@
 
       container.innerHTML = `
         ${bodyTabsHTML}
+
+        <section class="card" style="border-color:var(--craft);">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <h2 class="card-title">🏟️ Live Scores &amp; Fixtures</h2>
+            <div class="filter-bar">
+              ${Object.entries(SCOREBOARD_LEAGUES).map(([k, v]) => `
+                <button type="button" class="filter-chip ${lg === k ? 'active' : ''}" data-score-lg="${k}">${v.label}</button>
+              `).join('')}
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-score-refresh" title="Refresh live scores">↻</button>
+            </div>
+          </div>
+          ${scoresHTML}
+        </section>
 
         <section class="card" style="border-color:var(--body);">
           <div class="card-header" style="flex-wrap:wrap;">
@@ -911,6 +1158,17 @@
       `;
 
       container.querySelectorAll('[data-body-tab]').forEach((b) => b.addEventListener('click', () => { filters.bodyTab = b.dataset.bodyTab; S.saveNavPref('bodyTab', filters.bodyTab); renderBody(container); }));
+      container.querySelectorAll('[data-score-lg]').forEach((b) => b.addEventListener('click', () => {
+        filters.scoreLeague = b.dataset.scoreLg;
+        S.saveNavPref('scoreLeague', filters.scoreLeague);
+        renderBody(container);
+      }));
+      container.querySelector('#btn-score-refresh')?.addEventListener('click', () => loadScoreboard(lg, true));
+      container.querySelectorAll('[data-score-discuss]').forEach((b) => {
+        b.addEventListener('click', () => {
+          window.AtelierBubble?.openWithPrompt(`Break down this matchup: ${b.dataset.scoreDiscuss}. Key tactics, players/fighters to watch, and storylines.`);
+        });
+      });
       container.querySelectorAll('[data-sp-cat]').forEach((b) => b.addEventListener('click', () => { filters.sportFeedCat = b.dataset.spCat; renderBody(container); }));
       container.querySelector('#btn-sp-refresh').addEventListener('click', () => loadSportsFeed(cat));
       container.querySelectorAll('[data-sp-read]').forEach((b) => {
@@ -1795,6 +2053,7 @@
     renderVault,
     renderFinance,
     openVaultTab: (tab) => { filters.vaultTab = tab; },
-    openBodyTab: (tab) => { filters.bodyTab = ['sports', 'tactics', 'learn'].includes(tab) ? tab : 'sports'; }
+    openBodyTab: (tab) => { filters.bodyTab = ['sports', 'tactics', 'learn'].includes(tab) ? tab : 'sports'; },
+    resetSportsScoreCache
   };
 })();

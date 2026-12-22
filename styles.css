@@ -3335,3 +3335,118 @@ body.is-locked .app-shell {
 .is-bookmarked {
   color: var(--craft) !important;
 }
+
+/* ---------- Live Sports Scoreboard (Flat Editorial Rows) ---------- */
+.score-row {
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.score-row.is-followed {
+  border-top-color: var(--body);
+  border-color: var(--body);
+}
+
+.score-row.is-live {
+  border-top-color: var(--danger);
+}
+
+.score-row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.score-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.score-num {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.score-winner {
+  color: var(--body);
+  font-weight: 800;
+}
+
+.score-teams-mma {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+/* ---------- Daily 30-Second Brain Warmup ---------- */
+.warmup-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.warmup-choice {
+  text-align: left;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.warmup-choice:hover:not(:disabled) {
+  border-color: var(--craft);
+  background: var(--bg-subtle);
+}
+
+.warmup-choice.is-correct {
+  border-color: var(--body);
+  background: var(--body-soft);
+  color: var(--body);
+}
+
+.warmup-choice.is-wrong {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.warmup-clue-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+@media (max-width: 640px) {
+  .warmup-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

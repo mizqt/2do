@@ -501,9 +501,11 @@
     const ch = camp.character;
     const recent = (camp.gmChat || []).slice(-8).map((m) => `${m.role === 'player' ? 'PLAYER' : 'GM'}: ${m.text}`).join('\n');
     const clocksDesc = (camp.clocks || []).map((c) => `${c.label} (${c.filled}/${c.segments})`).join(', ');
+    const codexNpcs = (camp.codex?.npcs || []).slice(0, 8).map((n) => `${n.name} [${n.status || 'Neutral'}]${n.note ? ': ' + n.note : ''}`).join('; ');
+    const codexLocs = (camp.codex?.locations || []).slice(0, 6).map((l) => `${l.name}${l.note ? ' (' + l.note + ')' : ''}`).join('; ');
     const sysPrompt = `You are a vivid, fun, interactive Solo TTRPG Game Master running a "${camp.genre}" campaign titled "${camp.title}".
 Hero: ${ch.name} (${ch.role}) | Hook: ${ch.hook} | HP ${ch.hp}/${ch.maxHp}, Resolve ${ch.resolve}/${ch.maxResolve}, Coin ${ch.gold}.
-Stats: ${JSON.stringify(ch.stats)}. Pack: ${(ch.inventory || []).join(', ')}. Clocks: ${clocksDesc}.
+Stats: ${JSON.stringify(ch.stats)}. Pack: ${(ch.inventory || []).join(', ')}. Clocks: ${clocksDesc}.${codexNpcs ? `\nKnown NPCs: ${codexNpcs}.` : ''}${codexLocs ? `\nKnown Locations: ${codexLocs}.` : ''}${camp.codex?.notes ? `\nStory Notes: ${camp.codex.notes.slice(0, 260)}` : ''}
 Match the player's language (English or Bahasa Indonesia).
 Keep narration punchy (2-4 immersive sentences), reactive to their exact action and dice roll.
 Return STRICT JSON ONLY with this shape:
@@ -602,6 +604,11 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
         { id: S.uid('clk'), label: 'Main Mystery', segments: 6, filled: 0, tone: 'mind' },
         { id: S.uid('clk'), label: 'Rising Danger', segments: 4, filled: 0, tone: 'culture' }
       ],
+      codex: {
+        npcs: [],
+        locations: [],
+        notes: ''
+      },
       combat: {
         turnIdx: 0,
         round: 1,
@@ -661,9 +668,132 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
     const active = st.ttrpg.campaigns.find((c) => c.id === st.ttrpg.activeCampaignId) || st.ttrpg.campaigns[0];
     st.ttrpg.activeCampaignId = active.id;
     if (!active.clocks) active.clocks = [];
+    if (!active.codex) active.codex = { npcs: [], locations: [], notes: '' };
+    if (!Array.isArray(active.codex.npcs)) active.codex.npcs = [];
+    if (!Array.isArray(active.codex.locations)) active.codex.locations = [];
+    if (typeof active.codex.notes !== 'string') active.codex.notes = '';
+    // One-way helper migration so legacy character.npcs entries appear in Story Codex automatically
+    if (!active.codex.npcs.length && Array.isArray(active.character?.npcs) && active.character.npcs.length) {
+      active.codex.npcs = active.character.npcs.map((raw) => {
+        const parts = String(raw || '').split(/\s+—\s+|\s+-\s+/);
+        return { id: S.uid('npc'), name: (parts[0] || raw).trim(), status: 'Neutral', note: (parts.slice(1).join(' — ') || '').trim() };
+      });
+    }
     if (!active.combat) active.combat = { turnIdx: 0, round: 1, combatants: [] };
     if (!Array.isArray(active.gmChat) || !active.gmChat.length) active.gmChat = createOpeningGmChat(active);
     return { root: st.ttrpg, camp: active };
+  }
+
+  function buildChronicleMarkdown(camp) {
+    const ch = camp.character || {};
+    const codex = camp.codex || { npcs: [], locations: [], notes: '' };
+    const lines = [
+      `# ${camp.title || 'Solo TTRPG Chronicle'}`,
+      `> **Genre:** ${camp.genre || 'Fantasy'} · **Hero:** ${ch.name || 'Traveler'} (${ch.role || 'Adventurer'})`,
+      ch.hook ? `> **Drive:** ${ch.hook}` : '',
+      '',
+      `## Character Sheet`,
+      `- **Vitals:** HP ${ch.hp ?? 12}/${ch.maxHp ?? 12} · Resolve ${ch.resolve ?? 6}/${ch.maxResolve ?? 6} · Coin ${ch.gold ?? 0}`,
+      `- **Stats:** ${Object.entries(ch.stats || {}).map(([k, v]) => `${k} ${v >= 0 ? '+' : ''}${v}`).join(' · ')}`,
+      `- **Inventory:** ${(ch.inventory || []).length ? ch.inventory.join(', ') : 'Empty'}`,
+      ''
+    ];
+    if ((camp.clocks || []).length) {
+      lines.push('## Progress Clocks');
+      camp.clocks.forEach((ck) => {
+        const bar = '█'.repeat(ck.filled) + '░'.repeat(Math.max(0, ck.segments - ck.filled));
+        lines.push(`- **${ck.label}** \`[${bar}]\` ${ck.filled}/${ck.segments}`);
+      });
+      lines.push('');
+    }
+    if ((codex.npcs || []).length || (codex.locations || []).length || codex.notes) {
+      lines.push('## Story Codex');
+      if ((codex.npcs || []).length) {
+        lines.push('### NPCs & Allies');
+        codex.npcs.forEach((n) => lines.push(`- **${n.name}** (${n.status || 'Neutral'})${n.note ? ` — ${n.note}` : ''}`));
+        lines.push('');
+      }
+      if ((codex.locations || []).length) {
+        lines.push('### Locations');
+        codex.locations.forEach((l) => lines.push(`- **${l.name}** [${l.tag || 'Place'}]${l.note ? ` — ${l.note}` : ''}`));
+        lines.push('');
+      }
+      if (codex.notes && codex.notes.trim()) {
+        lines.push('### Notes & Threads', codex.notes.trim(), '');
+      }
+    }
+    if ((camp.gmChat || []).length) {
+      lines.push('## Interactive GM Story Log');
+      camp.gmChat.forEach((m) => {
+        if (m.role === 'player') lines.push(`**${ch.name || 'Player'}:** ${m.text}`);
+        else if (m.role === 'roll') lines.push(`*🎲 ${m.text}*`);
+        else lines.push(`**GM${m.badge ? ` (${m.badge})` : ''}:** ${m.text}`);
+        lines.push('');
+      });
+    }
+    if ((camp.journal || []).length) {
+      lines.push('## Adventure Journal');
+      camp.journal.forEach((j) => lines.push(`- **[${j.time}]** ${j.text}`));
+      lines.push('');
+    }
+    return lines.filter((l, i, arr) => !(l === '' && arr[i - 1] === '')).join('\n');
+  }
+
+  function exportCampaignMarkdown(camp) {
+    const md = buildChronicleMarkdown(camp);
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(camp.title || 'solo-ttrpg').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    window.AtelierUI?.toast('Exported Story Chronicle (.md) ⬇');
+  }
+
+  function printCampaignChronicle(camp) {
+    const ch = camp.character || {};
+    const codex = camp.codex || { npcs: [], locations: [], notes: '' };
+    const fmt = (t) => esc(t || '').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/\n/g, '<br/>');
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>${esc(camp.title)} — Chronicle</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
+<style>
+  body { font-family: 'Montserrat', sans-serif; background: #faf6ee; color: #201d19; max-width: 780px; margin: 0 auto; padding: 34px 28px 60px; line-height: 1.65; }
+  .bar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 20px; }
+  .btn { font-family: inherit; font-weight: 700; padding: 8px 16px; border: 2px solid #201d19; background: #d96b38; color: #fff; border-radius: 6px; cursor: pointer; }
+  h1 { margin: 0 0 6px; font-size: 30px; }
+  h2 { margin: 28px 0 10px; font-size: 18px; border-bottom: 1.5px solid #201d19; padding-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .meta { color: #5b544c; font-size: 13px; margin-bottom: 20px; }
+  .entry { padding: 10px 0; border-bottom: 1px solid #e2dacd; font-size: 14px; }
+  .roll { font-size: 12.5px; color: #5b544c; font-style: italic; padding: 4px 0; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border: 1px solid #201d19; border-radius: 4px; margin-right: 6px; }
+  @media print { body { background: #fff; padding: 10px; } .bar { display: none; } }
+</style>
+</head>
+<body>
+  <div class="bar"><button class="btn" onclick="window.print()">🖨️ Print / Save as PDF</button></div>
+  <h1>${esc(camp.title)}</h1>
+  <div class="meta">${esc(camp.genre)} · Hero: <strong>${esc(ch.name)}</strong> (${esc(ch.role)}) · HP ${ch.hp}/${ch.maxHp} · Resolve ${ch.resolve}/${ch.maxResolve} · Coin ${ch.gold}</div>
+  ${(ch.inventory || []).length ? `<p><strong>Pack:</strong> ${ch.inventory.map((i) => `<span class="pill">${esc(i)}</span>`).join(' ')}</p>` : ''}
+  ${(camp.clocks || []).length ? `<h2>Progress Clocks</h2>${camp.clocks.map((ck) => `<div class="entry"><strong>${esc(ck.label)}</strong> — ${ck.filled} / ${ck.segments}</div>`).join('')}` : ''}
+  ${(codex.npcs || []).length ? `<h2>NPCs &amp; Allies</h2>${codex.npcs.map((n) => `<div class="entry"><span class="pill">${esc(n.status || 'Neutral')}</span><strong>${esc(n.name)}</strong>${n.note ? ` — ${esc(n.note)}` : ''}</div>`).join('')}` : ''}
+  ${(codex.locations || []).length ? `<h2>Locations</h2>${codex.locations.map((l) => `<div class="entry"><span class="pill">${esc(l.tag || 'Place')}</span><strong>${esc(l.name)}</strong>${l.note ? ` — ${esc(l.note)}` : ''}</div>`).join('')}` : ''}
+  ${codex.notes ? `<h2>Story Notes</h2><p>${fmt(codex.notes)}</p>` : ''}
+  <h2>Chronicle Transcript</h2>
+  ${(camp.gmChat || []).map((m) => m.role === 'roll'
+    ? `<div class="roll">🎲 ${esc(m.text)}</div>`
+    : `<div class="entry"><strong>${m.role === 'player' ? esc(ch.name) : 'Game Master'}</strong>${m.badge ? ` <span class="pill">${esc(m.badge)}</span>` : ''}<br/>${fmt(m.text)}</div>`
+  ).join('')}
+</body>
+</html>`;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const win = window.open(url, '_blank');
+    if (!win) exportCampaignMarkdown(camp);
   }
 
   function pushJournal(kind, label, text) {
@@ -949,22 +1079,231 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
     }).join('') || '<div class="empty-state">Your adventure log is blank—roll a Scene Hook or write below!</div>';
 
     const hasAiKey = !!(S.getState().discussion?.apiKey || '').trim();
+    const codexCount = (camp.codex?.npcs?.length || 0) + (camp.codex?.locations?.length || 0) + (camp.clocks?.length || 0);
     const gmModeBarHTML = `
       <div class="filter-bar" style="justify-content:space-between;">
         <div class="filter-bar">
           <button type="button" class="filter-chip ${tableUI.mode === 'gm' ? 'active' : ''}" data-ttrpg-mode="gm">🎭 Play with GM</button>
-          <button type="button" class="filter-chip ${tableUI.mode === 'manual' ? 'active' : ''}" data-ttrpg-mode="manual">🎲 Manual Table &amp; Tools</button>
+          <button type="button" class="filter-chip ${tableUI.mode === 'codex' ? 'active' : ''}" data-ttrpg-mode="codex">📖 Story Codex (${codexCount})</button>
+          <button type="button" class="filter-chip ${tableUI.mode === 'manual' ? 'active' : ''}" data-ttrpg-mode="manual">🎲 Manual Table</button>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <span class="pill ${hasAiKey ? 'pill-body' : 'pill-mind'}" title="${hasAiKey ? 'Powered by your Gemini key from Discussion Bubble' : 'Built-in interactive GM (add a free Gemini key in Bubble ⚙️ for full AI GM!)'}">
-            ${hasAiKey ? '🤖 AI GM Active' : '🎭 Built-in GM'}
+            ${hasAiKey ? '🤖 AI GM' : '🎭 Built-in GM'}
           </span>
-          <button class="btn btn-primary btn-xs" id="btn-custom-story">✨ + New Story</button>
-          <button class="btn btn-xs" id="btn-ttrpg-export">⬇ Export</button>
-          <button class="btn btn-danger-soft btn-xs" id="btn-del-campaign" title="Delete this story">${pendingDeleteId === camp.id ? '⚠️ Confirm Delete' : '🗑️ Delete Story'}</button>
+          <button class="btn btn-primary btn-xs" id="btn-custom-story">✨ + New</button>
+          <button class="btn btn-xs" id="btn-ttrpg-export" title="Download full Markdown chronicle">⬇ .md</button>
+          <button class="btn btn-ghost btn-xs" id="btn-ttrpg-print" title="Open printable Story Chronicle">🖨️ Print</button>
+          <button class="btn btn-danger-soft btn-xs" id="btn-del-campaign" title="Delete this story">${pendingDeleteId === camp.id ? '⚠️ Confirm Delete' : '🗑️ Delete'}</button>
         </div>
       </div>
     `;
+
+    /* --- MODE B: STORY CODEX (NPCs, LOCATIONS, CLOCKS, INVENTORY & NOTES) --- */
+    if (tableUI.mode === 'codex') {
+      const codex = camp.codex;
+      const NPC_STATUSES = ['Ally', 'Neutral', 'Rival', 'Unknown'];
+      const statusPill = (st) => st === 'Ally' ? 'pill-body' : st === 'Rival' ? 'pill-culture' : st === 'Unknown' ? 'pill-mind' : 'pill-craft';
+
+      container.innerHTML = `
+        ${gmModeBarHTML}
+
+        <div class="filter-bar" style="padding:10px 0;border-bottom:1px solid var(--border);">
+          <span class="pill pill-culture">📚 Story</span>
+          ${root.campaigns.map((c) => `
+            <span class="story-chip-wrap">
+              <button class="filter-chip ${c.id === camp.id ? 'active' : ''}" data-switch-camp="${c.id}" style="padding:3px 10px;font-size:12px;">${esc(c.title)}</button>
+              <button type="button" class="btn btn-danger-soft btn-xs story-chip-del" data-del-story-id="${c.id}" data-del-story-title="${esc(c.title)}" title="Delete ${esc(c.title)}">${pendingDeleteId === c.id ? 'Sure?' : '✕'}</button>
+            </span>
+          `).join('')}
+        </div>
+
+        <section class="grid-2" style="gap:24px;">
+          <!-- 1. NPCs & Allies -->
+          <div class="card" style="border-color:var(--body);">
+            <div class="card-header" style="flex-wrap:wrap;">
+              <h2 class="card-title">👥 NPCs &amp; Factions (${codex.npcs.length})</h2>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-codex-roll-npc">🎲 Roll NPC</button>
+            </div>
+            <div class="stack" style="gap:7px;margin-bottom:12px;">
+              ${codex.npcs.map((n) => `
+                <div class="log-row" style="padding:8px 10px;align-items:flex-start;">
+                  <div class="log-left" style="flex:1;">
+                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                      <button type="button" class="pill ${statusPill(n.status)}" data-cycle-npc="${n.id}" title="Tap to change stance" style="cursor:pointer;">${esc(n.status || 'Neutral')}</button>
+                      <strong>${esc(n.name)}</strong>
+                    </div>
+                    ${n.note ? `<div class="text-muted" style="font-size:12px;margin-top:2px;">${esc(n.note)}</div>` : ''}
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-xs text-danger" data-del-codex-npc="${n.id}">✕</button>
+                </div>
+              `).join('') || '<div class="text-muted" style="font-size:12.5px;">No NPCs logged yet—add characters you meet or roll a random one.</div>'}
+            </div>
+            <form id="form-codex-npc" class="stack" style="gap:8px;">
+              <div class="inline-form">
+                <input class="input" name="name" placeholder="NPC or faction name..." style="flex:1;padding:6px 10px;" required />
+                <select class="select" name="status" style="width:110px;padding:6px 8px;">
+                  ${NPC_STATUSES.map((s) => `<option>${s}</option>`).join('')}
+                </select>
+              </div>
+              <div class="inline-form">
+                <input class="input" name="note" placeholder="Role, secret, or vibe..." style="flex:1;padding:6px 10px;" />
+                <button class="btn btn-primary btn-xs" type="submit">+ Add NPC</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 2. Locations & Clues -->
+          <div class="card" style="border-color:var(--mind);">
+            <div class="card-header" style="flex-wrap:wrap;">
+              <h2 class="card-title">🗺️ Locations (${codex.locations.length})</h2>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-codex-roll-loc">🎲 Roll Place</button>
+            </div>
+            <div class="stack" style="gap:7px;margin-bottom:12px;">
+              ${codex.locations.map((l) => `
+                <div class="log-row" style="padding:8px 10px;align-items:flex-start;">
+                  <div class="log-left" style="flex:1;">
+                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                      <span class="pill pill-mind">${esc(l.tag || 'Place')}</span>
+                      <strong>${esc(l.name)}</strong>
+                    </div>
+                    ${l.note ? `<div class="text-muted" style="font-size:12px;margin-top:2px;">${esc(l.note)}</div>` : ''}
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-xs text-danger" data-del-codex-loc="${l.id}">✕</button>
+                </div>
+              `).join('') || '<div class="text-muted" style="font-size:12.5px;">Track taverns, ruins, clues, and landmarks as your story grows.</div>'}
+            </div>
+            <form id="form-codex-loc" class="stack" style="gap:8px;">
+              <div class="inline-form">
+                <input class="input" name="name" placeholder="Location name..." style="flex:1;padding:6px 10px;" required />
+                <select class="select" name="tag" style="width:110px;padding:6px 8px;">
+                  <option>Landmark</option><option>Safe</option><option>Mystery</option><option>Danger</option>
+                </select>
+              </div>
+              <div class="inline-form">
+                <input class="input" name="note" placeholder="Atmosphere, clue, or hook..." style="flex:1;padding:6px 10px;" />
+                <button class="btn btn-primary btn-xs" type="submit">+ Add Place</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section class="grid-2" style="gap:24px;">
+          <!-- 3. Blades-Style SVG Progress & Tension Clocks -->
+          <div class="card" style="border-color:var(--wealth);">
+            <div class="card-header">
+              <h2 class="card-title">⏳ Progress &amp; Tension Clocks</h2>
+              <span class="text-muted" style="font-size:12px;">Click a wheel to tick +1</span>
+            </div>
+            <div class="stack" style="gap:10px;margin-bottom:12px;">${clocksHTML}</div>
+            <form id="form-codex-clock" class="inline-form">
+              <input class="input" name="label" placeholder="Clock name (e.g., Guard Alert, Ritual)..." style="flex:1;min-width:150px;padding:6px 10px;" required />
+              <select class="select" name="segments" style="width:88px;padding:6px 8px;">
+                <option value="4">4 seg</option><option value="6" selected>6 seg</option><option value="8">8 seg</option><option value="12">12 seg</option>
+              </select>
+              <select class="select" name="tone" style="width:96px;padding:6px 8px;">
+                <option value="mind">Quest</option><option value="culture">Danger</option><option value="craft">Faction</option><option value="body">Ally</option>
+              </select>
+              <button class="btn btn-primary btn-xs" type="submit">+ Clock</button>
+            </form>
+          </div>
+
+          <!-- 4. Pack & Active Threads Scratchpad -->
+          <div class="card" style="border-color:var(--craft);">
+            <div class="card-header"><h2 class="card-title">🎒 Inventory &amp; Story Notes</h2></div>
+            <div class="filter-bar" style="margin-bottom:10px;">
+              ${(ch.inventory || []).map((item, idx) => `<span class="pill pill-craft">${esc(item)} <button class="tag-x" data-del-inv="${idx}">✕</button></span>`).join('') || '<span class="text-muted" style="font-size:12px;">Empty pack</span>'}
+            </div>
+            <form id="form-codex-inv" class="inline-form" style="margin-bottom:14px;">
+              <input class="input" name="item" placeholder="Add gear, key, or clue..." style="flex:1;padding:6px 10px;" required />
+              <button class="btn btn-xs" type="submit">+ Add Item</button>
+            </form>
+            <div class="field-group">
+              <label class="field-label">Active Quests, Secrets &amp; Threads</label>
+              <textarea class="textarea writing-pad" id="codex-notes-input" rows="5" placeholder="Jot down mysteries, promises, debts, or next-session reminders...">${esc(codex.notes || '')}</textarea>
+            </div>
+          </div>
+        </section>
+      `;
+
+      container.querySelectorAll('[data-ttrpg-mode]').forEach((b) => b.addEventListener('click', () => { tableUI.mode = b.dataset.ttrpgMode; S.saveNavPref('ttrpgMode', tableUI.mode); renderTtrpg(container); }));
+      container.querySelectorAll('[data-switch-camp]').forEach((b) => b.addEventListener('click', () => S.mutate(() => { ensureStoreTtrpg().root.activeCampaignId = b.dataset.switchCamp; })));
+      container.querySelector('#btn-custom-story')?.addEventListener('click', () => openCustomStoryModal(() => renderTtrpg(container)));
+      container.querySelector('#btn-ttrpg-export')?.addEventListener('click', () => exportCampaignMarkdown(camp));
+      container.querySelector('#btn-ttrpg-print')?.addEventListener('click', () => printCampaignChronicle(camp));
+      container.querySelector('#btn-del-campaign')?.addEventListener('click', () => requestDeleteStory(camp.id, camp.title, container));
+      container.querySelectorAll('[data-del-story-id]').forEach((b) => b.addEventListener('click', () => requestDeleteStory(b.dataset.delStoryId, b.dataset.delStoryTitle, container)));
+
+      container.querySelector('#form-codex-npc').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        S.mutate(() => { ensureStoreTtrpg().camp.codex.npcs.unshift({ id: S.uid('npc'), name: fd.get('name').trim(), status: fd.get('status'), note: fd.get('note').trim() }); });
+      });
+      container.querySelector('#btn-codex-roll-npc').addEventListener('click', () => {
+        const raw = pick(activeTable.npcs);
+        const parts = raw.split(/\s+—\s+/);
+        S.mutate(() => { ensureStoreTtrpg().camp.codex.npcs.unshift({ id: S.uid('npc'), name: parts[0], status: 'Unknown', note: parts.slice(1).join(' — ') }); });
+        window.AtelierUI?.toast(`Rolled NPC: ${parts[0]}`);
+      });
+      container.querySelectorAll('[data-cycle-npc]').forEach((b) => {
+        b.addEventListener('click', () => {
+          S.mutate(() => {
+            const npc = ensureStoreTtrpg().camp.codex.npcs.find((x) => x.id === b.dataset.cycleNpc);
+            if (!npc) return;
+            const i = NPC_STATUSES.indexOf(npc.status || 'Neutral');
+            npc.status = NPC_STATUSES[(i + 1) % NPC_STATUSES.length];
+          });
+        });
+      });
+      container.querySelectorAll('[data-del-codex-npc]').forEach((b) => b.addEventListener('click', () => S.mutate(() => { const c = ensureStoreTtrpg().camp; c.codex.npcs = c.codex.npcs.filter((x) => x.id !== b.dataset.delCodexNpc); })));
+
+      container.querySelector('#form-codex-loc').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        S.mutate(() => { ensureStoreTtrpg().camp.codex.locations.unshift({ id: S.uid('loc'), name: fd.get('name').trim(), tag: fd.get('tag'), note: fd.get('note').trim() }); });
+      });
+      container.querySelector('#btn-codex-roll-loc').addEventListener('click', () => {
+        const raw = pick(activeTable.locations);
+        const parts = raw.split(/\s+—\s+/);
+        S.mutate(() => { ensureStoreTtrpg().camp.codex.locations.unshift({ id: S.uid('loc'), name: parts[0], tag: 'Mystery', note: parts.slice(1).join(' — ') }); });
+        window.AtelierUI?.toast('Rolled new location into Codex!');
+      });
+      container.querySelectorAll('[data-del-codex-loc]').forEach((b) => b.addEventListener('click', () => S.mutate(() => { const c = ensureStoreTtrpg().camp; c.codex.locations = c.codex.locations.filter((x) => x.id !== b.dataset.delCodexLoc); })));
+
+      container.querySelectorAll('[data-tick-clock]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const delta = Number(b.dataset.delta) || 1;
+          S.mutate(() => {
+            const ck = ensureStoreTtrpg().camp.clocks.find((x) => x.id === b.dataset.tickClock);
+            if (ck) ck.filled = Math.max(0, Math.min(ck.segments, ck.filled + delta));
+          });
+        });
+      });
+      container.querySelectorAll('[data-del-clock]').forEach((b) => b.addEventListener('click', () => S.mutate(() => { const c = ensureStoreTtrpg().camp; c.clocks = c.clocks.filter((x) => x.id !== b.dataset.delClock); })));
+      container.querySelector('#form-codex-clock').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        S.mutate(() => {
+          ensureStoreTtrpg().camp.clocks.push({
+            id: S.uid('clk'),
+            label: fd.get('label').trim(),
+            segments: Number(fd.get('segments')) || 6,
+            filled: 0,
+            tone: fd.get('tone')
+          });
+        });
+      });
+      container.querySelector('#form-codex-inv').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = new FormData(e.target).get('item').trim();
+        if (val) S.mutate(() => { ensureStoreTtrpg().camp.character.inventory.push(val); });
+      });
+      container.querySelectorAll('[data-del-inv]').forEach((b) => b.addEventListener('click', () => S.mutate(() => { ensureStoreTtrpg().camp.character.inventory.splice(Number(b.dataset.delInv), 1); })));
+      container.querySelector('#codex-notes-input').addEventListener('change', (e) => {
+        S.mutate(() => { ensureStoreTtrpg().camp.codex.notes = e.target.value; });
+      });
+      return;
+    }
 
     /* --- MODE A: BACK-AND-FORTH INTERACTIVE GM --- */
     if (tableUI.mode === 'gm') {
@@ -1109,9 +1448,16 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
             <div class="card" style="border-color:var(--wealth);">
               <div class="card-header" style="margin-bottom:8px;">
                 <h3 class="card-title">⏱ Story Clocks</h3>
-                <span class="text-muted" style="font-size:11.5px;">Auto-ticks on rolls</span>
+                <button type="button" class="btn btn-ghost btn-xs" data-ttrpg-mode="codex">📖 Codex (${codexCount}) →</button>
               </div>
-              <div class="stack" style="gap:8px;">${clocksHTML}</div>
+              <div class="stack" style="gap:8px;margin-bottom:10px;">${clocksHTML}</div>
+              <form id="form-gm-add-clock" class="inline-form">
+                <input class="input" name="label" placeholder="Add clock..." style="flex:1;min-width:100px;padding:5px 8px;font-size:12px;" required />
+                <select class="select" name="segments" style="width:66px;padding:5px 6px;font-size:12px;">
+                  <option value="4">4</option><option value="6" selected>6</option><option value="8">8</option>
+                </select>
+                <button class="btn btn-xs" type="submit">+</button>
+              </form>
             </div>
           </div>
         </section>
@@ -1247,21 +1593,8 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
           c.character.resolve = c.character.maxResolve;
         });
       });
-      container.querySelector('#btn-ttrpg-export').addEventListener('click', () => {
-        const lines = [
-          `=== ${camp.title} (${camp.genre}) — ${ch.name}, ${ch.role} ===`,
-          '',
-          ...(camp.gmChat || []).map((m) => `${m.role === 'player' ? ch.name : m.role === 'roll' ? 'ROLL' : 'GM'}: ${m.text.replace(/\*\*/g, '')}`)
-        ];
-        const blob = new Blob([lines.join('\n\n')], { type: 'text/plain' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${(camp.title || 'solo-ttrpg').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.txt`;
-        a.click();
-        URL.revokeObjectURL(url);
-        window.AtelierUI.toast('Story transcript exported!');
-      });
+      container.querySelector('#btn-ttrpg-export').addEventListener('click', () => exportCampaignMarkdown(camp));
+      container.querySelector('#btn-ttrpg-print')?.addEventListener('click', () => printCampaignChronicle(camp));
 
       container.querySelector('#form-gm-action').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -1290,18 +1623,26 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
       });
       container.querySelectorAll('[data-tick-clock]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          const delta = Number(btn.dataset.delta) || 1;
           S.mutate(() => {
             const ck = ensureStoreTtrpg().camp.clocks.find((x) => x.id === btn.dataset.tickClock);
             if (!ck) return;
-            ck.filled = ck.filled >= ck.segments ? 0 : ck.filled + 1;
+            ck.filled = Math.max(0, Math.min(ck.segments, ck.filled + delta));
           });
         });
       });
-      container.querySelectorAll('[data-untick-clock]').forEach((btn) => {
-        btn.addEventListener('click', () => S.mutate(() => {
-          const ck = ensureStoreTtrpg().camp.clocks.find((x) => x.id === btn.dataset.untickClock);
-          if (ck) ck.filled = Math.max(0, ck.filled - 1);
-        }));
+      container.querySelector('#form-gm-add-clock')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        S.mutate(() => {
+          ensureStoreTtrpg().camp.clocks.push({
+            id: S.uid('clk'),
+            label: fd.get('label').trim(),
+            segments: Number(fd.get('segments')) || 6,
+            filled: 0,
+            tone: 'mind'
+          });
+        });
       });
       container.querySelectorAll('[data-del-clock]').forEach((btn) => {
         btn.addEventListener('click', () => S.mutate(() => {
@@ -1847,23 +2188,9 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
     });
     container.querySelectorAll('[data-del-npc]').forEach((b) => b.addEventListener('click', () => S.mutate(() => { ensureStoreTtrpg().camp.character.npcs.splice(Number(b.dataset.delNpc), 1); })));
 
-    // Export Story (.txt)
-    container.querySelector('#btn-ttrpg-export').addEventListener('click', () => {
-      const lines = [
-        `=== ${camp.title} (${camp.genre}) — ${ch.name}, ${ch.role} ===`,
-        `Hook: ${ch.hook}`,
-        '',
-        ...(camp.journal || []).map((j) => `[${j.time}] ${j.text.replace(/\*\*/g, '')}`)
-      ];
-      const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${(camp.title || 'solo-ttrpg').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.txt`;
-      a.click();
-      URL.revokeObjectURL(url);
-      window.AtelierUI.toast('Campaign story exported!');
-    });
+    // Export Story (.md Chronicle + Print)
+    container.querySelector('#btn-ttrpg-export').addEventListener('click', () => exportCampaignMarkdown(camp));
+    container.querySelector('#btn-ttrpg-print')?.addEventListener('click', () => printCampaignChronicle(camp));
 
     // Co-GM in Discussion Bubble
     container.querySelector('#btn-ttrpg-cogm').addEventListener('click', () => {
