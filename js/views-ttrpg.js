@@ -171,6 +171,110 @@
     return /\b(aku|saya|buka|tanya|periksa|cek|lari|serang|lawan|sembunyi|ikuti|bicara|ambil|lihat|masuk|keluar|cari|tolong|coba|pakai|pelan|diam|siapa|apa|dimana|kenapa|gimana)\b/i.test(` ${text} `);
   }
 
+  const CUSTOM_SETTINGS = [
+    { id: 'Nusantara Folklore', icon: '🌋', hook: 'Monsoon mist rolls over an ancient coastal temple as gamelan echoes from an empty courtyard—and a weathered brass kris hums warmly at your belt.' },
+    { id: 'Sports Underdog',    icon: '⚽', hook: 'Five minutes left in the cup semifinal. Your tiny neighborhood squad is tied 1–1 against the league giants, the rain is pouring, and the crowd is screaming your name.' },
+    { id: 'Noir Detective',     icon: '🕵️', hook: 'Neon reflects off wet asphalt outside your cramped 4th-floor office when a stranger drops a vintage brass key on your desk: “Find who owns this before sunrise.”' },
+    { id: 'Zombie Survival',    icon: '🔦', hook: 'The mall generator sputters out at 2:11 AM. Somewhere down the darkened escalator, a radio crackles with a human voice asking if anyone is still alive.' },
+    { id: 'Space Pirates',      icon: '🚀', hook: 'Your battered freighter drops out of warp inside an asteroid graveyard—just as a gilded imperial courier ship drifts past with its engines dead.' }
+  ];
+
+  function openCustomStoryModal(onCreated) {
+    let root = document.getElementById('ttrpg-custom-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'ttrpg-custom-root';
+      document.body.appendChild(root);
+    }
+    let pickedSetting = CUSTOM_SETTINGS[0].id;
+    let customHook = CUSTOM_SETTINGS[0].hook;
+
+    const renderM = () => {
+      root.innerHTML = `
+        <div class="modal-backdrop" id="ttrpg-cs-bg" role="dialog" aria-modal="true" aria-label="Custom Story Starter">
+          <div class="modal-card" style="max-width:520px;">
+            <div class="modal-header">
+              <h2>✨ 10-Second Custom Story Starter</h2>
+              <button class="icon-btn" id="ttrpg-cs-close" aria-label="Close">✕</button>
+            </div>
+            <form id="form-custom-story" class="modal-body" style="gap:12px;">
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label">Hero Name</label>
+                  <input class="input" name="heroName" placeholder="e.g., Budi, Aria, Kai" required autofocus />
+                </div>
+                <div class="field-group">
+                  <label class="field-label">Role / Vibe</label>
+                  <input class="input" name="heroRole" placeholder="e.g., Rookie Striker, Street Mage" required />
+                </div>
+              </div>
+              <div>
+                <div class="field-label" style="margin-bottom:6px;">Pick a World Vibe (or type your own below):</div>
+                <div class="filter-bar">
+                  ${CUSTOM_SETTINGS.map((s) => `
+                    <button type="button" class="filter-chip ${pickedSetting === s.id ? 'active' : ''}" data-cs-preset="${esc(s.id)}" style="padding:4px 10px;font-size:12px;">${s.icon} ${esc(s.id)}</button>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label">World / Genre Title</label>
+                <input class="input" name="genreTitle" value="${esc(pickedSetting)}" placeholder="Any genre or world you want..." required />
+              </div>
+              <div class="field-group">
+                <label class="field-label">Opening Scene Hook</label>
+                <textarea class="textarea" name="opening" rows="3" required>${esc(customHook)}</textarea>
+              </div>
+              <button class="btn btn-primary" type="submit">🎭 Launch Turn 1 With GM →</button>
+            </form>
+          </div>
+        </div>
+      `;
+      const closeM = () => { root.innerHTML = ''; };
+      root.querySelector('#ttrpg-cs-close').addEventListener('click', closeM);
+      root.querySelector('#ttrpg-cs-bg').addEventListener('click', (e) => { if (e.target.id === 'ttrpg-cs-bg') closeM(); });
+      root.querySelectorAll('[data-cs-preset]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const hit = CUSTOM_SETTINGS.find((x) => x.id === b.dataset.csPreset);
+          if (!hit) return;
+          pickedSetting = hit.id;
+          customHook = hit.hook;
+          renderM();
+        });
+      });
+      root.querySelector('#form-custom-story').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const heroName = fd.get('heroName').trim();
+        const heroRole = fd.get('heroRole').trim();
+        const genreTitle = fd.get('genreTitle').trim();
+        const opening = fd.get('opening').trim();
+        const baseGenre = /space|sci|cyber|neon/i.test(genreTitle) ? 'Sci-Fi / Neon' : /mystery|noir|detective|sports/i.test(genreTitle) ? 'Cozy Mystery' : 'Fantasy';
+        S.mutate(() => {
+          const { root: r } = ensureStoreTtrpg();
+          const nc = createCampaign(`${heroName} — ${genreTitle}`, baseGenre);
+          nc.character.name = heroName;
+          nc.character.role = heroRole;
+          nc.character.hook = `Starring in ${genreTitle}`;
+          nc.gmChat = [{
+            id: S.uid('gm'),
+            role: 'gm',
+            text: `${opening}\n\n**${heroName}** (${heroRole}), the spotlight is on you. What do you do?`,
+            choices: ['Investigate the immediate clue closely', 'Talk to the nearest person or ally', 'Take a bold, risky first move']
+          }];
+          nc.journal = [{ id: S.uid('jrn'), kind: 'scene', time: 'Scene 1', text: opening }];
+          r.campaigns.unshift(nc);
+          r.activeCampaignId = nc.id;
+        });
+        closeM();
+        tableUI.mode = 'gm';
+        S.saveNavPref('ttrpgMode', 'gm');
+        window.AtelierUI?.toast(`Launched "${heroName} — ${genreTitle}"! 🎭`);
+        if (onCreated) onCreated();
+      });
+    };
+    renderM();
+  }
+
   function createOpeningGmChat(camp) {
     const ch = camp.character;
     if (camp.genre === 'Sci-Fi / Neon') {
@@ -681,7 +785,8 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
           <span class="pill ${hasAiKey ? 'pill-body' : 'pill-mind'}" title="${hasAiKey ? 'Powered by your Gemini key from Discussion Bubble' : 'Built-in interactive GM (add a free Gemini key in Bubble ⚙️ for full AI GM!)'}">
             ${hasAiKey ? '🤖 AI GM Active' : '🎭 Built-in GM'}
           </span>
-          <button class="btn btn-xs" id="btn-new-campaign">+ New Story</button>
+          <button class="btn btn-primary btn-xs" id="btn-custom-story">✨ Custom Story</button>
+          <button class="btn btn-xs" id="btn-new-campaign">+ New Slot</button>
           <button class="btn btn-xs" id="btn-ttrpg-export">⬇ Export</button>
         </div>
       </div>
@@ -947,7 +1052,8 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
           });
         });
       });
-      container.querySelector('#btn-new-campaign').addEventListener('click', () => {
+      container.querySelector('#btn-custom-story')?.addEventListener('click', () => openCustomStoryModal(() => renderTtrpg(container)));
+    container.querySelector('#btn-new-campaign').addEventListener('click', () => {
         const name = prompt('New adventure title (e.g. Neon Drift, Sunken Crown):');
         if (!name || !name.trim()) return;
         const gPick = camp.genre === 'Fantasy' ? 'Sci-Fi / Neon' : camp.genre === 'Sci-Fi / Neon' ? 'Cozy Mystery' : 'Fantasy';
@@ -1340,6 +1446,7 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
         S.mutate(() => { ensureStoreTtrpg().root.activeCampaignId = b.dataset.switchCamp; });
       });
     });
+    container.querySelector('#btn-custom-story')?.addEventListener('click', () => openCustomStoryModal(() => renderTtrpg(container)));
     container.querySelector('#btn-new-campaign').addEventListener('click', () => {
       const name = prompt('Campaign title (e.g. Neon Drift, Sunken Crown):');
       if (!name || !name.trim()) return;

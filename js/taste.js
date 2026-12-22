@@ -257,6 +257,102 @@
     return Math.round(score * 10) / 10;
   }
 
+  function renderThumbsHTML({ key, kind, title, tags = [] }) {
+    const cur = getRating(key);
+    const payload = esc(JSON.stringify({ key, kind, title, tags }));
+    return `
+      <div class="taste-thumbs-bar" data-thumbs-payload="${payload}">
+        <button type="button" class="btn btn-ghost btn-xs thumb-btn ${cur >= 4 ? 'is-up' : ''}" data-thumb-val="5" title="Like this fun fact">👍</button>
+        <button type="button" class="btn btn-ghost btn-xs thumb-btn ${cur > 0 && cur <= 2 ? 'is-down' : ''}" data-thumb-val="1" title="Not for me">👎</button>
+      </div>
+    `;
+  }
+
+  function bindThumbsBars(scopeEl) {
+    if (!scopeEl) return;
+    scopeEl.querySelectorAll('.taste-thumbs-bar').forEach((bar) => {
+      if (bar.dataset.bound) return;
+      bar.dataset.bound = '1';
+      bar.querySelectorAll('[data-thumb-val]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          try {
+            const payload = JSON.parse(bar.dataset.thumbsPayload);
+            const val = Number(btn.dataset.thumbVal);
+            const prev = getRating(payload.key);
+            // Toggle off if clicking same thumb again
+            setRating(Object.assign({}, payload, { stars: val }));
+            activeNoteKey = null; // keep Fun Fact thumbs super lightweight (no note popup!)
+            if (window.AtelierUI) {
+              if (prev === val) window.AtelierUI.toast('Vote cleared');
+              else window.AtelierUI.toast(val >= 4 ? '👍 Noted!' : '👎 Got it!');
+            }
+          } catch {}
+        });
+      });
+    });
+  }
+
+  function encodeTasteCode() {
+    const st = S.getState();
+    const taste = ensureTaste();
+    const topTags = Object.values(getTagScores(null))
+      .filter((x) => x.score > 0.8)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6)
+      .map((x) => x.label);
+    const payload = {
+      n: (st.userName || 'Friend').slice(0, 24),
+      i: (taste.interests || []).slice(0, 14),
+      t: topTags
+    };
+    const json = JSON.stringify(payload);
+    return 'ATELIER:' + btoa(unescape(encodeURIComponent(json)));
+  }
+
+  function decodeTasteCode(raw) {
+    const clean = String(raw || '').trim();
+    const b64 = clean.startsWith('ATELIER:') ? clean.slice(8).trim() : clean;
+    const json = decodeURIComponent(escape(atob(b64)));
+    const obj = JSON.parse(json);
+    if (!obj || !Array.isArray(obj.i)) throw new Error('Invalid code');
+    return obj;
+  }
+
+  function computeFriendMatch(friendObj) {
+    const myTaste = ensureTaste();
+    const mySet = new Set(myTaste.interests || []);
+    const frSet = new Set(friendObj.i || []);
+    const sharedIds = [...mySet].filter((id) => frSet.has(id));
+    const unionCount = new Set([...mySet, ...frSet]).size;
+
+    const myTags = new Set(Object.values(getTagScores(null)).filter((x) => x.score > 0.5).map((x) => x.label.toLowerCase()));
+    const frTags = new Set((friendObj.t || []).map((x) => String(x).toLowerCase()));
+    const sharedTags = [...myTags].filter((t) => frTags.has(t));
+
+    let pct = 50;
+    if (unionCount > 0) {
+      pct = Math.round(35 + (sharedIds.length / unionCount) * 60 + Math.min(5, sharedTags.length * 2));
+    } else if (sharedTags.length) {
+      pct = Math.min(95, 55 + sharedTags.length * 10);
+    }
+    pct = Math.max(25, Math.min(99, pct));
+
+    const labelOf = (id) => INTEREST_PACKS.find((p) => p.id === id)?.label || id;
+    const sharedLabels = sharedIds.map(labelOf);
+    const onlyMe = [...mySet].filter((id) => !frSet.has(id)).slice(0, 3).map(labelOf);
+    const onlyFriend = [...frSet].filter((id) => !mySet.has(id)).slice(0, 3).map(labelOf);
+
+    let suggestion = 'Spin the Weekend Bucket Wheel or play a round of Geo-Detective together!';
+    if (sharedIds.includes('cinema') || sharedIds.includes('anime')) suggestion = 'Movie night pick: Whiplash, Moneyball, or Spirited Away + late-night street food!';
+    else if (sharedIds.includes('soccer') || sharedIds.includes('basketball') || sharedIds.includes('mma')) suggestion = 'Catch a live match together & sketch formations on the Tactics Chalkboard!';
+    else if (sharedIds.includes('ttrpg') || sharedIds.includes('gaming')) suggestion = 'Run a wild 20-minute custom TTRPG session or compare Scoundrel high scores!';
+    else if (sharedIds.includes('history') || sharedIds.includes('geography')) suggestion = 'Go head-to-head on Chronology Shuffle & Geo-Detective!';
+
+    return { name: friendObj.n || 'Friend', pct, sharedLabels, onlyMe, onlyFriend, suggestion };
+  }
+
+  let lastFriendMatch = null;
+
   function renderStarsHTML({ key, kind, title, tags = [], url = '' }) {
     const entry = getRatingEntry(key);
     const current = entry?.stars || 0;
@@ -520,6 +616,34 @@
           </div>
         </div>
 
+        <div class="card" style="border-color:var(--mind);">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <h3 class="card-title">🤝 Taste Match With a Friend</h3>
+            <button type="button" class="btn btn-primary btn-xs" id="btn-copy-taste-code">📋 Copy My Taste Code</button>
+          </div>
+          <p class="text-muted" style="font-size:12.5px;margin:0 0 10px;">
+            Send your Taste Code to a friend (only shares your nickname &amp; vibes—zero private notes!), or paste theirs below to see how well you match:
+          </p>
+          <form id="form-match-friend" class="inline-form">
+            <input class="input" name="code" placeholder="Paste friend’s ATELIER:... Taste Code here" style="flex:1;padding:7px 10px;" required />
+            <button type="submit" class="btn btn-xs">✨ Compare</button>
+          </form>
+          ${lastFriendMatch ? `
+            <div class="oracle-answer-box" style="margin-top:12px;border-color:var(--body);">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:17px;color:var(--body);">🤝 ${lastFriendMatch.pct}% Taste Match with ${esc(lastFriendMatch.name)}!</strong>
+                <button type="button" class="btn btn-ghost btn-xs" id="btn-clear-match">✕</button>
+              </div>
+              <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;font-size:13px;">
+                <div><strong>Shared vibes:</strong> ${lastFriendMatch.sharedLabels.length ? lastFriendMatch.sharedLabels.map((l) => `<span class="pill pill-body">${esc(l)}</span>`).join(' ') : 'Opposites attract! Fresh perspectives ahead.'}</div>
+                ${lastFriendMatch.onlyFriend.length ? `<div><strong>${esc(lastFriendMatch.name)} can put you onto:</strong> ${lastFriendMatch.onlyFriend.map(esc).join(', ')}</div>` : ''}
+                ${lastFriendMatch.onlyMe.length ? `<div><strong>You can put ${esc(lastFriendMatch.name)} onto:</strong> ${lastFriendMatch.onlyMe.map(esc).join(', ')}</div>` : ''}
+                <div class="text-muted" style="margin-top:2px;">💡 <strong>Hangout idea:</strong> ${esc(lastFriendMatch.suggestion)}</div>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+
         <div class="card">
           <div class="card-header" style="flex-wrap:wrap;">
             <h3 class="card-title">Your Rated History</h3>
@@ -558,6 +682,25 @@
     `;
 
     bindStarBars(hostEl);
+    bindThumbsBars(hostEl);
+    hostEl.querySelector('#btn-copy-taste-code')?.addEventListener('click', () => {
+      const code = encodeTasteCode();
+      navigator.clipboard?.writeText(code)
+        .then(() => window.AtelierUI?.toast('Copied your Taste Code! Send it to a friend 🤝'))
+        .catch(() => prompt('Copy your Taste Code:', code));
+    });
+    hostEl.querySelector('#form-match-friend')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const raw = (new FormData(e.target).get('code') || '').trim();
+      try {
+        const fObj = decodeTasteCode(raw);
+        lastFriendMatch = computeFriendMatch(fObj);
+        renderTasteProfile(hostEl);
+      } catch {
+        window.AtelierUI?.toast('Hmm, that Taste Code looks incomplete—ask your friend to copy it again!');
+      }
+    });
+    hostEl.querySelector('#btn-clear-match')?.addEventListener('click', () => { lastFriendMatch = null; renderTasteProfile(hostEl); });
     hostEl.querySelector('#btn-tune-interests')?.addEventListener('click', () => openInterestPicker(false));
     hostEl.querySelector('#btn-reset-taste')?.addEventListener('click', () => {
       if (!confirm('Reset your personal taste algorithm and ratings on this device?')) return;
@@ -613,6 +756,8 @@
     openInterestPicker,
     renderStarsHTML,
     bindStarBars,
+    renderThumbsHTML,
+    bindThumbsBars,
     getTasteSummaryText,
     renderTasteProfile,
     getCount: () => Object.keys(ensureTaste().ratings).length

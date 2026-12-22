@@ -249,13 +249,24 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <span class="text-muted" style="font-size:12px;">Zero guilt, zero streaks—just the cool things you explored.</span>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" id="btn-copy-postcard">📋 Copy Postcard</button>
+            <button type="button" class="btn btn-sm" id="btn-share-postcard">📤 Share Postcard</button>
+            <button type="button" class="btn btn-sm" id="btn-copy-postcard">📋 Copy</button>
             <button type="button" class="btn btn-primary btn-sm" id="btn-print-zine-pc">📘 Compile Printable Zine</button>
           </div>
         </div>
       </div>
     `;
 
+    hostEl.querySelector('#btn-share-postcard')?.addEventListener('click', () => {
+      const shareUrl = location.hostname.endsWith('github.io') ? location.href.split('#')[0] : 'https://mizqt.github.io/2do/';
+      if (navigator.share) {
+        navigator.share({ title: 'My Atelier Week Postcard', text: summaryText, url: shareUrl }).catch(() => {});
+      } else {
+        navigator.clipboard?.writeText(`${summaryText}\n${shareUrl}`)
+          .then(() => window.AtelierUI.toast('Postcard ready to paste to WhatsApp/Discord! 📤'))
+          .catch(() => window.AtelierUI.toast('Copy unavailable on this browser.'));
+      }
+    });
     hostEl.querySelector('#btn-copy-postcard').addEventListener('click', () => {
       navigator.clipboard?.writeText(summaryText)
         .then(() => window.AtelierUI.toast('Postcard copied to clipboard! 📬'))

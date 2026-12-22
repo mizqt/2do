@@ -901,6 +901,18 @@
     return `<button class="btn btn-xs heart-btn ${saved ? 'is-saved' : ''}" id="${id}" title="${saved ? 'Saved in Scrapbook' : 'Save to Scrapbook'}">${saved ? '♥ Saved' : '♡ Save'}</button>`;
   }
 
+  function shareSnippet(title, text, url = '') {
+    const shareUrl = url || (location.protocol.startsWith('http') ? location.href.split('#')[0] : 'https://mizqt.github.io/2do/');
+    const fullText = `${title}\n${text}${url ? `\n${url}` : ''}\n— via My Atelier (${location.hostname.endsWith('github.io') ? location.href.split('#')[0] : 'https://mizqt.github.io/2do/'})`;
+    if (navigator.share) {
+      navigator.share({ title, text, url: shareUrl }).catch(() => {});
+    } else {
+      navigator.clipboard?.writeText(fullText)
+        .then(() => window.AtelierUI?.toast('Copied to share! 📤'))
+        .catch(() => prompt('Copy to share:', fullText));
+    }
+  }
+
   function osmEmbedUrl(lat, lon, zoom = 8) {
     const delta = 180 / Math.pow(2, zoom);
     const left = Math.max(-180, lon - delta);
@@ -934,6 +946,7 @@
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             ${heartBtnHTML('unique:' + u.title, `${prefix}-heart-unique`)}
+            <button type="button" class="btn btn-ghost btn-xs" id="${prefix}-share-unique" title="Share with a friend">📤</button>
             <button type="button" class="btn btn-xs" id="${prefix}-discuss-unique">💬 Discuss</button>
           </div>
         </div>
@@ -965,6 +978,10 @@
         const added = S.toggleScrapbook({ key: 'unique:' + u.title, kind: 'Unique Read', title: u.title, subtitle: `${u.topic} · ${u.source}`, body: u.body, url: u.url });
         window.AtelierUI.toast(added ? 'Saved to Scrapbook ♥' : 'Removed from Scrapbook');
       });
+    }
+    const shareBtn = scopeEl.querySelector(`#${prefix}-share-unique`);
+    if (shareBtn) {
+      shareBtn.addEventListener('click', () => shareSnippet(`🌀 ${u.title}`, u.body, u.url));
     }
     const discBtn = scopeEl.querySelector(`#${prefix}-discuss-unique`);
     if (discBtn) {
@@ -1043,7 +1060,10 @@
       </div>
     `;
 
-    if (T) T.bindStarBars(hostEl);
+    if (T) {
+      T.bindStarBars(hostEl);
+      T.bindThumbsBars?.(hostEl);
+    }
 
     hostEl.querySelectorAll('[data-strip-tag]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -1118,6 +1138,7 @@
               </div>
               <div style="display:flex;gap:6px;">
                 ${heartBtnHTML('article:' + article.title, 'btn-heart-article')}
+                <button class="btn btn-ghost btn-xs" id="btn-share-article" title="Share with a friend">📤</button>
                 <button class="btn btn-ghost btn-xs" id="btn-spark-article" title="Save story idea to Creative Studio">→ Spark</button>
               </div>
             </div>
@@ -1166,7 +1187,10 @@
       </div>
     `;
 
-    if (T) T.bindStarBars(hostEl);
+    if (T) {
+      T.bindStarBars(hostEl);
+      T.bindThumbsBars?.(hostEl);
+    }
 
     hostEl.querySelector('#btn-toggle-geomap').addEventListener('click', () => {
       feedState.showGeoMap = !feedState.showGeoMap;
@@ -1183,6 +1207,9 @@
     hostEl.querySelector('#btn-heart-article').addEventListener('click', () => {
       const added = S.toggleScrapbook({ key: 'article:' + article.title, kind: 'History Article', title: article.title, subtitle: `${article.era} · ${article.region}`, body: article.body, url: article.url });
       window.AtelierUI.toast(added ? 'Saved to your Scrapbook ♥' : 'Removed from Scrapbook');
+    });
+    hostEl.querySelector('#btn-share-article')?.addEventListener('click', () => {
+      shareSnippet(`📜 ${article.title} (${article.era})`, article.body, article.url);
     });
     hostEl.querySelector('#btn-spark-article').addEventListener('click', () => {
       sendToSparks(`${article.title} (${article.era}): ${article.body}`, 'Daily History Article', 'Writing');
@@ -1870,6 +1897,7 @@
               </div>
               <div style="display:flex;gap:5px;">
                 ${heartBtnHTML('music:' + music.title, 'btn-heart-music')}
+                <button class="btn btn-ghost btn-xs" id="btn-share-music" title="Share album with a friend">📤</button>
                 <button class="btn btn-xs" id="btn-spark-music" title="Save music vibe to Creative Studio">→ Spark</button>
               </div>
             </div>
@@ -1895,6 +1923,7 @@
               </div>
               <div style="display:flex;gap:5px;">
                 ${heartBtnHTML('movie:' + movie.title, 'btn-heart-movie')}
+                <button class="btn btn-ghost btn-xs" id="btn-share-movie" title="Share movie with a friend">📤</button>
                 <button class="btn btn-primary btn-xs" id="btn-vault-movie">+ List</button>
               </div>
             </div>
@@ -1908,11 +1937,11 @@
               <button class="btn btn-ghost btn-xs" id="btn-roll-fact" title="Show another fun fact">Another ↻</button>
             </div>
             <p class="item-note" style="color:var(--text);font-size:14px;line-height:1.6;">${esc(factText)}</p>
-            ${T ? T.renderStarsHTML({ key: 'fact:' + factText.slice(0, 48), kind: 'Fun Fact', title: factText.slice(0, 72) + (factText.length > 72 ? '…' : ''), tags: ['Curiosity', 'Fun Fact'] }) : ''}
             <div class="item-footer">
-              <span class="text-muted" style="font-size:12px;">Little brain snack</span>
+              ${T && T.renderThumbsHTML ? T.renderThumbsHTML({ key: 'fact:' + factText.slice(0, 48), kind: 'Fun Fact', title: factText.slice(0, 72) + (factText.length > 72 ? '…' : ''), tags: ['Curiosity', 'Fun Fact'] }) : '<span class="text-muted" style="font-size:12px;">Little brain snack</span>'}
               <div style="display:flex;gap:5px;">
                 ${heartBtnHTML('fact:' + factText.slice(0, 48), 'btn-heart-fact')}
+                <button class="btn btn-ghost btn-xs" id="btn-share-fact" title="Share fun fact with a friend">📤</button>
                 <button class="btn btn-xs" id="btn-spark-fact" title="Save fact as a Creative Spark">→ Spark</button>
               </div>
             </div>
@@ -1957,7 +1986,14 @@
       </div>
     `;
 
-    if (T) T.bindStarBars(hostEl);
+    if (T) {
+      T.bindStarBars(hostEl);
+      T.bindThumbsBars?.(hostEl);
+    }
+
+    hostEl.querySelector('#btn-share-music')?.addEventListener('click', () => shareSnippet(`♫ Listen: ${music.title} — ${music.artist}`, music.note, ytMusicUrl));
+    hostEl.querySelector('#btn-share-movie')?.addEventListener('click', () => shareSnippet(`🎬 Watch: ${movie.title} (${movie.year})`, movie.note, lbMovieUrl));
+    hostEl.querySelector('#btn-share-fact')?.addEventListener('click', () => shareSnippet('✦ Fun Fact', factText));
 
     hostEl.querySelector('#btn-roll-music').addEventListener('click', () => {
       feedState.musicIndex = T
