@@ -631,6 +631,10 @@
     remixedPrompt: null,
     writingDraft: '',
     liveFactText: null,
+    factPrefetch: null,
+    factLoading: false,
+    factUserRolled: false,
+    factLastClickAt: 0,
     // Live Discovery (#2) & Friend Picks (#4) state
     musicLiveMode: false,
     musicLiveLoading: false,
@@ -841,6 +845,17 @@
     };
   }
 
+  function prefetchNextFact() {
+    if (feedState.factPrefetch) return;
+    fetchWithTimeout('https://uselessfacts.jsph.pl/api/v2/facts/random?language=en', 4000)
+      .then((res) => {
+        if (res && res.text && res.text !== feedState.liveFactText) {
+          feedState.factPrefetch = res.text;
+        }
+      })
+      .catch(() => {});
+  }
+
   function decodeEntities(str) {
     const el = document.createElement('textarea');
     el.innerHTML = str || '';
@@ -1029,10 +1044,11 @@
     }
 
     // 4. Daily Fun Fact (Useless Facts API)
-    if (factRes.status === 'fulfilled' && factRes.value?.text) {
+    if (factRes.status === 'fulfilled' && factRes.value?.text && !feedState.factUserRolled) {
       feedState.liveFactText = factRes.value.text;
       feedState.factLive = true;
     }
+    prefetchNextFact();
 
     feedState.loaded = true;
     feedState.loading = false;
@@ -2315,7 +2331,7 @@
           <span class="washi-tape tape-body" aria-hidden="true"></span>
           <div class="item-top">
             <span class="pill pill-body">✦ Fun Fact${feedState.factLive && feedState.liveFactText ? ' · Live' : ''}</span>
-            <button class="btn btn-ghost btn-xs" id="btn-roll-fact" title="Show another fun fact">Another ↻</button>
+            <button class="btn btn-ghost btn-xs" id="btn-roll-fact" title="Show another fun fact" ${feedState.factLoading ? 'disabled' : ''}>${feedState.factLoading ? '⏳' : 'Another ↻'}</button>
           </div>
           <p class="item-note" style="color:var(--text);font-size:14px;line-height:1.6;margin:0;">${esc(factText)}</p>
           <div class="item-footer">
@@ -2606,19 +2622,43 @@
     });
 
     hostEl.querySelector('#btn-roll-fact').addEventListener('click', async () => {
-      // Cycle local deck immediately for snappy UX, and try fetching a fresh live random fact
-      feedState.liveFactText = null;
-      feedState.factIndex = (feedState.factIndex + 1) % FUN_FACTS.length;
+      const now = Date.now();
+      // Guard against accidental double-taps & overlapping fetches
+      if (feedState.factLoading || (now - feedState.factLastClickAt) < 450) return;
+      feedState.factLastClickAt = now;
+      feedState.factUserRolled = true;
+
+      // If a live fact is already pre-fetched, swap ONCE instantly (zero double-switch!)
+      if (feedState.factPrefetch) {
+        feedState.liveFactText = feedState.factPrefetch;
+        feedState.factPrefetch = null;
+        feedState.factLive = true;
+        renderDashboardPicksWidget(hostEl);
+        prefetchNextFact();
+        return;
+      }
+
+      // Otherwise await one clean fetch (or fall back once to local deck)
+      feedState.factLoading = true;
       renderDashboardPicksWidget(hostEl);
       try {
-        const res = await fetchWithTimeout('https://uselessfacts.jsph.pl/api/v2/facts/random?language=en', 3500);
-        if (res && res.text) {
+        const res = await fetchWithTimeout('https://uselessfacts.jsph.pl/api/v2/facts/random?language=en', 3000);
+        if (res && res.text && res.text !== feedState.liveFactText) {
           feedState.liveFactText = res.text;
           feedState.factLive = true;
-          renderDashboardPicksWidget(hostEl);
+        } else {
+          feedState.liveFactText = null;
+          feedState.factLive = false;
+          feedState.factIndex = (feedState.factIndex + 1) % FUN_FACTS.length;
         }
       } catch {
-        // Fallback already rendered cleanly
+        feedState.liveFactText = null;
+        feedState.factLive = false;
+        feedState.factIndex = (feedState.factIndex + 1) % FUN_FACTS.length;
+      } finally {
+        feedState.factLoading = false;
+        renderDashboardPicksWidget(hostEl);
+        prefetchNextFact();
       }
     });
 
