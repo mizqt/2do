@@ -75,8 +75,7 @@
     search:  { title: 'Search',          sub: 'Game guides, movie casts, sports tactics, books, anime & wikis', render: Search.renderSearchPage },
     play:    { title: 'Play & TTRPG',    sub: 'Solo TTRPG table, fantasy worlds, Geo-Detective & spin wheel',  render: renderPlayHub },
     body:    { title: 'Sports & Body',   sub: 'Movement, personal records, live sports, tactics & club sim',    render: Mod.renderBody },
-    studio:  { title: 'Studio & Media',  sub: 'Creative projects, sketchpad, media library, game decks & zines', render: renderStudioHub },
-    finance: { title: 'Money',           sub: 'Simple budgeting, hobby savings & Sunday tidy-up',               render: Mod.renderFinance }
+    studio:  { title: 'Studio & Media',  sub: 'Creative projects, sketchpad, media library, game decks & zines', render: renderStudioHub }
   };
 
   let currentView = S.getNavPref('view', 'dashboard');
@@ -347,34 +346,6 @@
         </div>
         <button class="btn btn-primary" type="submit">Save to List</button>
       `;
-    } else if (currentQcTab === 'tx') {
-      const st = S.getState();
-      els.qcForm.innerHTML = `
-        <div class="form-grid">
-          <div class="field-group">
-            <label class="field-label">Type</label>
-            <select class="select" name="type"><option value="expense">Expense</option><option value="income">Income</option></select>
-          </div>
-          <div class="field-group">
-            <label class="field-label">Category</label>
-            <select class="select" name="category">
-              ${st.budgets.map((b) => `<option>${esc(b.category)}</option>`).join('')}
-              <option>Income</option><option>Other</option>
-            </select>
-          </div>
-        </div>
-        <div class="form-grid">
-          <div class="field-group">
-            <label class="field-label">Description</label>
-            <input class="input" name="title" placeholder="Coffee, ramen, book..." required autofocus />
-          </div>
-          <div class="field-group">
-            <label class="field-label">Amount</label>
-            <input class="input" type="number" step="0.01" name="amount" min="0.01" required />
-          </div>
-        </div>
-        <button class="btn btn-primary" type="submit">Log Transaction</button>
-      `;
     }
   }
 
@@ -577,11 +548,6 @@
         s.vault.unshift({ id: S.uid('vlt'), type, pillar: pil, title: fd.get('title').trim(), status: fd.get('status'), progress: 'Started', rating: 0, takeaway: fd.get('takeaway').trim() });
       });
       toast('Saved to Books, Film & Games!');
-    } else if (currentQcTab === 'tx') {
-      S.mutate((s) => {
-        s.transactions.unshift({ id: S.uid('tx'), date: S.todayISO(), type: fd.get('type'), category: fd.get('category'), title: fd.get('title').trim(), amount: Number(fd.get('amount')) });
-      });
-      toast('Transaction logged!');
     }
     closeQuickCapture();
   });
@@ -648,7 +614,7 @@
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (e.key.toLowerCase() === 'n') { e.preventDefault(); openQuickCapture(); }
-    const map = { '1': 'dashboard', '2': 'search', '3': 'play', '4': 'body', '5': 'studio', '6': 'finance' };
+    const map = { '1': 'dashboard', '2': 'search', '3': 'play', '4': 'body', '5': 'studio' };
     if (map[e.key]) navigate(map[e.key]);
   });
 

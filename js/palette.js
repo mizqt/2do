@@ -36,7 +36,6 @@
     { icon: '🎓', title: 'Learn a New Sport',       sub: '3-minute rules & tactics (F1, Bouldering, Rugby, Sumo)', action: () => { window.AtelierModuleViews?.openBodyTab?.('learn'); window.AtelierUI.navigate('body'); } },
     { icon: '⚔️', title: 'Game Build & Guide Deck', sub: 'Builds, Football Manager tactics, roguelikes & esports', action: () => { window.AtelierModuleViews?.openVaultTab?.('guides'); window.AtelierUI.navigate('vault'); } },
     { icon: '📚', title: 'Books, Film & Games Library', sub: 'Your personal watchlist & reading list',  action: () => { window.AtelierModuleViews?.openVaultTab?.('library'); window.AtelierUI.navigate('vault'); } },
-    { icon: '💰', title: 'Money & Reset',           sub: 'Budget envelopes & savings goals',            action: () => window.AtelierUI.navigate('finance') },
     { icon: '💬', title: 'Open Discussion Bubble',  sub: 'Chat & unpack any topic comprehensively',     action: () => window.AtelierBubble?.openWithPrompt('') },
     { icon: '🍵', title: 'Palette: Midnight Matcha',sub: 'Switch color palette to Matcha',              action: () => S.mutate((s) => { s.palette = 'matcha'; s.theme = 'dark'; }) },
     { icon: '🕹', title: 'Palette: Retro Arcade',   sub: 'Switch color palette to Arcade',              action: () => S.mutate((s) => { s.palette = 'arcade'; s.theme = 'dark'; }) },
