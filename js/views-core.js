@@ -88,7 +88,7 @@
         </div>
         <div class="grid-3" style="margin-top:10px;">
           <div class="vibe-slot">
-            <span class="pill pill-culture">🎬 Watch</span>
+            <span class="pill pill-culture">${homeUI.vibeCombo.movie.format === 'Series' ? '📺 Watch Series' : '🎬 Watch'}</span>
             <strong>${esc(homeUI.vibeCombo.movie.title)} (${esc(homeUI.vibeCombo.movie.year)})</strong>
             <span class="text-muted" style="font-size:12px;">${esc(homeUI.vibeCombo.movie.genre)}</span>
           </div>

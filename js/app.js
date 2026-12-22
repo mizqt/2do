@@ -334,7 +334,7 @@
         <div class="form-grid">
           <div class="field-group">
             <label class="field-label">Type</label>
-            <select class="select" name="type"><option>Book</option><option>Course</option><option>Game</option><option>Movie</option><option>Anime</option></select>
+            <select class="select" name="type"><option>Book</option><option>Course</option><option>Game</option><option>Movie</option><option>Series</option><option>Anime</option></select>
           </div>
           <div class="field-group">
             <label class="field-label">Status</label>
@@ -555,7 +555,7 @@
         s.vault.unshift({ id: S.uid('vlt'), type, pillar: pil, title, status, progress: 'Started', rating: 0, takeaway: fd.get('takeaway').trim() });
         if (status === 'Active') {
           if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '' };
-          if (type === 'Movie' || type === 'Anime') s.currentlyInto.watching = title;
+          if (type === 'Movie' || type === 'Series' || type === 'Anime') s.currentlyInto.watching = title;
           else if (type === 'Game') s.currentlyInto.playing = title;
           else s.currentlyInto.reading = title;
         }

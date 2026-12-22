@@ -1563,7 +1563,7 @@
       return;
     }
 
-    const types = ['All', 'Book', 'Course', 'Game', 'Movie', 'Anime'];
+    const types = ['All', 'Book', 'Course', 'Game', 'Movie', 'Series', 'Anime'];
     const statuses = ['All', 'Active', 'Backlog', 'Completed'];
 
     const filtered = st.vault.filter((v) => {
@@ -1655,6 +1655,7 @@
               <option>Course</option>
               <option>Game</option>
               <option>Movie</option>
+              <option>Series</option>
               <option>Anime</option>
             </select>
           </div>
@@ -1738,7 +1739,7 @@
           item.status = sel.value;
           if (item.status === 'Active') {
             if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '' };
-            if (item.type === 'Movie' || item.type === 'Anime') s.currentlyInto.watching = item.title;
+            if (item.type === 'Movie' || item.type === 'Series' || item.type === 'Anime') s.currentlyInto.watching = item.title;
             else if (item.type === 'Game') s.currentlyInto.playing = item.title;
             else s.currentlyInto.reading = item.title;
             window.AtelierUI.toast(`Pinned "${item.title}" to Currently Into! 📌`);
@@ -1795,7 +1796,7 @@
         });
         if (status === 'Active') {
           if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '' };
-          if (type === 'Movie' || type === 'Anime') s.currentlyInto.watching = title;
+          if (type === 'Movie' || type === 'Series' || type === 'Anime') s.currentlyInto.watching = title;
           else if (type === 'Game') s.currentlyInto.playing = title;
           else s.currentlyInto.reading = title;
         }

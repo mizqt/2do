@@ -222,23 +222,57 @@
     return topPool[dayHash % topPool.length].idx;
   }
 
-  function pickSmartNextIndex(items, currentIndex, getTagsFn, getKeyFn, kindFilter = null, getTextFn = null) {
-    if (!items || items.length <= 1) return 0;
-    if (!hasAnyTasteData()) return (currentIndex + 1) % items.length;
+  // Session-level non-repeating deck tracker so clicking "Next ↻" cycles through
+  // the ENTIRE catalog (favorites first, fresh discoveries next) before ever repeating!
+  const seenDeckMap = {};
 
-    const candidates = items.map((item, idx) => {
-      if (idx === currentIndex) return null;
-      const key = getKeyFn(item);
+  function resetSeenDeck(deckKey) {
+    if (deckKey) delete seenDeckMap[deckKey];
+  }
+
+  function pickSmartNextIndex(items, currentIndex, getTagsFn, getKeyFn, kindFilter = null, getTextFn = null, deckKeyOverride = null) {
+    if (!items || items.length <= 1) return 0;
+    const curIdx = ((currentIndex % items.length) + items.length) % items.length;
+    const deckKey = String(deckKeyOverride || kindFilter || 'default');
+    if (!seenDeckMap[deckKey]) seenDeckMap[deckKey] = new Set();
+    const seen = seenDeckMap[deckKey];
+
+    const curItem = items[curIdx];
+    const curKey = curItem ? getKeyFn(curItem) : null;
+    if (curKey) seen.add(curKey);
+
+    let unseen = items
+      .map((item, idx) => ({ item, idx, key: getKeyFn(item) }))
+      .filter((c) => c.idx !== curIdx && !seen.has(c.key));
+
+    // Completed a full pass through every item? Reset cleanly (still excluding current)
+    if (!unseen.length) {
+      seen.clear();
+      if (curKey) seen.add(curKey);
+      unseen = items
+        .map((item, idx) => ({ item, idx, key: getKeyFn(item) }))
+        .filter((c) => c.idx !== curIdx);
+    }
+
+    if (!hasAnyTasteData()) {
+      const pick = unseen[Math.floor(Math.random() * unseen.length)];
+      seen.add(pick.key);
+      return pick.idx;
+    }
+
+    const candidates = unseen.map(({ item, idx, key }) => {
       const rated = getRating(key);
       let s = scoreItem(getTagsFn(item), key, kindFilter, getTextFn ? getTextFn(item) : '');
-      if (!rated) s += 1.2;
+      if (!rated) s += 1.0;
       else if (rated <= 2) s -= 6;
-      s += Math.random() * 1.8;
-      return { idx, score: s };
-    }).filter(Boolean);
+      s += Math.random() * 2.4;
+      return { idx, key, score: s };
+    });
 
     candidates.sort((a, b) => b.score - a.score);
-    return candidates[0].idx;
+    const chosen = candidates[0];
+    seen.add(chosen.key);
+    return chosen.idx;
   }
 
   function scoreNewsItem(newsItem) {
@@ -753,6 +787,7 @@
     scoreNewsItem,
     pickBestInitialIndex,
     pickSmartNextIndex,
+    resetSeenDeck,
     openInterestPicker,
     renderStarsHTML,
     bindStarBars,

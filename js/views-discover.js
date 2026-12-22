@@ -111,183 +111,102 @@
   ];
 
   const MUSIC_RECS = [
-    {
-      title: 'Modal Soul',
-      artist: 'Nujabes',
-      vibe: 'Jazz-Hop · Deep Focus',
-      note: 'Warm vinyl crackle, lush flutes, and effortless groove—ideal soundtrack for creative sprints or sunset walks.',
-      query: 'Nujabes Modal Soul'
-    },
-    {
-      title: 'Music for Airports',
-      artist: 'Brian Eno',
-      vibe: 'Ambient · Reading & Flow',
-      note: 'Pioneering generative ambient loops that turn any room into a calm creative studio.',
-      query: 'Brian Eno Music for Airports'
-    },
-    {
-      title: 'Discovery',
-      artist: 'Daft Punk',
-      vibe: 'French House · High Energy',
-      note: 'Joyful sampling mastery and infectious hooks—great for workouts or pushing past creative block.',
-      query: 'Daft Punk Discovery'
-    },
-    {
-      title: 'In Rainbows',
-      artist: 'Radiohead',
-      vibe: 'Art Rock · Craft Study',
-      note: 'Intimate, warm production with intricate rhythmic layers that reward close headphone listening.',
-      query: 'Radiohead In Rainbows'
-    },
-    {
-      title: 'Pacific',
-      artist: 'Haruomi Hosono, Shigeru Suzuki & Tatsuro Yamashita',
-      vibe: 'Japanese Fusion · Sunny Mood',
-      note: 'Breezy 1978 instrumental island grooves—instant mood lift for weekend mornings.',
-      query: 'Haruomi Hosono Pacific album'
-    },
-    {
-      title: 'C418 — Minecraft Volume Beta',
-      artist: 'C418',
-      vibe: 'Electronic Ambient · Writing',
-      note: 'Nostalgic, slowly blooming piano and synth textures that quietly fuel long focus blocks.',
-      query: 'C418 Minecraft Volume Beta'
-    },
-    {
-      title: 'Kind of Blue',
-      artist: 'Miles Davis',
-      vibe: 'Modal Jazz · Night Wind-Down',
-      note: 'Spacious, unhurried improvisation where every quiet note carries weight.',
-      query: 'Miles Davis Kind of Blue'
-    },
-    {
-      title: 'Random Access Memories',
-      artist: 'Daft Punk',
-      vibe: 'Funk / Electronic · Studio Polish',
-      note: 'A love letter to analog recording craft, live session musicians, and crisp arrangement.',
-      query: 'Daft Punk Random Access Memories'
-    },
-    {
-      title: 'Aja',
-      artist: 'Steely Dan',
-      vibe: 'Jazz Rock · Sonic Perfection',
-      note: 'Studio-engineering benchmark with razor-sharp chord progressions and legendary drum grooves.',
-      query: 'Steely Dan Aja'
-    },
-    {
-      title: 'Spirited Away (Original Soundtrack)',
-      artist: 'Joe Hisaishi',
-      vibe: 'Orchestral · Dreamy & Cinematic',
-      note: 'Masterclass in emotional leitmotifs—evokes wonder, stillness, and nostalgia in minutes.',
-      query: 'Joe Hisaishi Spirited Away Soundtrack'
-    }
+    { title: 'Modal Soul', artist: 'Nujabes', vibe: 'Jazz-Hop · Deep Focus', note: 'Warm vinyl crackle, lush flutes, and effortless groove—ideal soundtrack for creative sprints or sunset walks.', query: 'Nujabes Modal Soul' },
+    { title: 'Music for Airports', artist: 'Brian Eno', vibe: 'Ambient · Reading & Flow', note: 'Pioneering generative ambient loops that turn any room into a calm creative studio.', query: 'Brian Eno Music for Airports' },
+    { title: 'Discovery', artist: 'Daft Punk', vibe: 'French House · High Energy', note: 'Joyful sampling mastery and infectious hooks—great for workouts or pushing past creative block.', query: 'Daft Punk Discovery' },
+    { title: 'In Rainbows', artist: 'Radiohead', vibe: 'Art Rock · Craft Study', note: 'Intimate, warm production with intricate rhythmic layers that reward close headphone listening.', query: 'Radiohead In Rainbows' },
+    { title: 'Pacific', artist: 'Haruomi Hosono, Shigeru Suzuki & Tatsuro Yamashita', vibe: 'Japanese Fusion · Sunny Mood', note: 'Breezy 1978 instrumental island grooves—instant mood lift for weekend mornings.', query: 'Haruomi Hosono Pacific album' },
+    { title: 'Minecraft Volume Beta', artist: 'C418', vibe: 'Electronic Ambient · Writing', note: 'Nostalgic, slowly blooming piano and synth textures that quietly fuel long focus blocks.', query: 'C418 Minecraft Volume Beta' },
+    { title: 'Kind of Blue', artist: 'Miles Davis', vibe: 'Modal Jazz · Night Wind-Down', note: 'Spacious, unhurried improvisation where every quiet note carries weight.', query: 'Miles Davis Kind of Blue' },
+    { title: 'Random Access Memories', artist: 'Daft Punk', vibe: 'Funk / Electronic · Studio Polish', note: 'A love letter to analog recording craft, live session musicians, and crisp arrangement.', query: 'Daft Punk Random Access Memories' },
+    { title: 'Aja', artist: 'Steely Dan', vibe: 'Jazz Rock · Sonic Perfection', note: 'Studio-engineering benchmark with razor-sharp chord progressions and legendary drum grooves.', query: 'Steely Dan Aja' },
+    { title: 'Spirited Away (OST)', artist: 'Joe Hisaishi', vibe: 'Orchestral · Dreamy & Cinematic', note: 'Masterclass in emotional leitmotifs—evokes wonder, stillness, and nostalgia in minutes.', query: 'Joe Hisaishi Spirited Away Soundtrack' },
+    { title: 'Donuts', artist: 'J Dilla', vibe: 'Instrumental Hip-Hop · Beat Craft', note: '31 brief, soulful sample-flips stitched into a continuous beat tape bursting with humanity and swing.', query: 'J Dilla Donuts album' },
+    { title: 'Madvillainy', artist: 'Madvillain (MF DOOM & Madlib)', vibe: 'Abstract Hip-Hop · Cult Classic', note: 'Comic-book villain rhymes over dusty crate-dug jazz loops—playful, weird, and endlessly quotable.', query: 'Madvillain Madvillainy album' },
+    { title: 'Currents', artist: 'Tame Impala', vibe: 'Psychedelic Pop · Late-Night Drive', note: 'Shimmering synths, crisp snare snaps, and dreamy hooks about outgrowing an old version of yourself.', query: 'Tame Impala Currents' },
+    { title: 'Demon Days', artist: 'Gorillaz', vibe: 'Alt / Trip-Hop · Genre Mashup', note: 'Cartoon-band worldbuilding colliding hip-hop, post-punk, gospel choirs, and moody grooves.', query: 'Gorillaz Demon Days' },
+    { title: 'Blonde', artist: 'Frank Ocean', vibe: 'Alt R&B · Introspective', note: 'Sparse guitars, pitch-shifted memories, and bittersweet late-night honesty.', query: 'Frank Ocean Blonde album' },
+    { title: 'good kid, m.A.A.d city', artist: 'Kendrick Lamar', vibe: 'Hip-Hop · Cinematic Storytelling', note: 'Structured like a short film—every skit and beat switch drives a tense coming-of-age story.', query: 'Kendrick Lamar good kid maad city' },
+    { title: 'Mint Jams', artist: 'Casiopea', vibe: 'Japanese Jazz-Fusion · Electric Energy', note: 'Live 1982 Tokyo virtuoso jazz-funk with joyous basslines and arcade-era sunshine.', query: 'Casiopea Mint Jams' },
+    { title: 'Cowboy Bebop (OST)', artist: 'Seatbelts / Yoko Kanno', vibe: 'Bebop Jazz & Blues · Anime Classic', note: 'High-octane brass, smoky noir ballads, and space-western swagger in one iconic soundtrack.', query: 'Seatbelts Cowboy Bebop OST' },
+    { title: 'The Universe Smiles Upon You', artist: 'Khruangbin', vibe: 'Thai-Funk Psychedelic · Chill Groove', note: 'Hypnotic reverb-drenched guitar and warm basslines inspired by 1960s Thai cassette tapes.', query: 'Khruangbin The Universe Smiles Upon You' },
+    { title: 'Malibu', artist: 'Anderson .Paak', vibe: 'Neo-Soul / Funk · Feel-Good', note: 'Raspy vocals, live-band percussion, and sun-soaked California warmth from front to back.', query: 'Anderson Paak Malibu album' },
+    { title: 'Songs in the Key of Life', artist: 'Stevie Wonder', vibe: 'Soul / Funk · Pure Genius', note: 'Bursting with horns, synth innovation, and life-affirming melodies—an essential joyful masterpiece.', query: 'Stevie Wonder Songs in the Key of Life' },
+    { title: 'Black Sands', artist: 'Bonobo', vibe: 'Downtempo Electronic · Cozy Flow', note: 'Organic strings, upright bass, and crisp downtempo beats tailored for sketching or rainy afternoons.', query: 'Bonobo Black Sands' },
+    { title: 'Music Has the Right to Children', artist: 'Boards of Canada', vibe: 'IDM / Nostalgic Synth · Dreamlike', note: 'Warped VHS-tape synths and nature-documentary warmth—hauntingly cozy background music.', query: 'Boards of Canada Music Has the Right to Children' },
+    { title: 'IGOR', artist: 'Tyler, The Creator', vibe: 'Neo-Soul / Synth Rap · Bold Concept', note: 'Fuzzy analog synths, abrupt emotional turns, and fearless DIY production telling a full heartbreak arc.', query: 'Tyler the Creator IGOR album' },
+    { title: 'Remain in Light', artist: 'Talking Heads', vibe: 'New Wave / Afrobeat · Kinetic Groove', note: 'Polyrhythmic funk layers produced with Brian Eno—weird, danceable, and decades ahead of its time.', query: 'Talking Heads Remain in Light' },
+    { title: 'Hollow Knight (OST)', artist: 'Christopher Larkin', vibe: 'Game OST · Melancholy & Wonder', note: 'Delicate piano and sweeping strings that make quiet exploration feel mythic.', query: 'Christopher Larkin Hollow Knight Soundtrack' },
+    { title: 'Hades (OST)', artist: 'Darren Korb', vibe: 'Game OST · Mediterranean Prog Rock', note: 'Bouzouki riffs colliding with heavy bass grooves—instant adrenaline for boss fights or sprints.', query: 'Darren Korb Hades Soundtrack' },
+    { title: 'Selected Ambient Works 85–92', artist: 'Aphex Twin', vibe: 'Ambient Techno · Hypnotic', note: 'Lush, alien, strangely comforting electronic sketches recorded on homemade gear.', query: 'Aphex Twin Selected Ambient Works 85-92' },
+    { title: 'Rumours', artist: 'Fleetwood Mac', vibe: 'Classic Rock · Timeless Songcraft', note: 'Every single track is a hook—immaculate harmonies born out of behind-the-scenes studio drama.', query: 'Fleetwood Mac Rumours' },
+    { title: 'The Earth Is Not a Cold Dead Place', artist: 'Explosions in the Sky', vibe: 'Post-Rock · Cinematic Writing Fuel', note: 'Zero lyrics, huge swelling guitars—feels like the closing montage of an unforgettable indie film.', query: 'Explosions in the Sky The Earth Is Not a Cold Dead Place' },
+    { title: 'For You', artist: 'Tatsuro Yamashita', vibe: 'City Pop · Golden Hour', note: 'Crisp rhythm guitar, sparkling brass, and unstoppable 1982 summer-drive energy.', query: 'Tatsuro Yamashita For You album' },
+    { title: 'Waltz for Debby', artist: 'Bill Evans Trio', vibe: 'Piano Jazz · Coffeehouse Rain', note: 'Recorded live at the Village Vanguard—glasses clinking softly behind luminous piano chords.', query: 'Bill Evans Waltz for Debby' },
+    { title: 'Head Hunters', artist: 'Herbie Hancock', vibe: 'Jazz-Funk · Infectious Synth Groove', note: 'Rubbery basslines and playful clavinet riffs that bridge classic jazz and hip-hop sampling.', query: 'Herbie Hancock Head Hunters' },
+    { title: 'Is This It', artist: 'The Strokes', vibe: 'Indie Garage Rock · Effortless Cool', note: 'Tight interlocking guitars and zero wasted seconds—36 minutes of pure New York momentum.', query: 'The Strokes Is This It' },
+    { title: 'AM', artist: 'Arctic Monkeys', vibe: 'Indie Rock · Midnight Swagger', note: 'Heavy hip-hop-inspired drums, slick guitar riffs, and late-night storytelling.', query: 'Arctic Monkeys AM album' },
+    { title: 'Bloom', artist: 'Beach House', vibe: 'Dream Pop · Starlit Drift', note: 'Velvety organ swells and shimmering slide guitar—like floating over a quiet night city.', query: 'Beach House Bloom album' },
+    { title: 'Love Deluxe', artist: 'Sade', vibe: 'Smooth Soul / Jazz · Velvet Calm', note: 'Unmatched restraint, smoky vocals, and timeless slow-burn production for unwinding.', query: 'Sade Love Deluxe' },
+    { title: 'What’s Going On', artist: 'Marvin Gaye', vibe: 'Soul · Seamless Concept Album', note: 'Songs melt directly into one another with lush strings, congas, and urgent empathy.', query: 'Marvin Gaye Whats Going On' },
+    { title: 'A Son of the Sun', artist: 'Uyama Hiroto', vibe: 'Japanese Jazz-Hop · Warm Saxophone', note: 'Nujabes’ closest collaborator crafting soaring sax melodies over crisp hip-hop percussion.', query: 'Uyama Hiroto A Son of the Sun' },
+    { title: 'Cross (†)', artist: 'Justice', vibe: 'Electro / French Touch · Gym & Adrenaline', note: 'Crunchy distorted disco-house riffs that hit like a stadium anthem.', query: 'Justice Cross album' },
+    { title: 'Sinestesia', artist: 'Efek Rumah Kaca', vibe: 'Indonesian Indie Rock · Poetic & Bold', note: 'Color-coded Indonesian alt-rock epic blending lush arrangements with sharp social storytelling.', query: 'Efek Rumah Kaca Sinestesia' },
+    { title: 'Centralismo', artist: 'Sore', vibe: 'Indonesian Baroque Pop · Retro Cinema', note: 'Nostalgic Jakarta vintage pop-jazz with warm horns and film-score elegance.', query: 'Sore Centralismo album' },
+    { title: 'Menari Dengan Bayangan', artist: 'Hindia', vibe: 'Indonesian Alt-Pop · Honest & Raw', note: 'Candid modern Jakarta stories wrapped in catchy synths and indie-rock catharsis.', query: 'Hindia Menari Dengan Bayangan' },
+    { title: 'What Do You Really Know?', artist: 'Reality Club', vibe: 'Indonesian Indie Rock · Cinematic Hooks', note: 'Playful, theatrical indie rock from Jakarta full of sharp guitar riffs and late-night charm.', query: 'Reality Club What Do You Really Know' }
   ];
 
   const MOVIE_RECS = [
-    {
-      title: 'The Secret Life of Walter Mitty',
-      year: '2013',
-      genre: 'Adventure · Drama',
-      director: 'Ben Stiller',
-      note: 'Gorgeous photography and an uplifting reminder to step outside, chase curiosity, and live your own story.',
-      imdbQuery: 'The Secret Life of Walter Mitty 2013'
-    },
-    {
-      title: 'Arrival',
-      year: '2016',
-      genre: 'Sci-Fi · Mind-Bender',
-      director: 'Denis Villeneuve',
-      note: 'Quiet, atmospheric storytelling paired with unforgettable sound design and a moving twist on time and language.',
-      imdbQuery: 'Arrival 2016 Denis Villeneuve'
-    },
-    {
-      title: 'Spider-Man: Into the Spider-Verse',
-      year: '2018',
-      genre: 'Animation · Visual Craft',
-      director: 'Persichetti, Ramsey, Rothman',
-      note: 'Every frame looks like a hand-crafted comic illustration; revolutionary pacing, color, and soundtrack synergy.',
-      imdbQuery: 'Spider-Man Into the Spider-Verse 2018'
-    },
-    {
-      title: 'Perfect Days',
-      year: '2023',
-      genre: 'Slice of Life · Contemplative',
-      director: 'Wim Wenders',
-      note: 'A meditative portrait of finding beauty in daily rituals, cassette tapes, paperbacks, and sunlight through trees.',
-      imdbQuery: 'Perfect Days 2023 Wim Wenders'
-    },
-    {
-      title: 'Blade Runner 2049',
-      year: '2017',
-      genre: 'Neo-Noir Sci-Fi',
-      director: 'Denis Villeneuve',
-      note: 'Roger Deakins’ masterclass in light, fog, and silhouette—pure visual reference gold for photographers and artists.',
-      imdbQuery: 'Blade Runner 2049'
-    },
-    {
-      title: 'Whiplash',
-      year: '2014',
-      genre: 'Music · Psychological Drama',
-      director: 'Damien Chazelle',
-      note: 'Razor-sharp editing and kinetic jazz energy exploring obsession, craft, and discipline.',
-      imdbQuery: 'Whiplash 2014'
-    },
-    {
-      title: 'Your Name (Kimi no Na wa)',
-      year: '2016',
-      genre: 'Anime · Romance / Fantasy',
-      director: 'Makoto Shinkai',
-      note: 'Breathtaking sky palettes, golden-hour lighting, and an emotionally soaring RADWIMPS score.',
-      imdbQuery: 'Your Name 2016 Makoto Shinkai'
-    },
-    {
-      title: 'The Grand Budapest Hotel',
-      year: '2014',
-      genre: 'Comedy · Visual Storytelling',
-      director: 'Wes Anderson',
-      note: 'Symmetrical framing, pastel color theory, and playful nested storytelling executed like clockwork.',
-      imdbQuery: 'The Grand Budapest Hotel 2014'
-    },
-    {
-      title: 'Kiki’s Delivery Service',
-      year: '1989',
-      genre: 'Anime · Cozy Coming-of-Age',
-      director: 'Hayao Miyazaki',
-      note: 'Surprisingly wise story about creative burnout, independence, and rediscovering your spark by taking a break.',
-      imdbQuery: 'Kikis Delivery Service 1989'
-    },
-    {
-      title: 'Soul',
-      year: '2020',
-      genre: 'Animation · Jazz & Philosophy',
-      director: 'Pete Docter',
-      note: 'Explores the difference between chasing one huge goal and actually savoring the spark of everyday living.',
-      imdbQuery: 'Soul 2020 Pixar'
-    },
-    {
-      title: 'Moneyball',
-      year: '2011',
-      genre: 'Sports · Stats & Underdog Drama',
-      director: 'Bennett Miller',
-      note: 'Aaron Sorkin dialogue meets real-life sports analytics—turning spreadsheets and overlooked players into high-stakes cinema.',
-      imdbQuery: 'Moneyball 2011'
-    },
-    {
-      title: 'Rush',
-      year: '2013',
-      genre: 'Sports · F1 Rivalry Biopic',
-      director: 'Ron Howard',
-      note: 'Visceral 1970s Formula 1 sound design and an electric clash of personalities between James Hunt and Niki Lauda.',
-      imdbQuery: 'Rush 2013 Ron Howard'
-    },
-    {
-      title: 'Free Solo',
-      year: '2018',
-      genre: 'Sports Documentary · Climbing',
-      director: 'Chai Vasarhelyi & Jimmy Chin',
-      note: 'Palms-sweating cinematography following Alex Honnold’s rope-free climb up El Capitan—pure focus and human psychology.',
-      imdbQuery: 'Free Solo 2018'
-    }
+    // --- MOVIES ---
+    { format: 'Movie', title: 'The Secret Life of Walter Mitty', year: '2013', genre: 'Adventure · Drama', director: 'Ben Stiller', note: 'Gorgeous photography and an uplifting reminder to step outside, chase curiosity, and live your own story.', imdbQuery: 'The Secret Life of Walter Mitty 2013' },
+    { format: 'Movie', title: 'Arrival', year: '2016', genre: 'Sci-Fi · Mind-Bender', director: 'Denis Villeneuve', note: 'Quiet, atmospheric storytelling paired with unforgettable sound design and a moving twist on time and language.', imdbQuery: 'Arrival 2016 Denis Villeneuve' },
+    { format: 'Movie', title: 'Spider-Man: Into the Spider-Verse', year: '2018', genre: 'Animation · Visual Craft', director: 'Persichetti, Ramsey, Rothman', note: 'Every frame looks like a hand-crafted comic illustration; revolutionary pacing, color, and soundtrack synergy.', imdbQuery: 'Spider-Man Into the Spider-Verse 2018' },
+    { format: 'Movie', title: 'Perfect Days', year: '2023', genre: 'Slice of Life · Contemplative', director: 'Wim Wenders', note: 'A meditative portrait of finding beauty in daily rituals, cassette tapes, paperbacks, and sunlight through trees.', imdbQuery: 'Perfect Days 2023 Wim Wenders' },
+    { format: 'Movie', title: 'Blade Runner 2049', year: '2017', genre: 'Neo-Noir Sci-Fi', director: 'Denis Villeneuve', note: 'Roger Deakins’ masterclass in light, fog, and silhouette—pure visual reference gold for photographers and artists.', imdbQuery: 'Blade Runner 2049' },
+    { format: 'Movie', title: 'Whiplash', year: '2014', genre: 'Music · Psychological Drama', director: 'Damien Chazelle', note: 'Razor-sharp editing and kinetic jazz energy exploring obsession, craft, and discipline.', imdbQuery: 'Whiplash 2014' },
+    { format: 'Movie', title: 'Your Name (Kimi no Na wa)', year: '2016', genre: 'Anime · Romance / Fantasy', director: 'Makoto Shinkai', note: 'Breathtaking sky palettes, golden-hour lighting, and an emotionally soaring RADWIMPS score.', imdbQuery: 'Your Name 2016 Makoto Shinkai' },
+    { format: 'Movie', title: 'The Grand Budapest Hotel', year: '2014', genre: 'Comedy · Visual Storytelling', director: 'Wes Anderson', note: 'Symmetrical framing, pastel color theory, and playful nested storytelling executed like clockwork.', imdbQuery: 'The Grand Budapest Hotel 2014' },
+    { format: 'Movie', title: 'Kiki’s Delivery Service', year: '1989', genre: 'Anime · Cozy Coming-of-Age', director: 'Hayao Miyazaki', note: 'Surprisingly wise story about creative burnout, independence, and rediscovering your spark by taking a break.', imdbQuery: 'Kikis Delivery Service 1989' },
+    { format: 'Movie', title: 'Soul', year: '2020', genre: 'Animation · Jazz & Philosophy', director: 'Pete Docter', note: 'Explores the difference between chasing one huge goal and actually savoring the spark of everyday living.', imdbQuery: 'Soul 2020 Pixar' },
+    { format: 'Movie', title: 'Moneyball', year: '2011', genre: 'Sports · Stats & Underdog Drama', director: 'Bennett Miller', note: 'Aaron Sorkin dialogue meets real-life sports analytics—turning spreadsheets and overlooked players into high-stakes cinema.', imdbQuery: 'Moneyball 2011' },
+    { format: 'Movie', title: 'Rush', year: '2013', genre: 'Sports · F1 Rivalry Biopic', director: 'Ron Howard', note: 'Visceral 1970s Formula 1 sound design and an electric clash of personalities between James Hunt and Niki Lauda.', imdbQuery: 'Rush 2013 Ron Howard' },
+    { format: 'Movie', title: 'Free Solo', year: '2018', genre: 'Sports Documentary · Climbing', director: 'Chai Vasarhelyi & Jimmy Chin', note: 'Palms-sweating cinematography following Alex Honnold’s rope-free climb up El Capitan—pure focus and human psychology.', imdbQuery: 'Free Solo 2018' },
+    { format: 'Movie', title: 'Parasite', year: '2019', genre: 'Thriller · Dark Comedy', director: 'Bong Joon-ho', note: 'Precision architectural framing and razor-sharp tonal shifts from hilarious caper to jaw-dropping thriller.', imdbQuery: 'Parasite 2019 Bong Joon-ho' },
+    { format: 'Movie', title: 'Everything Everywhere All at Once', year: '2022', genre: 'Sci-Fi · Action / Heart', director: 'Daniel Kwan & Daniel Scheinert', note: 'Maximalist multiverse madness that somehow sticks one of the warmest, most grounded family endings in recent cinema.', imdbQuery: 'Everything Everywhere All at Once 2022' },
+    { format: 'Movie', title: 'Knives Out', year: '2019', genre: 'Whodunit Mystery · Comedy', director: 'Rian Johnson', note: 'Cozy autumn sweaters, a sprawling mansion, and a twisty modern detective puzzle that keeps flipping the board.', imdbQuery: 'Knives Out 2019' },
+    { format: 'Movie', title: 'The Prestige', year: '2006', genre: 'Mystery · Period Thriller', director: 'Christopher Nolan', note: 'Two rival Victorian magicians locked in an escalating duel of obsession—built like a magic trick you want to rewatch immediately.', imdbQuery: 'The Prestige 2006' },
+    { format: 'Movie', title: 'Memories of Murder', year: '2003', genre: 'Crime · Detective Drama', director: 'Bong Joon-ho', note: 'Rain-soaked 1980s Korean countryside, darkly funny small-town detectives, and an unforgettable slow-burn mystery.', imdbQuery: 'Memories of Murder 2003' },
+    { format: 'Movie', title: 'Mad Max: Fury Road', year: '2015', genre: 'Action · Visual Worldbuilding', director: 'George Miller', note: 'A two-hour practical-effects symphony that tells an entire post-apocalyptic lore with barely any exposition.', imdbQuery: 'Mad Max Fury Road 2015' },
+    { format: 'Movie', title: 'Baby Driver', year: '2017', genre: 'Heist Action · Music-Synced', director: 'Edgar Wright', note: 'Every car chase, gunshot, and footstep is choreographed to the beat of the soundtrack.', imdbQuery: 'Baby Driver 2017' },
+    { format: 'Movie', title: 'Senna', year: '2010', genre: 'Sports Documentary · F1 Legend', director: 'Asif Kapadia', note: 'Assembled purely from archival race footage—plays like a gripping thriller about brilliance, rivalry, and courage.', imdbQuery: 'Senna 2010 documentary' },
+    { format: 'Movie', title: 'The Raid: Redemption', year: '2011', genre: 'Action · Martial Arts Classic', director: 'Gareth Evans', note: 'Relentless Indonesian Pencak Silat choreography inside a single locked Jakarta apartment block—zero wasted motion.', imdbQuery: 'The Raid Redemption 2011' },
+
+    // --- TV SERIES & MINI-SERIES ---
+    { format: 'Series', title: 'Severance', year: '2022–', seasons: '2 Seasons', genre: 'Sci-Fi · Psychological Mystery', director: 'Dan Erickson & Ben Stiller', note: 'Office workers surgically split their work and personal memories—eerie minimalist design and one of TV’s sharpest mystery boxes.', imdbQuery: 'Severance TV series 2022' },
+    { format: 'Series', title: 'Andor', year: '2022–2025', seasons: '2 Seasons', genre: 'Sci-Fi · Political Spy Thriller', director: 'Tony Gilroy', note: 'Grounded, tense heist-and-rebellion writing with tactile sets and zero fluff—you don’t even need Star Wars homework.', imdbQuery: 'Andor TV series 2022' },
+    { format: 'Series', title: 'Chernobyl', year: '2019', seasons: '5-Ep Mini-Series', genre: 'History · Tense Drama', director: 'Craig Mazin', note: 'Five gripping hours dissecting how a catastrophe happened—and the scientists and ordinary people who risked everything to stop it.', imdbQuery: 'Chernobyl HBO 2019' },
+    { format: 'Series', title: 'Shōgun', year: '2024–', seasons: '10 Eps · S1', genre: 'Historical · Political Epic', director: 'Rachel Kondo & Justin Marks', note: '1600s feudal Japan chess matches—sumptuous cinematography, ruthless diplomacy, and towering performances.', imdbQuery: 'Shogun TV series 2024' },
+    { format: 'Series', title: 'Arcane', year: '2021–2024', seasons: '2 Seasons', genre: 'Animated · Steampunk Fantasy', director: 'Christian Linke & Alex Yee', note: 'Every frame looks hand-painted in oil and charcoal—ferocious action, tragic sibling rivalry, and stellar worldbuilding.', imdbQuery: 'Arcane TV series 2021' },
+    { format: 'Series', title: 'Dark', year: '2017–2020', seasons: '3 Seasons · Complete', genre: 'Sci-Fi · Time-Loop Mystery', director: 'Baran bo Odar & Jantje Friese', note: 'A German puzzle-box masterpiece plotted down to the last clue—rewarding if you love untangling wild timelines.', imdbQuery: 'Dark Netflix series 2017' },
+    { format: 'Series', title: 'The Bear', year: '2022–', seasons: '3+ Seasons', genre: 'Food & Craft · High-Wire Drama', director: 'Christopher Storer', note: 'Breathless kitchen choreography, culinary obsession, and found-family tenderness in a chaotic Chicago sandwich shop.', imdbQuery: 'The Bear TV series 2022' },
+    { format: 'Series', title: 'Ted Lasso', year: '2020–2023', seasons: '3 Seasons · Complete', genre: 'Sports · Feel-Good Comedy', director: 'Jason Sudeikis & Bill Lawrence', note: 'An optimistic American coach takes over an English football club—surprisingly sharp about teamwork, pressure, and kindness.', imdbQuery: 'Ted Lasso TV series' },
+    { format: 'Series', title: 'True Detective (Season 1)', year: '2014', seasons: '8-Ep Anthology', genre: 'Noir Mystery · Southern Gothic', director: 'Nic Pizzolatto & Cary Fukunaga', note: 'Two haunted detectives chasing a decades-long Louisiana mystery—iconic dialogue, eerie atmosphere, and legendary tracking shots.', imdbQuery: 'True Detective Season 1' },
+    { format: 'Series', title: 'Better Call Saul', year: '2015–2022', seasons: '6 Seasons · Complete', genre: 'Character Drama · Legal Crime', director: 'Vince Gilligan & Peter Gould', note: 'Masterclass in slow-burn visual storytelling, clever con-artist schemes, and deeply human character evolution.', imdbQuery: 'Better Call Saul TV series' },
+    { format: 'Series', title: 'Mr. Robot', year: '2015–2019', seasons: '4 Seasons · Complete', genre: 'Cyber Thriller · Psychological', director: 'Sam Esmail', note: 'Authentic hacking details, bold off-center cinematography, and mind-bending plot twists that stick the landing.', imdbQuery: 'Mr Robot TV series' },
+    { format: 'Series', title: 'The Queen’s Gambit', year: '2020', seasons: '7-Ep Mini-Series', genre: 'Drama · Chess & Rivalry', director: 'Scott Frank', note: 'Turns silent 1960s chess matches into edge-of-your-seat sports thrillers with gorgeous retro styling.', imdbQuery: 'The Queens Gambit 2020' },
+    { format: 'Series', title: 'Silo', year: '2023–', seasons: '2 Seasons', genre: 'Dystopian · Underground Mystery', director: 'Graham Yost', note: 'Ten thousand people live inside a giant underground bunker where asking about the outside is forbidden—pure mystery-hook fuel.', imdbQuery: 'Silo TV series 2023' },
+    { format: 'Series', title: 'Slow Horses', year: '2022–', seasons: '4+ Seasons', genre: 'Spy Thriller · British Dark Comedy', director: 'Will Smith', note: 'Gary Oldman leads a squad of disgraced MI5 misfits who keep stumbling into real conspiracies—snappy 6-episode seasons.', imdbQuery: 'Slow Horses TV series' },
+    { format: 'Series', title: 'Succession', year: '2018–2023', seasons: '4 Seasons · Complete', genre: 'Dark Comedy · Power Drama', director: 'Jesse Armstrong', note: 'Razor-fast dialogue, handheld camera tension, and an unforgettable orchestral score chronicling a chaotic media empire.', imdbQuery: 'Succession HBO series' },
+    { format: 'Series', title: 'The Last Dance', year: '2020', seasons: '10-Ep Docuseries', genre: 'Sports Docuseries · NBA History', director: 'Jason Hehir', note: 'Behind-the-scenes archive gold of Michael Jordan and the 1997–98 Chicago Bulls—electric rivalries, tactics, and 90s soundtrack.', imdbQuery: 'The Last Dance 2020' },
+    { format: 'Series', title: 'Welcome to Wrexham', year: '2022–', seasons: '3+ Seasons', genre: 'Sports Docuseries · Underdog Football', director: 'Rob McElhenney & Ryan Reynolds', note: 'Real-life Football Manager come to life—reviving a historic Welsh working-class club from the fifth tier.', imdbQuery: 'Welcome to Wrexham' },
+    { format: 'Series', title: 'Formula 1: Drive to Survive', year: '2019–', seasons: '6+ Seasons', genre: 'Sports Docuseries · Motorsport', director: 'Box to Box Films', note: 'Paddock politics, pit-wall strategy gambles, and underdog midfield battles that hook even brand-new F1 viewers.', imdbQuery: 'Formula 1 Drive to Survive' },
+    { format: 'Series', title: 'Frieren: Beyond Journey’s End', year: '2023–', seasons: '28 Eps · S1', genre: 'Anime Series · Cozy Fantasy', director: 'Keiichiro Saito', note: 'Starts right AFTER the heroes defeat the Demon King—quiet, funny, deeply moving reflections on memory, friendship, and magic.', imdbQuery: 'Frieren Beyond Journeys End anime' },
+    { format: 'Series', title: 'Haikyu!!', year: '2014–2020', seasons: '4 Seasons', genre: 'Anime Series · Sports Tactics', director: 'Susumu Mitsunaka', note: 'Pure adrenaline underdog volleyball where every single match feels like a tactical chess duel with heart.', imdbQuery: 'Haikyuu anime series' },
+    { format: 'Series', title: 'Cowboy Bebop', year: '1998', seasons: '26 Eps · Complete', genre: 'Anime Series · Sci-Fi Noir', director: 'Shinichirō Watanabe', note: 'Bounty hunters drifting across the solar system to a jazz soundtrack—stylish episodic stories with a legendary finale.', imdbQuery: 'Cowboy Bebop 1998 anime' },
+    { format: 'Series', title: 'Vinland Saga', year: '2019–2023', seasons: '2 Seasons', genre: 'Anime Series · Viking Historical', director: 'Shūhei Yabuta', note: 'Starts as a ferocious 11th-century revenge epic and evolves into one of the most moving redemption arcs in storytelling.', imdbQuery: 'Vinland Saga anime' },
+    { format: 'Series', title: 'Blue Eye Samurai', year: '2023–', seasons: '8 Eps · S1', genre: 'Animated Series · Historical Action', director: 'Amber Noizumi & Michael Green', note: 'Edo-period Japan brought to life with ferocious sword choreography, rich craft details, and cinematic framing.', imdbQuery: 'Blue Eye Samurai 2023' },
+    { format: 'Series', title: 'Gadis Kretek (Cigarette Girl)', year: '2023', seasons: '5-Ep Mini-Series', genre: 'Indonesian Historical Drama · Romance', director: 'Kamila Andini & Ifa Isfansyah', note: 'Lush 1960s Java cinematography weaving clove-spice craft, lost love, and Indonesian history across two timelines.', imdbQuery: 'Gadis Kretek Cigarette Girl 2023' }
   ];
 
   const FUN_FACTS = [
@@ -657,7 +576,8 @@
     radarLang: 'en', // 'en' | 'id'
     radarCache: {}, // key -> { loading, items, error }
     musicIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(MUSIC_RECS, (m) => [m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, daySeed()) : daySeed() % MUSIC_RECS.length,
-    movieIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(MOVIE_RECS, (m) => [m.genre, m.director], (m) => 'movie:' + m.title, 'Movie', (m) => `${m.title} ${m.note}`, daySeed()) : daySeed() % MOVIE_RECS.length,
+    watchType: S.getNavPref ? S.getNavPref('watchType', 'All') : 'All', // 'All' | 'Movie' | 'Series'
+    movieIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(MOVIE_RECS, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, null, (m) => `${m.title} ${m.note}`, daySeed()) : daySeed() % MOVIE_RECS.length,
     factIndex: daySeed() % FUN_FACTS.length,
     promptIndex: daySeed() % WRITING_PROMPTS.length,
     promptCat: S.getNavPref ? S.getNavPref('writingCat', 'daily_journal') : 'daily_journal',
@@ -1852,7 +1772,10 @@
     }
 
     const music = MUSIC_RECS[feedState.musicIndex % MUSIC_RECS.length];
-    const movie = MOVIE_RECS[feedState.movieIndex % MOVIE_RECS.length];
+    const watchType = ['All', 'Movie', 'Series'].includes(feedState.watchType) ? feedState.watchType : 'All';
+    const watchPool = watchType === 'All' ? MOVIE_RECS : MOVIE_RECS.filter((w) => w.format === watchType);
+    const movie = watchPool[feedState.movieIndex % watchPool.length] || MOVIE_RECS[0];
+    const isSeries = movie.format === 'Series';
     const factText = feedState.liveFactText || FUN_FACTS[feedState.factIndex % FUN_FACTS.length];
     const validCatIds = WRITING_PROMPT_CATS.map((c) => c.id);
     const activePromptCat = validCatIds.includes(feedState.promptCat) ? feedState.promptCat : 'daily_journal';
@@ -1867,7 +1790,9 @@
 
     const ytMusicUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(music.query)}`;
     const spMusicUrl = `https://open.spotify.com/search/${encodeURIComponent(music.query)}`;
-    const lbMovieUrl = `https://letterboxd.com/search/${encodeURIComponent(movie.title)}/`;
+    const lbMovieUrl = isSeries
+      ? `https://www.themoviedb.org/search/tv?query=${encodeURIComponent(movie.title)}`
+      : `https://letterboxd.com/search/${encodeURIComponent(movie.title)}/`;
     const imdbMovieUrl = `https://www.imdb.com/find/?q=${encodeURIComponent(movie.imdbQuery)}`;
 
     hostEl.innerHTML = `
@@ -1882,7 +1807,7 @@
             <span class="washi-tape tape-craft" aria-hidden="true"></span>
             <div class="item-top">
               <span class="pill pill-craft">♫ Listen</span>
-              <button class="btn btn-ghost btn-xs" id="btn-roll-music" title="Next music pick">Next ↻</button>
+              <button class="btn btn-ghost btn-xs" id="btn-roll-music" title="Next music pick (${MUSIC_RECS.length} in deck)">Next ↻</button>
             </div>
             <div>
               <h3 class="item-title">${esc(music.title)}</h3>
@@ -1904,28 +1829,33 @@
             </div>
           </div>
 
-          <!-- Daily Movie Recommendation -->
+          <!-- Daily Watch Recommendation (Movies & TV Series) -->
           <div class="item-card pick-movie">
             <span class="washi-tape tape-culture" aria-hidden="true"></span>
-            <div class="item-top">
-              <span class="pill pill-culture">✿ Watch</span>
-              <button class="btn btn-ghost btn-xs" id="btn-roll-movie" title="Next movie pick">Next ↻</button>
+            <div class="item-top" style="gap:6px;flex-wrap:wrap;">
+              <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+                <span class="pill pill-culture">${isSeries ? '📺 Series' : '🎬 Movie'}</span>
+                <button type="button" class="filter-chip ${watchType === 'All' ? 'active' : ''}" data-watch-type="All" style="padding:2px 7px;font-size:10.5px;">All</button>
+                <button type="button" class="filter-chip ${watchType === 'Movie' ? 'active' : ''}" data-watch-type="Movie" style="padding:2px 7px;font-size:10.5px;">Movies</button>
+                <button type="button" class="filter-chip ${watchType === 'Series' ? 'active' : ''}" data-watch-type="Series" style="padding:2px 7px;font-size:10.5px;">Series</button>
+              </div>
+              <button class="btn btn-ghost btn-xs" id="btn-roll-movie" title="Next watch pick (${watchPool.length} in deck)">Next ↻</button>
             </div>
             <div>
               <h3 class="item-title">${esc(movie.title)} <span class="text-muted" style="font-size:13px;font-weight:500;">(${esc(movie.year)})</span></h3>
-              <div class="text-muted" style="font-size:12.5px;">${esc(movie.director)} · ${esc(movie.genre)}</div>
+              <div class="text-muted" style="font-size:12.5px;">${isSeries && movie.seasons ? `${esc(movie.seasons)} · ` : ''}${esc(movie.director)} · ${esc(movie.genre)}</div>
             </div>
             <p class="item-note">${esc(movie.note)}</p>
-            ${T ? T.renderStarsHTML({ key: 'movie:' + movie.title, kind: 'Movie', title: `${movie.title} (${movie.year})`, tags: [movie.genre, movie.director], url: lbMovieUrl }) : ''}
+            ${T ? T.renderStarsHTML({ key: 'movie:' + movie.title, kind: isSeries ? 'Series' : 'Movie', title: `${movie.title} (${movie.year})`, tags: [movie.format, movie.genre, movie.director], url: lbMovieUrl }) : ''}
             <div class="item-footer">
               <div style="display:flex;gap:10px;">
-                <a class="ext-link-sm" href="${lbMovieUrl}" target="_blank" rel="noopener noreferrer">Letterboxd ↗</a>
+                <a class="ext-link-sm" href="${lbMovieUrl}" target="_blank" rel="noopener noreferrer">${isSeries ? 'TMDB ↗' : 'Letterboxd ↗'}</a>
                 <a class="ext-link-sm" href="${imdbMovieUrl}" target="_blank" rel="noopener noreferrer">IMDb ↗</a>
               </div>
               <div style="display:flex;gap:5px;">
                 ${heartBtnHTML('movie:' + movie.title, 'btn-heart-movie')}
                 <button class="btn btn-ghost btn-xs" id="btn-pin-movie" title="Pin to Currently Into (Watching)">📌</button>
-                <button class="btn btn-ghost btn-xs" id="btn-share-movie" title="Share movie with a friend">📤</button>
+                <button class="btn btn-ghost btn-xs" id="btn-share-movie" title="Share pick with a friend">📤</button>
                 <button class="btn btn-primary btn-xs" id="btn-vault-movie">+ List</button>
               </div>
             </div>
@@ -2002,7 +1932,7 @@
       window.AtelierUI?.toast(`Pinned "${movie.title}" to 🎬 Watching! 📌`);
     });
     hostEl.querySelector('#btn-share-music')?.addEventListener('click', () => shareSnippet(`♫ Listen: ${music.title} — ${music.artist}`, music.note, ytMusicUrl));
-    hostEl.querySelector('#btn-share-movie')?.addEventListener('click', () => shareSnippet(`🎬 Watch: ${movie.title} (${movie.year})`, movie.note, lbMovieUrl));
+    hostEl.querySelector('#btn-share-movie')?.addEventListener('click', () => shareSnippet(`${isSeries ? '📺 Watch Series' : '🎬 Watch'}: ${movie.title} (${movie.year})`, movie.note, lbMovieUrl));
     hostEl.querySelector('#btn-share-fact')?.addEventListener('click', () => shareSnippet('✦ Fun Fact', factText));
 
     hostEl.querySelector('#btn-roll-music').addEventListener('click', () => {
@@ -2023,15 +1953,29 @@
     });
 
     hostEl.querySelector('#btn-heart-movie').addEventListener('click', () => {
-      const added = S.toggleScrapbook({ key: 'movie:' + movie.title, kind: 'Movie', title: `${movie.title} (${movie.year})`, subtitle: `${movie.director} · ${movie.genre}`, body: movie.note, url: lbMovieUrl });
-      if (added) T?.recordSignal?.([movie.genre, movie.director], 1.2);
-      window.AtelierUI.toast(added ? 'Saved movie to Scrapbook ♥' : 'Removed from Scrapbook');
+      const added = S.toggleScrapbook({ key: 'movie:' + movie.title, kind: isSeries ? 'Series' : 'Movie', title: `${movie.title} (${movie.year})`, subtitle: `${isSeries && movie.seasons ? movie.seasons + ' · ' : ''}${movie.director} · ${movie.genre}`, body: movie.note, url: lbMovieUrl });
+      if (added) T?.recordSignal?.([movie.format, movie.genre, movie.director], 1.2);
+      window.AtelierUI.toast(added ? `Saved ${isSeries ? 'series' : 'movie'} to Scrapbook ♥` : 'Removed from Scrapbook');
+    });
+
+    hostEl.querySelectorAll('[data-watch-type]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const nextType = b.dataset.watchType;
+        if (nextType === feedState.watchType) return;
+        feedState.watchType = nextType;
+        if (S.saveNavPref) S.saveNavPref('watchType', nextType);
+        const nextPool = nextType === 'All' ? MOVIE_RECS : MOVIE_RECS.filter((w) => w.format === nextType);
+        feedState.movieIndex = (T && T.pickBestInitialIndex)
+          ? T.pickBestInitialIndex(nextPool, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, nextType === 'All' ? null : nextType, (m) => `${m.title} ${m.note}`, daySeed())
+          : 0;
+        renderDashboardPicksWidget(hostEl);
+      });
     });
 
     hostEl.querySelector('#btn-roll-movie').addEventListener('click', () => {
       feedState.movieIndex = T
-        ? T.pickSmartNextIndex(MOVIE_RECS, feedState.movieIndex, (m) => [m.genre, m.director], (m) => 'movie:' + m.title, 'Movie', (m) => `${m.title} ${m.note}`)
-        : (feedState.movieIndex + 1) % MOVIE_RECS.length;
+        ? T.pickSmartNextIndex(watchPool, feedState.movieIndex, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, watchType === 'All' ? null : watchType, (m) => `${m.title} ${m.note}`, 'Watch:' + watchType)
+        : (feedState.movieIndex + 1) % watchPool.length;
       renderDashboardPicksWidget(hostEl);
     });
 
@@ -2039,23 +1983,24 @@
       const st = S.getState();
       const exists = st.vault.some((v) => v.title.toLowerCase() === movie.title.toLowerCase());
       if (exists) {
-        window.AtelierUI.toast(`"${movie.title}" is already in your Mind & Culture Vault!`);
+        window.AtelierUI.toast(`"${movie.title}" is already in your Books, Film & Games list!`);
         return;
       }
+      const vaultType = /anime/i.test(movie.genre) ? 'Anime' : (isSeries ? 'Series' : 'Movie');
       S.mutate((s) => {
         s.vault.unshift({
           id: S.uid('vlt'),
-          type: 'Movie',
+          type: vaultType,
           pillar: 'culture',
           title: movie.title,
           status: 'Backlog',
-          progress: `${movie.year} · ${movie.director}`,
+          progress: `${movie.year}${movie.seasons ? ' · ' + movie.seasons : ''} · ${movie.director}`,
           rating: 0,
           takeaway: movie.note
         });
         s.xp.culture += 10;
       });
-      window.AtelierUI.toast(`Added "${movie.title}" to Vault (+10 Culture XP)!`);
+      window.AtelierUI.toast(`Added "${movie.title}" (${vaultType}) to your list!`);
     });
 
     hostEl.querySelector('#btn-roll-fact').addEventListener('click', async () => {
@@ -2174,7 +2119,8 @@
     if (!T || !T.pickBestInitialIndex) return;
     const d = daySeed();
     feedState.musicIndex = T.pickBestInitialIndex(MUSIC_RECS, (m) => [m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, d);
-    feedState.movieIndex = T.pickBestInitialIndex(MOVIE_RECS, (m) => [m.genre, m.director], (m) => 'movie:' + m.title, 'Movie', (m) => `${m.title} ${m.note}`, d);
+    const activeWatchPool = feedState.watchType === 'All' ? MOVIE_RECS : MOVIE_RECS.filter((w) => w.format === feedState.watchType);
+    feedState.movieIndex = T.pickBestInitialIndex(activeWatchPool, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, feedState.watchType === 'All' ? null : feedState.watchType, (m) => `${m.title} ${m.note}`, d);
     feedState.articleIndex = T.pickBestInitialIndex(HISTORY_ARTICLES, (a) => [a.era, a.region], (a) => 'article:' + a.title, 'History Article', (a) => `${a.title} ${a.body}`, d);
     feedState.nicheIndex = T.pickBestInitialIndex(NICHE_FACTS, (n) => [n.kind], (n) => 'niche:' + n.title, 'Niche Fact', (n) => `${n.title} ${n.fact}`, d);
     const pool = feedState.uniquePool.length ? feedState.uniquePool : UNIQUE_ARTICLES;
