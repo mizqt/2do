@@ -11,94 +11,72 @@
 
   const CURATED_FOODS = {
     early: [
-      {
-        name: 'Warm Chicken Congee (Bubur Ayam) or Soft-Boiled Eggs & Toast',
-        tag: 'Late Night / Early Morning',
-        query: 'bubur ayam or 24 hour diner near me',
-        why: 'Gentle on the stomach at quiet hours, deeply warming, and comforting without making you feel overly heavy.'
-      },
-      {
-        name: 'Rich Broth Ramen or Mie Kuah with Soft Egg',
-        tag: 'Late Night Comfort',
-        query: 'ramen or noodle soup near me',
-        why: 'Savory hot broth + chewy noodles is the ultimate late-night reset—feels like a warm hug in a bowl.'
-      },
-      {
-        name: 'Warm Martabak or Fresh Bakery Pastry + Hot Tea',
-        tag: 'Cozy Treat',
-        query: 'bakery or martabak near me',
-        why: 'Crispy edges, soft center, and a hot drink turn a quiet late-night session into a proper mini ritual.'
-      }
+      { name: 'Warm Chicken Congee (Bubur Ayam)', tag: 'Late Night / Early Morning', query: 'bubur ayam near me', why: 'Gentle on the stomach at quiet hours, deeply warming, and comforting without feeling overly heavy.' },
+      { name: 'Rich Tonkotsu Ramen or Mie Kuah Telur', tag: 'Late Night Comfort', query: 'ramen or mie kuah near me', why: 'Savory hot broth + chewy noodles is the ultimate late-night reset—feels like a warm hug in a bowl.' },
+      { name: 'Warm Martabak Manis or Martabak Telor', tag: 'Midnight Classic', query: 'martabak near me', why: 'Crispy edges, rich filling, and hot tea turn a quiet late-night session into a proper mini ritual.' },
+      { name: 'Smoky Nasi Goreng Kampung / Kambing', tag: 'Wok Hei Late Night', query: 'nasi goreng near me', why: 'High-heat wok aroma, crispy shallots, and fried egg hit different past midnight.' },
+      { name: 'Bakmi Ayam Jamur + Pangsit Rebus', tag: 'Cozy Noodle Bowl', query: 'bakmi ayam near me', why: 'Springy egg noodles with savory braised mushrooms and clear broth—simple, warm, never misses.' },
+      { name: 'Toast / Roti Bakar Keju Cokelat & Teh Tarik', tag: 'Warkop Classic', query: 'roti bakar or warkop near me', why: 'Buttery grilled toast and frothy sweet tea are low-effort comfort when you just want something warm.' },
+      { name: 'Soto Betawi or Soto Lamongan', tag: 'Spiced Hot Soup', query: 'soto betawi or soto lamongan near me', why: 'Fragrant lemongrass, lime, and rich broth wake up tired taste buds right away.' },
+      { name: 'Mie Tek-Tek / Indomie Warkop Special', tag: 'Street-Food Ritual', query: 'warkop or mie tek tek near me', why: 'Instant nostalgia—savory, garlicky, slightly spicy, and ready in minutes.' },
+      { name: 'Taiwanese Beef Noodle Soup', tag: 'Deep Broth', query: 'taiwanese beef noodle soup near me', why: 'Slow-braised beef, star anise broth, and tender noodles feel restorative at late hours.' },
+      { name: 'Warm Croissant / Brioche & Hot Chocolate', tag: 'Quiet Night Bake', query: '24 hour bakery or cafe near me', why: 'Flaky warm pastry and rich cocoa make a calm, unhurried late-night pairing.' }
     ],
     morning: [
-      {
-        name: 'Specialty Pour-Over Coffee & Butter Croissant',
-        tag: 'Morning Fuel',
-        query: 'specialty coffee bakery near me',
-        why: 'Crisp flaky pastry plus a bright cup of coffee wakes up your senses and gives you an excuse for a morning walk.'
-      },
-      {
-        name: 'Savory Nasi Uduk / Warm Rice Bowl with Fried Egg',
-        tag: 'Hearty Breakfast',
-        query: 'breakfast rice bowl or nasi uduk near me',
-        why: 'Balanced carbs, protein, and fragrant spices keep your energy steady for hours without a mid-morning crash.'
-      }
+      { name: 'Specialty Pour-Over Coffee & Butter Croissant', tag: 'Morning Fuel', query: 'specialty coffee bakery near me', why: 'Crisp flaky pastry plus a bright cup of coffee wakes up your senses and gives you an excuse for a morning walk.' },
+      { name: 'Savory Nasi Uduk + Ayam Goreng & Sambal Kacang', tag: 'Hearty Breakfast', query: 'nasi uduk near me', why: 'Coconut-steamed rice, crunchy toppings, and warm protein keep your energy steady all morning.' },
+      { name: 'Kaya Toast, Soft-Boiled Eggs & Kopi O', tag: 'Kopitiam Classic', query: 'kopitiam kaya toast near me', why: 'Sweet pandan kaya, crispy toast, runny eggs with soy sauce & pepper—timeless morning balance.' },
+      { name: 'Lontong Sayur / Ketupat Sayur Padang', tag: 'Spiced Morning', query: 'lontong sayur near me', why: 'Creamy spiced curry over tender rice cakes with crisp kerupuk hits the comfort spot immediately.' },
+      { name: 'Avocado Sourdough Toast & Poached Eggs', tag: 'Fresh & Bright', query: 'brunch cafe sourdough near me', why: 'Clean fats, crusty sourdough crunch, and bright lemon keep you light and focused.' },
+      { name: 'Nasi Kuning Komplit (Orek Tempe & Perkedel)', tag: 'Nusantara Breakfast', query: 'nasi kuning near me', why: 'Turmeric-fragrant rice with sweet-savory tempe and crispy potato fritter feels festive even on a weekday.' },
+      { name: 'Fresh Bagel with Cream Cheese & Iced Americano', tag: 'Quick Morning Run', query: 'bagel coffee shop near me', why: 'Chewy toasted crust + crisp iced coffee—zero fuss and easy to eat while planning the day.' },
+      { name: 'Warm Steamed Bakpao / Dim Sum & Soy Milk', tag: 'Light & Soft', query: 'bakpao or morning dim sum near me', why: 'Fluffy steamed buns with warm soy milk are gentle, satisfying, and never heavy.' },
+      { name: 'Shakshuka (Spiced Baked Eggs) & Crusty Bread', tag: 'Weekend Brunch', query: 'shakshuka brunch cafe near me', why: 'Rich roasted tomato-pepper sauce scooped up with warm toasted bread feels like a mini holiday.' },
+      { name: 'Pisang Goreng Crispy & Kopi Tubruk', tag: 'Local Classic', query: 'pisang goreng kopi near me', why: 'Caramelized crispy banana alongside bold black coffee—simple Indonesian morning perfection.' }
     ],
     lunch: [
-      {
-        name: 'Crispy Chicken Katsu Curry or Nasi Padang',
-        tag: 'Satisfying Lunch',
-        query: 'japanese curry or nasi padang near me',
-        why: 'Bold, layered spices and crispy texture snap you out of midday autopilot and reward a solid morning.'
-      },
-      {
-        name: 'Fresh Vietnamese Pho or Soto Ayam',
-        tag: 'Bright & Aromatic',
-        query: 'pho or soto ayam near me',
-        why: 'Fresh herbs, lime, and aromatic broth feel light yet deeply filling—no afternoon food coma.'
-      },
-      {
-        name: 'Wood-Fired Sourdough Pizza or Street Tacos',
-        tag: 'Fun Midday Pick',
-        query: 'sourdough pizza or tacos near me',
-        why: 'Charred crust, tangy sauce, and vibrant toppings make lunch feel like a mini break instead of a chore.'
-      }
+      { name: 'Crispy Chicken Katsu Curry', tag: 'Satisfying Lunch', query: 'japanese curry katsu near me', why: 'Golden panko crunch drenched in rich Japanese curry snaps you right out of midday autopilot.' },
+      { name: 'Nasi Padang (Rendang & Sambal Ijo)', tag: 'Flavor Bomb', query: 'nasi padang near me', why: 'Layered spices, tender slow-cooked rendang, and vibrant green chili sauce—unbeatable midday reward.' },
+      { name: 'Fresh Vietnamese Pho Bo', tag: 'Bright & Aromatic', query: 'vietnamese pho near me', why: 'Clear spiced beef broth, fresh basil, and lime feel deeply filling with zero afternoon food coma.' },
+      { name: 'Wood-Fired Sourdough Pizza', tag: 'Fun Midday Pick', query: 'sourdough pizza near me', why: 'Blistered leopard-spotted crust and tangy tomato sauce turn lunch into a proper break.' },
+      { name: 'Rawon Daging + Telur Asin & Tauge', tag: 'East Java Classic', query: 'rawon near me', why: 'Deep nutty kluwek broth paired with salted egg and fresh bean sprouts is bold, earthy, and unforgettable.' },
+      { name: 'Hainanese Chicken Rice (Nasi Hainam)', tag: 'Clean & Fragrant', query: 'hainanese chicken rice near me', why: 'Silky poached or roasted chicken over ginger-scented rice with bright chili-garlic sauce.' },
+      { name: 'Korean Bibimbap or Beef Bulgogi Bowl', tag: 'Balanced Bowl', query: 'korean bibimbap near me', why: 'Crispy-bottom rice, seasoned veggies, gochujang kick, and runny egg cover every texture at once.' },
+      { name: 'Ayam Geprek / Ayam Bakar Madu + Lalapan', tag: 'Spicy & Smoky', query: 'ayam geprek or ayam bakar near me', why: 'Fresh smashed garlic chili or smoky honey-glazed chicken wakes up a sleepy afternoon.' },
+      { name: 'Thai Pad Kra Pao (Basil Minced Meat & Crispy Egg)', tag: 'Fast & Punchy', query: 'thai food pad kra pao near me', why: 'Fiery holy basil, garlicky soy glaze, and lacy-edged fried egg over jasmine rice.' },
+      { name: 'Juicy Smash Burger & Seasoned Fries', tag: 'Crispy Comfort', query: 'smash burger near me', why: 'Lacy caramelized beef edges, melted cheese, and pickles hit pure nostalgic satisfaction.' },
+      { name: 'Gado-Gado / Pecel Madiun + Rempeyek', tag: 'Fresh & Nutty', query: 'gado gado or pecel near me', why: 'Blanched veggies drenched in freshly ground spiced peanut sauce with crunchy peanut crackers.' },
+      { name: 'Salmon Poke Bowl or Chirashi Don', tag: 'Light & Fresh', query: 'poke bowl or sushi donburi near me', why: 'Fresh fish, sesame, avocado, and seasoned rice keep your brain sharp for the rest of the day.' }
     ],
     afternoon: [
-      {
-        name: 'Iced Matcha Latte or Espresso Tonic + Banana Bread',
-        tag: 'Afternoon Boost',
-        query: 'aesthetic cafe matcha coffee near me',
-        why: 'A calm caffeine lift without the jitters, paired with a cozy café seat—ideal for reading or sketching.'
-      },
-      {
-        name: 'Crispy Dumplings / Dim Sum & Jasmine Tea',
-        tag: 'Savory Snack',
-        query: 'dim sum or dumplings near me',
-        why: 'Bite-sized, hot, and shareable—just enough savory crunch to bridge the gap to dinner.'
-      }
+      { name: 'Iced Matcha Latte or Espresso Tonic + Banana Bread', tag: 'Afternoon Boost', query: 'matcha coffee cafe near me', why: 'A calm caffeine lift without the jitters, paired with a cozy café seat for reading or sketching.' },
+      { name: 'Crispy Gyoza / Dim Sum & Hot Jasmine Tea', tag: 'Savory Snack', query: 'dim sum or gyoza near me', why: 'Bite-sized, hot, and crisp—just enough savory crunch to bridge the gap to dinner.' },
+      { name: 'Es Kopi Susu Gula Aren & Warm Cinnamon Roll', tag: 'Jakarta Café Vibe', query: 'kopi susu gula aren bakery near me', why: 'Caramelized palm-sugar iced coffee + spiced sweet roll is peak afternoon energy.' },
+      { name: 'Siomay Bandung or Crispy Batagor', tag: 'Street-Food Snack', query: 'siomay batagor near me', why: 'Steamed or crisp fish dumplings with thick peanut sauce and a squeeze of jeruk limau.' },
+      { name: 'Basque Burnt Cheesecake & Cold Brew', tag: 'Sweet Pause', query: 'burnt cheesecake cafe near me', why: 'Caramelized bitter-sweet top, creamy center, and crisp cold brew feel like a mini reward.' },
+      { name: 'Pempek Palembang with Cuko Pedas', tag: 'Tangy & Crispy', query: 'pempek palembang near me', why: 'Crispy golden fishcake swimming in sweet-sour-spicy dark tamarind cuko wakes up your palate.' },
+      { name: 'Crispy Vietnamese Banh Mi', tag: 'Crunchy Bite', query: 'banh mi near me', why: 'Airy shattering baguette packed with pickled carrots, herbs, and savory filling.' },
+      { name: 'Japanese Fruit Sando or Matcha Tiramisu', tag: 'Light Dessert', query: 'japanese cafe dessert near me', why: 'Cloud-soft cream and bright fruit feel refreshing rather than cloying.' },
+      { name: 'Hot Takoyaki or Street Okonomiyaki', tag: 'Savory Street Bite', query: 'takoyaki japanese snack near me', why: 'Crispy-soft batter, savory sauce, bonito flakes—fun, hot, and super shareable.' },
+      { name: 'Artisanal Gelato or Iced Es Cendol Dawet', tag: 'Cool Down', query: 'gelato or es cendol near me', why: 'Instant tropical heat relief with rich pandan coconut or roasted pistachio notes.' }
     ],
     evening: [
-      {
-        name: 'Charcoal-Grilled Satay / Yakitori & Cold Drink',
-        tag: 'Dinner Favorite',
-        query: 'satay or yakitori grill near me',
-        why: 'Smoky charcoal aroma and rich dipping sauce feel celebratory and instantly mark the end of the workday.'
-      },
-      {
-        name: 'Creamy Handmade Pasta or Spicy Dan Dan Noodles',
-        tag: 'Cozy Dinner',
-        query: 'handmade pasta or chinese noodles near me',
-        why: 'Deep umami and slow-cooked sauce invite you to put your phone down and actually savor dinner.'
-      },
-      {
-        name: 'Korean BBQ / Hotpot or Crispy Ayam Penyet',
-        tag: 'Bold Flavor Night',
-        query: 'korean bbq or ayam penyet near me',
-        why: 'Big heat, crunch, and contrasting side dishes make dinner exciting when you want strong flavors.'
-      }
+      { name: 'Charcoal-Grilled Satay (Sate Ayam / Yakitori)', tag: 'Dinner Favorite', query: 'sate or yakitori grill near me', why: 'Smoky charcoal aroma and rich dipping sauce instantly mark the end of the workday.' },
+      { name: 'Creamy Handmade Pasta (Carbonara / Cacio e Pepe)', tag: 'Cozy Dinner', query: 'handmade pasta italian near me', why: 'Silky sauce, cracked black pepper, and al dente pasta invite you to slow down and savor dinner.' },
+      { name: 'Korean BBQ or Bubbling Shabu-Shabu Hotpot', tag: 'Social / Big Dinner', query: 'korean bbq or hotpot near me', why: 'Sizzling grill or steaming broth with endless sides turns dinner into an event.' },
+      { name: 'Crispy Bebek Goreng Madura or Ayam Penyet', tag: 'Bold Flavor Night', query: 'bebek goreng madura or ayam penyet near me', why: 'Shatteringly crisp spiced duck with rich black bumbu and fiery sambal.' },
+      { name: 'Spicy Sichuan Dan Dan Noodles or Mala Xiang Guo', tag: 'Numby & Bold', query: 'dan dan noodles or mala near me', why: 'Fragrant chili oil, toasted sesame, and Sichuan peppercorn tingle make every bite electric.' },
+      { name: 'Sate Taichan + Lontong & Extra Sambal', tag: 'Night Hangout', query: 'sate taichan near me', why: 'Juicy lime-zested grilled chicken skewers with punchy fresh chili—light, smoky, addictive.' },
+      { name: 'Iga Bakar (Grilled Ribs) or Sop Buntut', tag: 'Rich Comfort', query: 'sop buntut or iga bakar near me', why: 'Fall-off-the-bone slow-simmered beef with sweet soy glaze or spiced nutmeg broth.' },
+      { name: 'Nasi Campur Bali (Sate Lilit & Sambal Matah)', tag: 'Island Flavors', query: 'nasi campur bali near me', why: 'Lemongrass-skewered satay and raw shallot-chili sambal matah bring bright aromatic heat.' },
+      { name: 'Grilled Seafood (Ikan Bakar Jimbaran & Cumi)', tag: 'Smoky Feast', query: 'seafood bakar near me', why: 'Sweet-spiced char over fresh fish, calamari, and kangkung cah bawang putih.' },
+      { name: 'Butter Chicken & Warm Garlic Naan', tag: 'Spiced & Lush', query: 'indian restaurant butter chicken near me', why: 'Velvety spiced tomato curry scooped up with blistered garlicky naan—pure cozy indulgence.' },
+      { name: 'Birria Tacos with Hot Consommé Dip', tag: 'Fun Dinner', query: 'birria tacos mexican near me', why: 'Crispy griddled beef tacos dunked into rich spiced broth—messy in the best possible way.' },
+      { name: 'Gyudon / Katsudon & Miso Soup (Izakaya Style)', tag: 'Quick Cozy Bowl', query: 'gyudon or izakaya japanese near me', why: 'Sweet-savory simmered beef or crisp pork/chicken cutlet over hot rice—effortless weeknight winner.' }
     ]
   };
+
+  const ALL_CURATED_FOODS = Object.values(CURATED_FOODS).flat();
 
   function getMealSlot() {
     const h = new Date().getHours();
@@ -161,8 +139,12 @@
     return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
   }
 
-  function pickDailyCuratedIndex(slot) {
-    const deck = CURATED_FOODS[slot] || CURATED_FOODS.lunch;
+  function getCuratedDeck(mode, slot) {
+    return mode === 'all' ? ALL_CURATED_FOODS : (CURATED_FOODS[slot] || CURATED_FOODS.lunch);
+  }
+
+  function pickDailyCuratedIndex(slot, mode = 'slot') {
+    const deck = getCuratedDeck(mode, slot);
     const today = S.todayISO();
     const dayNum = localDayNumber();
     let rec = { day: '', prevKey: '', todayKey: '' };
@@ -185,7 +167,8 @@
   }
 
   const foodState = {
-    curatedIndex: pickDailyCuratedIndex(getMealSlot()),
+    foodMode: S.getNavPref ? S.getNavPref('foodMode', 'slot') : 'slot', // 'slot' | 'all'
+    curatedIndex: pickDailyCuratedIndex(getMealSlot(), S.getNavPref ? S.getNavPref('foodMode', 'slot') : 'slot'),
     activeDay: S.todayISO(),
     loading: false,
     error: null,
@@ -198,7 +181,7 @@
   function syncDailyFood() {
     const slot = getMealSlot();
     foodState.activeDay = S.todayISO();
-    foodState.curatedIndex = pickDailyCuratedIndex(slot);
+    foodState.curatedIndex = pickDailyCuratedIndex(slot, foodState.foodMode);
     if (foodState.places.length > 1) {
       foodState.selectedIdx = (localDayNumber() + 11) % foodState.places.length;
     }
@@ -276,7 +259,7 @@
         })
         .filter(Boolean)
         .sort((a, b) => a.distance - b.distance)
-        .slice(0, 18);
+        .slice(0, 35);
 
       if (!parsed.length) {
         foodState.error = `No mapped eateries found within 2.5 km of ${foodState.areaLabel}. Try a nearby city center or use the Google Maps button below!`;
@@ -343,7 +326,8 @@
     if (!hostEl) return;
     const st = S.getState();
     const slot = getMealSlot();
-    const deck = CURATED_FOODS[slot] || CURATED_FOODS.lunch;
+    const slotLabels = { early: 'Late Night', morning: 'Morning', lunch: 'Lunch', afternoon: 'Afternoon', evening: 'Dinner' };
+    const deck = getCuratedDeck(foodState.foodMode, slot);
     const curated = deck[foodState.curatedIndex % deck.length];
     const hasReal = foodState.places.length > 0;
     const picked = hasReal ? foodState.places[foodState.selectedIdx % foodState.places.length] : null;
@@ -373,11 +357,15 @@
               ? `<span class="pill pill-body">📍 ${esc(foodState.areaLabel)} · ${formatDist(picked.distance)}</span>`
               : `<span class="pill pill-wealth">${esc(curated.tag)}</span>`}
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            ${!hasReal ? `
+              <button type="button" class="filter-chip ${foodState.foodMode === 'slot' ? 'active' : ''}" data-food-mode="slot" style="padding:2px 8px;font-size:11px;">${slotLabels[slot] || 'Now'} (${(CURATED_FOODS[slot] || []).length})</button>
+              <button type="button" class="filter-chip ${foodState.foodMode === 'all' ? 'active' : ''}" data-food-mode="all" style="padding:2px 8px;font-size:11px;">All (${ALL_CURATED_FOODS.length})</button>
+            ` : ''}
             <button class="btn btn-xs" id="btn-food-gps" ${foodState.loading ? 'disabled' : ''}>
               ${foodState.loading ? 'Locating…' : '📍 Use My Location'}
             </button>
-            <button class="btn btn-ghost btn-xs" id="btn-food-next">Next Pick ↻</button>
+            <button class="btn btn-ghost btn-xs" id="btn-food-next" title="Next food pick (${hasReal ? foodState.places.length : deck.length} in deck)">Next Pick ↻</button>
           </div>
         </div>
 
@@ -435,14 +423,25 @@
       const area = new FormData(e.target).get('area');
       locateByAreaName(area);
     });
+    hostEl.querySelectorAll('[data-food-mode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const nextMode = b.dataset.foodMode;
+        if (nextMode === foodState.foodMode) return;
+        foodState.foodMode = nextMode;
+        S.saveNavPref?.('foodMode', nextMode);
+        foodState.curatedIndex = pickDailyCuratedIndex(slot, nextMode);
+        renderFoodWidget(hostEl);
+      });
+    });
+
     hostEl.querySelector('#btn-food-next').addEventListener('click', () => {
       if (hasReal) {
         foodState.selectedIdx = T
-          ? T.pickSmartNextIndex(foodState.places, foodState.selectedIdx, (p) => [p.cuisine || p.amenity], (p) => 'food:' + p.name, 'Food')
+          ? T.pickSmartNextIndex(foodState.places, foodState.selectedIdx, (p) => [p.cuisine || p.amenity], (p) => 'food:' + p.name, 'Food', (p) => `${p.name} ${p.why}`, 'Food:nearby')
           : (foodState.selectedIdx + 1) % foodState.places.length;
       } else {
         foodState.curatedIndex = T
-          ? T.pickSmartNextIndex(deck, foodState.curatedIndex, (c) => [c.tag, c.name], (c) => 'food:' + c.name, 'Food')
+          ? T.pickSmartNextIndex(deck, foodState.curatedIndex, (c) => [c.tag, c.name], (c) => 'food:' + c.name, 'Food', (c) => `${c.name} ${c.why}`, 'Food:' + foodState.foodMode + ':' + slot)
           : (foodState.curatedIndex + 1) % deck.length;
       }
       renderFoodWidget(hostEl);
