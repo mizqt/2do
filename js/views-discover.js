@@ -664,15 +664,15 @@
   }
 
   async function fetchRssFeed(rssUrl, limit = 5) {
-    // Prefer local Python RSS bridge when served via server.py (zero rate-limit!)
-    if (location.protocol === 'http:' || location.protocol === 'https:') {
+    // Prefer local Python RSS bridge when served via server.py; use CORS rss2json on GitHub Pages!
+    if (!S.isStaticHost() && (location.protocol === 'http:' || location.protocol === 'https:')) {
       try {
         const local = await fetchWithTimeout(`/api/rss?url=${encodeURIComponent(rssUrl)}&limit=${limit}`, 7500);
         if (local && Array.isArray(local.items) && local.items.length) return local.items;
       } catch {}
     }
     const pub = await fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`, 7500);
-    return (pub?.items || []).slice(0, limit).map((it) => ({
+    return (pub?.items || []).filter((it) => !/reddit\.com/i.test(it.link || '')).slice(0, limit).map((it) => ({
       title: it.title,
       url: it.link,
       snippet: stripHTMLTags(it.description).slice(0, 180)
@@ -1205,9 +1205,21 @@
     if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
     try {
       let items = [];
-      if (location.protocol === 'http:' || location.protocol === 'https:') {
-        const res = await fetchWithTimeout(`/api/websearch?q=${encodeURIComponent(t)}&lang=${lang}&limit=8`, 7500);
-        if (Array.isArray(res?.results)) items = res.results;
+      if (!S.isStaticHost() && (location.protocol === 'http:' || location.protocol === 'https:')) {
+        try {
+          const res = await fetchWithTimeout(`/api/websearch?q=${encodeURIComponent(t)}&lang=${lang}&limit=8`, 7500);
+          if (Array.isArray(res?.results) && res.results.length) items = res.results;
+        } catch {}
+      }
+      if (!items.length) {
+        const loc = lang === 'id' ? 'hl=id&gl=ID&ceid=ID:id' : 'hl=en-US&gl=US&ceid=US:en';
+        const gRss = `https://news.google.com/rss/search?q=${encodeURIComponent(t)}&${loc}`;
+        const pub = await fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(gRss)}`, 8000);
+        items = (pub?.items || []).filter((it) => !/reddit\.com/i.test(it.link || '')).slice(0, 8).map((it) => {
+          let host = 'News';
+          try { host = new URL(it.link).hostname.replace(/^www\./, ''); } catch {}
+          return { title: it.title, url: it.link, host, snippet: stripHTMLTags(it.description).slice(0, 180) };
+        });
       }
       feedState.radarCache[key] = { loading: false, items };
     } catch {

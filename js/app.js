@@ -451,11 +451,14 @@
       root.id = 'phone-modal-root';
       document.body.appendChild(root);
     }
-    let info = { lanUrl: location.origin, localUrl: 'http://localhost:8765', lanIp: location.hostname };
-    try {
-      const r = await fetch('/api/network', { cache: 'no-store' });
-      if (r.ok) info = await r.json();
-    } catch {}
+    const cleanHref = location.href.split('#')[0].split('?')[0];
+    let info = { lanUrl: S.isStaticHost() ? cleanHref : location.origin, localUrl: cleanHref, lanIp: location.hostname };
+    if (!S.isStaticHost()) {
+      try {
+        const r = await fetch('/api/network', { cache: 'no-store' });
+        if (r.ok) info = await r.json();
+      } catch {}
+    }
 
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=185x185&margin=8&data=${encodeURIComponent(info.lanUrl)}`;
     root.innerHTML = `

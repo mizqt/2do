@@ -354,8 +354,15 @@
     if (el) el.textContent = label;
   }
 
+  function isStaticHost() {
+    return location.protocol === 'file:' || location.hostname.endsWith('.github.io');
+  }
+
   function pushToDisk() {
-    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+    if (isStaticHost() || (location.protocol !== 'http:' && location.protocol !== 'https:')) {
+      updateDiskBadge('☁️ Saved on this device');
+      return;
+    }
     if (window.AtelierLock && window.AtelierLock.isLocked()) return;
     clearTimeout(diskSaveTimer);
     diskSaveTimer = setTimeout(() => {
@@ -378,7 +385,10 @@
   }
 
   function syncFromDiskOnBoot(silent = false) {
-    if (location.protocol !== 'http:' && location.protocol !== 'https:') return Promise.resolve(false);
+    if (isStaticHost() || (location.protocol !== 'http:' && location.protocol !== 'https:')) {
+      updateDiskBadge('☁️ Saved on this device');
+      return Promise.resolve(false);
+    }
     if (window.AtelierLock && window.AtelierLock.isLocked()) return Promise.resolve(false);
     const hdrs = window.AtelierLock?.getPinHeader?.() || {};
     return fetch('/api/state', { cache: 'no-store', headers: hdrs })
@@ -550,6 +560,7 @@
     timeGreeting,
     uid,
     escapeHTML,
+    isStaticHost,
     getNavPref,
     saveNavPref,
     resizeImageFile,

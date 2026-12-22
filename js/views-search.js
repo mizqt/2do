@@ -371,10 +371,20 @@
         5500
       );
 
-      // Live Local Python Web-Search Bridge (supports both EN & Bahasa Indonesia!)
-      const liveWebPromise = (location.protocol === 'http:' || location.protocol === 'https:')
+      // Live Web-Search Bridge (uses /api/websearch on PC/Vercel, or CORS Google News rss2json on GitHub Pages!)
+      const liveWebPromise = (!S.isStaticHost() && (location.protocol === 'http:' || location.protocol === 'https:'))
         ? fetchJSON(`/api/websearch?q=${encodeURIComponent(parsed.expanded)}&lang=${activeLang}`, 7500)
-        : Promise.resolve(null);
+        : (() => {
+            const loc = activeLang === 'id' ? 'hl=id&gl=ID&ceid=ID:id' : 'hl=en-US&gl=US&ceid=US:en';
+            const gRss = `https://news.google.com/rss/search?q=${encodeURIComponent(parsed.expanded)}&${loc}`;
+            return fetchJSON(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(gRss)}`, 7500).then((pub) => ({
+              results: (pub?.items || []).filter((it) => !/reddit\.com/i.test(it.link || '')).slice(0, 6).map((it) => {
+                let host = 'Web';
+                try { host = new URL(it.link).hostname.replace(/^www\./, ''); } catch {}
+                return { title: it.title, url: it.link, host, snippet: String(it.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 175) };
+              })
+            }));
+          })();
 
       // Wikipedia (id.wikipedia.org or en.wikipedia.org) + TVMaze + Open Library + Jikan
       const [liveWebRes, gameWikiRes, seRes, hnRes, wikiPrimary, wikiRaw, tvRes, bookRes, animeRes] = await Promise.allSettled([

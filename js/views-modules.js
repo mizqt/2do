@@ -219,10 +219,21 @@
     if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
     try {
       let items = [];
-      if (location.protocol === 'http:' || location.protocol === 'https:') {
-        const res = await fetch(`/api/rss?url=${encodeURIComponent(cfg.url)}&limit=6`);
-        const data = await res.json();
-        if (Array.isArray(data.items)) items = data.items;
+      if (!S.isStaticHost() && (location.protocol === 'http:' || location.protocol === 'https:')) {
+        try {
+          const res = await fetch(`/api/rss?url=${encodeURIComponent(cfg.url)}&limit=6`);
+          const data = await res.json();
+          if (Array.isArray(data.items) && data.items.length) items = data.items;
+        } catch {}
+      }
+      if (!items.length) {
+        const pubRes = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(cfg.url)}`);
+        const pub = await pubRes.json();
+        items = (pub?.items || []).filter((it) => !/reddit\.com/i.test(it.link || '')).slice(0, 6).map((it) => ({
+          title: it.title,
+          url: it.link,
+          snippet: String(it.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 170)
+        }));
       }
       sportsFeedCache[cat] = { loading: false, items };
     } catch {

@@ -145,6 +145,13 @@
     readerUI.article = { title: fallbackTitle, url, host, blocks: [], fallback: fallbackSummary };
     render();
 
+    if (S.isStaticHost()) {
+      readerUI.loading = false;
+      readerUI.error = 'Quick preview mode — tap Open Original Article below, or use ⚡ TL;DR & 🧠 Deep Context!';
+      render();
+      return;
+    }
+
     try {
       const res = await fetch(`/api/read?url=${encodeURIComponent(url)}`);
       const data = await res.json();

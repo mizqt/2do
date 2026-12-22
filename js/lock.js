@@ -216,7 +216,7 @@
       lockState.locked = true;
       renderLockOverlay();
     }
-    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+    if (window.AtelierStore?.isStaticHost?.() || (location.protocol !== 'http:' && location.protocol !== 'https:')) return;
     try {
       const r = await fetch('/api/auth', { cache: 'no-store' });
       if (!r.ok) return;
