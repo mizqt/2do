@@ -203,11 +203,11 @@
     const topRated = ratings.filter((r) => r.stars >= 4).sort((a, b) => (b.stars - a.stars) || ((b.at || 0) - (a.at || 0)))[0];
     const campaigns = Array.isArray(st.ttrpg?.campaigns) ? st.ttrpg.campaigns : (st.ttrpg ? [st.ttrpg] : []);
     const ttrpgTurns = campaigns.reduce((sum, c) => sum + ((c.gmChat?.length || 0) + (c.journal?.length || 0)), 0);
-    const totalMin = (st.activities || []).reduce((sum, a) => sum + (Number(a.duration) || 0), 0);
-    const prCount = (st.sports?.prs || []).length;
+    const followCount = (st.sports?.following || []).length;
+    const matchCount = (st.sports?.matchLog || []).length;
     const club = st.sports?.clubSim;
     const photoCount = saved.filter((x) => x.photo).length + (st.sketches || []).length + (st.worldcraft?.foodZine || []).filter((z) => z.photo).length;
-    const summaryText = `My Atelier Postcard (${S.prettyDate()})\n• Currently Into: ♫ ${cur.listening || '—'} · 🎬 ${cur.watching || '—'} · 📖 ${cur.reading || '—'} · 🎮 ${cur.playing || '—'}\n• Scrapbook & Photos: ${saved.length} saved (${photoCount} visuals) · ${ratings.length} rated\n• Play & Stories: ${ttrpgTurns} TTRPG moments · Mini-Game Score ${st.worldcraft?.geoScore || 0} · Trivia ${st.triviaSolved || 0}\n• Sports & Body: ${totalMin} min movement · ${prCount} PRs${club && club.matchday ? ` · ${club.name} (${club.w}W-${club.d}D-${club.l}L)` : ''}\n• Studio & Zine: ${(st.projects || []).length} projects · ${(st.sparks || []).length} sparks · ${(st.worldcraft?.foodZine || []).length} food/brew logs`;
+    const summaryText = `My Atelier Postcard (${S.prettyDate()})\n• Currently Into: ♫ ${cur.listening || '—'} · 🎬 ${cur.watching || '—'} · 📖 ${cur.reading || '—'} · 🎮 ${cur.playing || '—'}\n• Scrapbook & Photos: ${saved.length} saved (${photoCount} visuals) · ${ratings.length} rated\n• Play & Stories: ${ttrpgTurns} TTRPG moments · Mini-Game Score ${st.worldcraft?.geoScore || 0} · Trivia ${st.triviaSolved || 0}\n• Sports: ${followCount} followed · ${matchCount} match notes${club && club.matchday ? ` · ${club.name} (${club.w}W-${club.d}D-${club.l}L)` : ''}\n• Studio & Zine: ${(st.projects || []).length} projects · ${(st.sparks || []).length} sparks · ${(st.worldcraft?.foodZine || []).length} food/brew logs`;
 
     hostEl.innerHTML = `
       <div class="week-postcard">
@@ -236,7 +236,7 @@
             </div>
             <div class="vibe-slot">
               <span class="pill pill-body">⚽ Sports &amp; Studio</span>
-              <strong>${totalMin}m logged · ${prCount} PRs</strong>
+              <strong>${followCount} teams · ${matchCount} match notes</strong>
               <span class="text-muted" style="font-size:12.5px;">${(st.sparks || []).length} sparks · ${photoCount} visuals · ${(st.worldcraft?.foodZine || []).length} zine entries</span>
             </div>
           </div>

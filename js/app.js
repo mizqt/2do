@@ -72,7 +72,7 @@
     },
     search:  { title: 'Search',          sub: 'Guides, casts, wikis & books',    render: Search.renderSearchPage },
     play:    { title: 'Play & TTRPG',    sub: 'Solo RPG, worlds & mini-games',   render: renderPlayHub },
-    body:    { title: 'Sports & Body',   sub: 'Movement, PRs, sports & tactics', render: Mod.renderBody },
+    body:    { title: 'Sports',          sub: 'News, teams, tactics & sim',      render: Mod.renderBody },
     studio:  { title: 'Studio & Media',  sub: 'Projects, library & field zine',  render: renderStudioHub }
   };
 
@@ -314,24 +314,6 @@
         </div>
         <button class="btn btn-primary" type="submit">Add to Bucket List</button>
       `;
-    } else if (currentQcTab === 'activity') {
-      els.qcForm.innerHTML = `
-        <div class="field-group">
-          <label class="field-label">Walk / Workout</label>
-          <input class="input" name="title" placeholder="e.g., 30m Walk, Gym, Bike Ride" required autofocus />
-        </div>
-        <div class="form-grid">
-          <div class="field-group">
-            <label class="field-label">Duration (min)</label>
-            <input class="input" type="number" name="duration" value="35" min="5" required />
-          </div>
-          <div class="field-group">
-            <label class="field-label">Environment</label>
-            <select class="select" name="outdoor"><option value="true">Outdoors</option><option value="false">Indoors</option></select>
-          </div>
-        </div>
-        <button class="btn btn-primary" type="submit">Log Session</button>
-      `;
     } else if (currentQcTab === 'vault') {
       els.qcForm.innerHTML = `
         <div class="form-grid">
@@ -510,7 +492,7 @@
             <div class="stack" style="gap:8px;">
               <div class="field-label">1. Send From This Device</div>
               <div class="text-muted" style="font-size:12.5px;">
-                Packs your ratings, Currently Into, Read Later, library, sports PRs &amp; TTRPG stories (${syncCode.length} chars · excludes private AI keys).
+                Packs your ratings, Currently Into, Read Later, library, sports teams &amp; TTRPG stories (${syncCode.length} chars · excludes private AI keys).
               </div>
               ${canQr ? `
                 <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:4px 0;">
@@ -633,13 +615,6 @@
         s.bucketList.unshift({ id: S.uid('bkt'), title: fd.get('title').trim(), category: fd.get('category'), done: false });
       });
       toast('Added to Weekend Bucket List!');
-    } else if (currentQcTab === 'activity') {
-      const duration = Number(fd.get('duration')) || 30;
-      const outdoor = fd.get('outdoor') === 'true';
-      S.mutate((s) => {
-        s.activities.unshift({ id: S.uid('act'), date: S.todayISO(), title: fd.get('title').trim(), category: outdoor ? 'Photo-Walk' : 'Strength', duration, outdoor, intensity: 'Moderate', notes: '' });
-      });
-      toast('Session logged!');
     } else if (currentQcTab === 'vault') {
       const type = fd.get('type');
       const status = fd.get('status');

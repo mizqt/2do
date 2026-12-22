@@ -10,7 +10,7 @@
   // Local UI filter state (remembers active tabs per device!)
   const filters = {
     studioMedium: 'All',
-    bodyTab: S.getNavPref('bodyTab', 'movement'), // 'movement' | 'sports' | 'tactics' | 'learn'
+    bodyTab: ['sports', 'tactics', 'learn'].includes(S.getNavPref('bodyTab', 'sports')) ? S.getNavPref('bodyTab', 'sports') : 'sports', // 'sports' | 'tactics' | 'learn'
     sportFeedCat: 'Soccer',
     learnSportIdx: 0,
     vaultTab: S.getNavPref('vaultTab', 'library'), // 'library' | 'guides'
@@ -797,20 +797,18 @@
   }
 
   /* -------------------------------------------------------
-     4. BODY, OUTDOORS & SPORTS HUB
+     4. SPORTS HUB (NEWS, TEAMS, TACTICS & LEARN)
      ------------------------------------------------------- */
   function renderBody(container) {
     const st = S.getState();
-    if (!st.sports) st.sports = { following: [], matchLog: [], prs: [], gear: [] };
-    if (!st.sports.prs) st.sports.prs = [];
-    if (!st.sports.gear) st.sports.gear = [];
+    if (!st.sports) st.sports = { following: [], matchLog: [] };
     if (!st.sports.clubSim) st.sports.clubSim = { name: 'Brinehaven Athletic', sport: 'Soccer', season: 1, matchday: 0, w: 0, d: 0, l: 0, events: [] };
+    if (!['sports', 'tactics', 'learn'].includes(filters.bodyTab)) filters.bodyTab = 'sports';
     const sp = st.sports;
     const sim = sp.clubSim;
 
     const bodyTabsHTML = `
       <div class="home-tabs">
-        <button class="home-tab ${filters.bodyTab === 'movement' ? 'active' : ''}" data-body-tab="movement">🏃 Movement &amp; PRs</button>
         <button class="home-tab ${filters.bodyTab === 'sports' ? 'active' : ''}" data-body-tab="sports">🏆 Sports News</button>
         <button class="home-tab ${filters.bodyTab === 'tactics' ? 'active' : ''}" data-body-tab="tactics">📋 Tactics &amp; Sim</button>
         <button class="home-tab ${filters.bodyTab === 'learn' ? 'active' : ''}" data-body-tab="learn">🎓 Learn a Sport</button>
@@ -1143,249 +1141,6 @@
       });
       return;
     }
-
-    const totalMin = st.activities.reduce((sum, a) => sum + (Number(a.duration) || 0), 0);
-    const outdoorCount = st.activities.filter((a) => a.outdoor).length;
-    const goalMin = st.weeklyMovementGoalMin || 240;
-    const goalPct = Math.min(100, Math.round((totalMin / goalMin) * 100));
-
-    const activityRows = st.activities.map((a) => `
-      <div class="log-row">
-        <div class="log-left">
-          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <strong>${esc(a.title)}</strong>
-            <span class="pill pill-body">${esc(a.category)}</span>
-            ${a.outdoor ? '<span class="pill pill-craft">Outdoor</span>' : '<span class="pill">Indoor</span>'}
-            <span class="mono text-muted" style="font-size:12px;">${a.duration}m · ${esc(a.intensity)}</span>
-          </div>
-          ${a.notes ? `<div class="text-muted" style="font-size:12px;margin-top:3px;">${esc(a.notes)}</div>` : ''}
-        </div>
-        <div class="log-right">
-          <span class="mono text-muted" style="font-size:11.5px;">${esc(a.date)}</span>
-          ${a.notes ? `<button class="btn btn-xs" data-spark-act="${a.id}" title="Send field notes to Creative Studio">→ Spark</button>` : ''}
-          <button class="btn btn-ghost btn-xs text-danger" data-del-act="${a.id}">✕</button>
-        </div>
-      </div>
-    `).join('') || '<div class="empty-state">No workouts or outdoor sessions logged yet.</div>';
-
-    container.innerHTML = `
-      ${bodyTabsHTML}
-      <!-- Summary Stats -->
-      <section class="vitals-row">
-        <div class="stat-card">
-          <div class="stat-label">Logged Movement</div>
-          <div class="stat-value" style="color:var(--body)">${totalMin} min</div>
-          <div class="xp-bar" style="margin-top:8px;"><div class="xp-fill" style="width:${goalPct}%;background:var(--body);"></div></div>
-          <div class="text-muted" style="font-size:11.5px;">${goalPct}% of ${goalMin}m target</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Outdoors</div>
-          <div class="stat-value">${outdoorCount}</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Sessions</div>
-          <div class="stat-value">${st.activities.length}</div>
-        </div>
-      </section>
-
-      <section class="grid-dashboard">
-        <!-- Log History -->
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">Movement &amp; Outdoor Field Log</h2>
-            <span class="pill pill-body">${st.activities.length} entries</span>
-          </div>
-          <div class="stack" style="gap:8px;">${activityRows}</div>
-        </div>
-
-        <!-- Add Session Form -->
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">Log Workout or Outdoor Session</h2>
-          </div>
-          <form id="form-add-activity" class="stack" style="gap:10px;">
-            <div class="field-group">
-              <label class="field-label">Activity Title</label>
-              <input class="input" name="title" placeholder="e.g., Trail Hike / Evening Photo-Walk / Gym Push Day" required />
-            </div>
-            <div class="form-grid">
-            <div class="field-group">
-              <label class="field-label">Category</label>
-              <select class="select" name="category">
-                <option>Pickup Sports</option>
-                <option>Bouldering / Climbing</option>
-                <option>Photo-Walk</option>
-                <option>Hike / Nature</option>
-                <option>Strength</option>
-                <option>Run / Cardio</option>
-                <option>Cycling</option>
-                <option>Mobility / Yoga</option>
-              </select>
-            </div>
-              <div class="field-group">
-                <label class="field-label">Duration (min)</label>
-                <input class="input" type="number" name="duration" value="40" min="5" max="480" required />
-              </div>
-            </div>
-            <div class="form-grid">
-              <div class="field-group">
-                <label class="field-label">Intensity</label>
-                <select class="select" name="intensity">
-                  <option>Light</option>
-                  <option selected>Moderate</option>
-                  <option>High</option>
-                </select>
-              </div>
-              <div class="field-group">
-                <label class="field-label">Environment</label>
-                <select class="select" name="outdoor">
-                  <option value="true" selected>Outdoors</option>
-                  <option value="false">Indoors</option>
-                </select>
-              </div>
-            </div>
-            <div class="field-group">
-              <label class="field-label">Field Notes / Creative Ideas Captured</label>
-              <textarea class="textarea" name="notes" placeholder="How did you feel? Any photos, sounds, or ideas noticed along the way?"></textarea>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-primary" type="submit" style="flex:1;">+ Log Session</button>
-              <button class="btn" type="button" id="btn-postgame-food" title="Jump to Food Field Zine for your post-game meal!">🍜 Post-Game Food</button>
-            </div>
-          </form>
-        </div>
-      </section>
-
-      <!-- Personal Records (PRs) & Gear Locker -->
-      <section class="grid-2">
-        <div class="card" style="border-color:var(--wealth);">
-          <div class="card-header"><h2 class="card-title">🏃 Personal Records (PRs)</h2></div>
-          <div class="stack" style="gap:7px;margin-bottom:12px;">
-            ${(sp.prs || []).map((pr) => `
-              <div class="log-row" style="padding:8px 11px;">
-                <div class="log-left">
-                  <strong>${esc(pr.metric)}</strong>
-                  <span class="text-muted" style="font-size:12px;">Best: <strong style="color:var(--body);">${esc(pr.value)}</strong> · ${esc(pr.date)}</span>
-                </div>
-                <div style="display:flex;gap:5px;">
-                  <button class="btn btn-xs" data-beat-pr="${pr.id}">🏆 New PR</button>
-                  <button class="btn btn-ghost btn-xs text-danger" data-del-pr="${pr.id}">✕</button>
-                </div>
-              </div>
-            `).join('') || '<div class="text-muted" style="font-size:12.5px;">Track your 5K run time, bouldering V-grade, free throws, or gym lifts!</div>'}
-          </div>
-          <form id="form-add-pr" class="inline-form">
-            <input class="input" name="metric" placeholder="Metric (e.g., 5K Run, Bouldering)" style="flex:1;padding:7px 10px;" required />
-            <input class="input" name="value" placeholder="Best (e.g., 26:30 / V3)" style="width:130px;padding:7px 10px;" required />
-            <button class="btn btn-primary btn-xs" type="submit">+ PR</button>
-          </form>
-        </div>
-
-        <div class="card" style="border-color:var(--craft);">
-          <div class="card-header"><h2 class="card-title">🎒 Gear &amp; Setup Locker</h2></div>
-          <div class="stack" style="gap:7px;margin-bottom:12px;">
-            ${(sp.gear || []).map((g) => `
-              <div class="log-row" style="padding:8px 11px;">
-                <div class="log-left">
-                  <strong>${esc(g.item)}</strong>
-                  ${g.note ? `<span class="text-muted" style="font-size:12px;">${esc(g.note)}</span>` : ''}
-                </div>
-                <button class="btn btn-ghost btn-xs text-danger" data-del-gear="${g.id}">✕</button>
-              </div>
-            `).join('') || '<div class="text-muted" style="font-size:12.5px;">Note your running shoes, racket tension, climbing shoes, or mouse DPI!</div>'}
-          </div>
-          <form id="form-add-gear" class="inline-form">
-            <input class="input" name="item" placeholder="Gear (e.g., Racket, Shoes)" style="flex:1;padding:7px 10px;" required />
-            <input class="input" name="note" placeholder="Specs / Tension / DPI" style="width:155px;padding:7px 10px;" />
-            <button class="btn btn-xs" type="submit">+ Add</button>
-          </form>
-        </div>
-      </section>
-    `;
-
-    container.querySelectorAll('[data-body-tab]').forEach((b) => b.addEventListener('click', () => { filters.bodyTab = b.dataset.bodyTab; S.saveNavPref('bodyTab', filters.bodyTab); renderBody(container); }));
-    const pgFood = container.querySelector('#btn-postgame-food');
-    if (pgFood) {
-      pgFood.addEventListener('click', () => {
-        window.AtelierWorldcraftView?.setTab?.('zine');
-        window.AtelierUI.navigate('worldcraft');
-        window.AtelierUI.toast('Post-game meal time! Log your food spot in the Field Zine 🍜');
-      });
-    }
-
-    container.querySelector('#form-add-pr').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      S.mutate((s) => { s.sports.prs.unshift({ id: S.uid('pr'), metric: fd.get('metric').trim(), value: fd.get('value').trim(), date: S.prettyDate() }); });
-      window.AtelierUI.toast('New Personal Record saved! 🏆');
-    });
-    container.querySelectorAll('[data-beat-pr]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const pr = (sp.prs || []).find((x) => x.id === b.dataset.beatPr);
-        if (!pr) return;
-        const nv = prompt(`New Personal Best for ${pr.metric} (previous: ${pr.value}):`, pr.value);
-        if (!nv || !nv.trim()) return;
-        S.mutate((s) => {
-          const item = s.sports.prs.find((x) => x.id === pr.id);
-          if (item) { item.value = nv.trim(); item.date = S.prettyDate(); }
-        });
-        window.AtelierUI.toast(`🏆 Smashed your ${pr.metric} PR!`);
-      });
-    });
-    container.querySelectorAll('[data-del-pr]').forEach((b) => b.addEventListener('click', () => S.mutate((s) => { s.sports.prs = s.sports.prs.filter((x) => x.id !== b.dataset.delPr); })));
-
-    container.querySelector('#form-add-gear').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      S.mutate((s) => { s.sports.gear.unshift({ id: S.uid('gr'), item: fd.get('item').trim(), note: fd.get('note').trim() }); });
-    });
-    container.querySelectorAll('[data-del-gear]').forEach((b) => b.addEventListener('click', () => S.mutate((s) => { s.sports.gear = s.sports.gear.filter((x) => x.id !== b.dataset.delGear); })));
-
-    container.querySelector('#form-add-activity').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      const duration = Number(fd.get('duration')) || 30;
-      const outdoor = fd.get('outdoor') === 'true';
-      const xpEarned = Math.min(75, Math.max(15, Math.round(duration * 0.75) + (outdoor ? 10 : 0)));
-      S.mutate((s) => {
-        s.activities.unshift({
-          id: S.uid('act'),
-          date: S.todayISO(),
-          title: fd.get('title').trim(),
-          category: fd.get('category'),
-          duration,
-          outdoor,
-          intensity: fd.get('intensity'),
-          notes: fd.get('notes').trim()
-        });
-        s.xp.body += xpEarned;
-      });
-      window.AtelierUI.toast(`+${xpEarned} Body XP — Session logged!`);
-    });
-
-    container.querySelectorAll('[data-spark-act]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const act = st.activities.find((x) => x.id === btn.dataset.sparkAct);
-        if (!act) return;
-        S.mutate((s) => {
-          s.sparks.unshift({
-            id: S.uid('spk'),
-            text: act.notes,
-            medium: 'Photography',
-            source: act.title,
-            date: S.todayISO()
-          });
-          s.xp.craft += 10;
-        });
-        window.AtelierUI.toast('Field notes sent to Creative Studio Sparks (+10 Craft XP)!');
-      });
-    });
-
-    container.querySelectorAll('[data-del-act]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        S.mutate((s) => { s.activities = s.activities.filter((x) => x.id !== btn.dataset.delAct); });
-      });
-    });
   }
 
   /* -------------------------------------------------------
@@ -2040,6 +1795,6 @@
     renderVault,
     renderFinance,
     openVaultTab: (tab) => { filters.vaultTab = tab; },
-    openBodyTab: (tab) => { filters.bodyTab = tab; }
+    openBodyTab: (tab) => { filters.bodyTab = ['sports', 'tactics', 'learn'].includes(tab) ? tab : 'sports'; }
   };
 })();

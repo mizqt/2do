@@ -30,7 +30,6 @@
     { icon: '🗞', title: 'Newsstand & Trivia Desk', sub: 'Endless Trivia, custom RSS & links',          action: () => window.AtelierUI.navigate('discover') },
     { icon: '🎡', title: 'Weekend Bucket List & Spin Wheel', sub: 'Spin the anti-boredom wheel!',       action: () => window.AtelierUI.navigate('routine') },
     { icon: '🖌️', title: 'Creative Studio & Chalk Sketchpad', sub: 'Projects, sparks & drawing canvas', action: () => window.AtelierUI.navigate('studio') },
-    { icon: '🌲', title: 'Body & Outdoors',         sub: 'Walks, workouts & field notes',               action: () => { window.AtelierModuleViews?.openBodyTab?.('movement'); window.AtelierUI.navigate('body'); } },
     { icon: '🏆', title: 'Sports News & Teams Followed', sub: 'Live Soccer, NBA, MMA & Esports headlines', action: () => { window.AtelierModuleViews?.openBodyTab?.('sports'); window.AtelierUI.navigate('body'); } },
     { icon: '📋', title: 'Tactics Chalkboard & Underdog Sim', sub: 'Drag formations & sim an underdog season', action: () => { window.AtelierModuleViews?.openBodyTab?.('tactics'); window.AtelierUI.navigate('body'); } },
     { icon: '🎓', title: 'Learn a New Sport',       sub: '3-minute rules & tactics (F1, Bouldering, Rugby, Sumo)', action: () => { window.AtelierModuleViews?.openBodyTab?.('learn'); window.AtelierUI.navigate('body'); } },

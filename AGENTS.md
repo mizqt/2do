@@ -30,7 +30,7 @@ Every edit to HTML, CSS, or JS in this repository MUST obey these hard rules. Re
 - **Be direct and concrete**: Labels, buttons, and empty states should be short, plain, and useful (ideally 2–10 words). Keep bilingual EN/ID support with English prioritized first.
 
 ## 4. Product & Engineering Invariants
-- **5-room structure**: `Today`, `Search`, `Play & TTRPG`, `Sports & Body`, `Studio & Media`. Never re-add a Money room.
+- **5-room structure**: `Today`, `Search`, `Play & TTRPG`, `Sports`, `Studio & Media`. Never re-add a Money room or a Movement/PRs tracker.
 - **Clean slate for new visitors**: `Currently Into` starts empty; Solo TTRPG starts with zero pre-made stories (no Rowan Vale); every story is deletable with a mobile-safe 2-tap confirm.
 - **Zero Reddit links** anywhere (ISP-blocked in user's region).
 - **Static GitHub Pages + Local parity**: Never commit `atelier-data.json`; always bump `?v=NN` in `index.html` and `CACHE_NAME` in `sw.js` on deploys so phones bypass GitHub Pages HTTP caching.
