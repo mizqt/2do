@@ -426,17 +426,36 @@
     return seeds;
   }
 
-  // Pick personalized starting item for today (rotates daily among top-scoring matches!)
-  function pickBestInitialIndex(items, getTagsFn, getKeyFn, kindFilter = null, getTextFn = null, dayHash = 0) {
+  // Pick personalized starting item for today (rotates daily among top matches, never repeating yesterday!)
+  function pickBestInitialIndex(items, getTagsFn, getKeyFn, kindFilter = null, getTextFn = null, dayHash = 0, excludeKey = null) {
     if (!items || !items.length) return 0;
-    if (!hasAnyTasteData()) return dayHash % items.length;
-    const scored = items.map((item, idx) => ({
-      idx,
-      score: scoreItem(getTagsFn(item), getKeyFn(item), kindFilter, getTextFn ? getTextFn(item) : '')
-    })).sort((a, b) => b.score - a.score);
-    const topPool = scored.slice(0, Math.min(4, scored.length)).filter((x) => x.score > 0.5);
-    if (!topPool.length) return dayHash % items.length;
-    return topPool[dayHash % topPool.length].idx;
+    const mod = (n, m) => ((n % m) + m) % m;
+
+    const allEntries = items.map((item, idx) => {
+      const key = getKeyFn(item);
+      const score = hasAnyTasteData()
+        ? scoreItem(getTagsFn(item), key, kindFilter, getTextFn ? getTextFn(item) : '')
+        : 0;
+      return { idx, key, score };
+    });
+
+    let pool;
+    if (!hasAnyTasteData()) {
+      pool = allEntries;
+    } else {
+      const nonDisliked = allEntries.filter((e) => e.score > -2.5);
+      const base = nonDisliked.length >= 2 ? nonDisliked : allEntries;
+      const ranked = base.slice().sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+      // Keep a generous daily rotation pool (up to 12 items) so every day rotates cleanly instead of getting stuck on 1-2 matches
+      const poolSize = Math.min(12, ranked.length);
+      pool = ranked.slice(0, poolSize);
+    }
+
+    let slot = mod(dayHash, pool.length);
+    if (excludeKey && pool.length > 1 && pool[slot].key === excludeKey) {
+      slot = (slot + 1) % pool.length;
+    }
+    return pool[slot].idx;
   }
 
   // Session-level non-repeating deck tracker so clicking "Next ↻" cycles through
@@ -445,6 +464,10 @@
 
   function resetSeenDeck(deckKey) {
     if (deckKey) delete seenDeckMap[deckKey];
+  }
+
+  function resetAllSeenDecks() {
+    Object.keys(seenDeckMap).forEach((k) => delete seenDeckMap[k]);
   }
 
   function pickSmartNextIndex(items, currentIndex, getTagsFn, getKeyFn, kindFilter = null, getTextFn = null, deckKeyOverride = null) {
@@ -1115,6 +1138,7 @@
     pickBestInitialIndex,
     pickSmartNextIndex,
     resetSeenDeck,
+    resetAllSeenDecks,
     importFriendPicks,
     removeFriendPick,
     getFriendPicks,

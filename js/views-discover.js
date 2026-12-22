@@ -586,15 +586,70 @@
     };
   }
 
-  function daySeed() {
-    const s = S.todayISO();
-    let hash = 0;
-    for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
-    return hash;
+  const DAILY_PICKS_KEY = 'atelier_daily_picks_v1';
+  const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+  // Monotonic local calendar day number — advances by strictly +1 every local midnight (zero month/year collisions)
+  function localDayNumber() {
+    const now = new Date();
+    return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / TWENTY_FOUR_HOURS_MS);
+  }
+
+  function daySeed(salt = 0) {
+    return localDayNumber() + salt;
+  }
+
+  function readDailySnapshot() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(DAILY_PICKS_KEY) || '{}');
+      return (parsed && typeof parsed === 'object') ? parsed : {};
+    } catch { return {}; }
+  }
+
+  function writeDailySnapshot(obj) {
+    try { localStorage.setItem(DAILY_PICKS_KEY, JSON.stringify(obj)); } catch {}
+  }
+
+  // Ensures today's anti-repeat map always knows yesterday's shown picks across reloads and across midnight
+  function getYesterdayPicks() {
+    const today = S.todayISO();
+    const snap = readDailySnapshot();
+    if (snap.day === today) return snap.prev || {};
+    return snap.picks || {};
+  }
+
+  function saveTodayDailyPicks(partialPicks) {
+    const today = S.todayISO();
+    const snap = readDailySnapshot();
+    const prev = snap.day === today ? (snap.prev || {}) : (snap.picks || {});
+    const mergedPicks = Object.assign({}, snap.day === today ? (snap.picks || {}) : {}, partialPicks);
+    writeDailySnapshot({ day: today, prev, picks: mergedPicks, updatedAt: Date.now() });
+  }
+
+  function formatNextRefresh() {
+    const now = new Date();
+    const nextMid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+    const diffMin = Math.max(1, Math.ceil((nextMid.getTime() - now.getTime()) / 60000));
+    const hrs = Math.floor(diffMin / 60);
+    const mins = diffMin % 60;
+    const isId = S.getState?.()?.lang === 'id';
+    if (isId) return hrs > 0 ? `Update baru ${hrs}j ${mins}m lagi` : `Update baru ${mins}m lagi`;
+    return hrs > 0 ? `Resets in ${hrs}h ${mins}m` : `Resets in ${mins}m`;
+  }
+
+  function getActivePromptPool(catId) {
+    const validCatIds = WRITING_PROMPT_CATS.map((c) => c.id);
+    const active = validCatIds.includes(catId) ? catId : 'daily_journal';
+    const pool = active === 'random_genre'
+      ? WRITING_PROMPTS.filter((p) => p.cat === 'random_genre' || p.cat === 'surreal_fiction')
+      : WRITING_PROMPTS.filter((p) => p.cat === active);
+    return pool.length ? pool : WRITING_PROMPTS;
   }
 
   // Runtime cache for live API fetches
   const feedState = {
+    activeDay: S.todayISO(),
+    lastRefreshAt: 0,
     loaded: false,
     loading: false,
     newsLive: false,
@@ -616,16 +671,17 @@
     radarLang: 'en', // 'en' | 'id'
     radarCache: {}, // key -> { loading, items, error }
     listenType: S.getNavPref ? S.getNavPref('listenType', 'All') : 'All', // 'All' | 'Album' | 'Single'
-    musicIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(MUSIC_RECS, (m) => [m.format, m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, daySeed()) : daySeed() % MUSIC_RECS.length,
+    musicIndex: 0,
     watchType: S.getNavPref ? S.getNavPref('watchType', 'All') : 'All', // 'All' | 'Movie' | 'Series'
-    movieIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(MOVIE_RECS, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, null, (m) => `${m.title} ${m.note}`, daySeed()) : daySeed() % MOVIE_RECS.length,
-    factIndex: daySeed() % FUN_FACTS.length,
-    promptIndex: daySeed() % WRITING_PROMPTS.length,
+    movieIndex: 0,
+    factIndex: 0,
+    promptIndex: 0,
     promptCat: S.getNavPref ? S.getNavPref('writingCat', 'daily_journal') : 'daily_journal',
     customPromptText: '',
-    articleIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(HISTORY_ARTICLES, (a) => [a.era, a.region], (a) => 'article:' + a.title, 'History Article', (a) => `${a.title} ${a.body}`, daySeed()) : daySeed() % HISTORY_ARTICLES.length,
-    nicheIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(NICHE_FACTS, (n) => [n.kind], (n) => 'niche:' + n.title, 'Niche Fact', (n) => `${n.title} ${n.fact}`, daySeed()) : daySeed() % NICHE_FACTS.length,
-    uniqueIndex: (T && T.pickBestInitialIndex) ? T.pickBestInitialIndex(UNIQUE_ARTICLES, (u) => [u.topic, u.source], (u) => 'unique:' + u.title, 'Unique Read', (u) => `${u.title} ${u.body}`, daySeed()) : daySeed() % UNIQUE_ARTICLES.length,
+    articleIndex: 0,
+    nicheIndex: 0,
+    uniqueIndex: 0,
+    uniqueUserRolled: false,
     uniquePool: UNIQUE_ARTICLES.slice(),
     showGeoMap: true,
     remixedPrompt: null,
@@ -640,15 +696,79 @@
     musicLiveLoading: false,
     liveMusicPool: [],
     liveMusicIndex: 0,
-    liveMusicSeedIdx: 0,
+    liveMusicSeedIdx: daySeed(5) % 12,
     watchLiveMode: false,
     watchLiveLoading: false,
     liveWatchPool: [],
     liveWatchIndex: 0,
-    liveMovieSeedIdx: 0,
-    liveTvmazePage: Math.floor(Math.random() * 14),
-    friendPickIndex: 0
+    liveMovieSeedIdx: daySeed(9) % 12,
+    liveTvmazePage: daySeed(11) % 25,
+    friendPickIndex: daySeed(17) % 100
   };
+
+  function computeDailyPicks(excludeOverride = null) {
+    const prev = excludeOverride || getYesterdayPicks();
+    const activeMusicPool = feedState.listenType === 'All' ? MUSIC_RECS : MUSIC_RECS.filter((m) => m.format === feedState.listenType);
+    const activeWatchPool = feedState.watchType === 'All' ? MOVIE_RECS : MOVIE_RECS.filter((w) => w.format === feedState.watchType);
+    const activePromptPool = getActivePromptPool(feedState.promptCat);
+    const activeUniquePool = feedState.uniquePool.length ? feedState.uniquePool : UNIQUE_ARTICLES;
+
+    feedState.musicIndex = (T && T.pickBestInitialIndex)
+      ? T.pickBestInitialIndex(activeMusicPool, (m) => [m.format, m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, daySeed(3), prev.musicKey || null)
+      : daySeed(3) % activeMusicPool.length;
+
+    feedState.movieIndex = (T && T.pickBestInitialIndex)
+      ? T.pickBestInitialIndex(activeWatchPool, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, feedState.watchType === 'All' ? null : feedState.watchType, (m) => `${m.title} ${m.note}`, daySeed(7), prev.watchKey || null)
+      : daySeed(7) % activeWatchPool.length;
+
+    let fIdx = daySeed(13);
+    if (prev.factText && FUN_FACTS.length > 1 && FUN_FACTS[fIdx % FUN_FACTS.length] === prev.factText) fIdx += 1;
+    feedState.factIndex = fIdx;
+
+    let pIdx = daySeed(19);
+    if (prev.promptText && activePromptPool.length > 1 && activePromptPool[pIdx % activePromptPool.length]?.prompt === prev.promptText) {
+      pIdx += 1;
+    }
+    feedState.promptIndex = pIdx;
+
+    feedState.articleIndex = (T && T.pickBestInitialIndex)
+      ? T.pickBestInitialIndex(HISTORY_ARTICLES, (a) => [a.era, a.region], (a) => 'article:' + a.title, 'History Article', (a) => `${a.title} ${a.body}`, daySeed(23), prev.articleKey || null)
+      : daySeed(23) % HISTORY_ARTICLES.length;
+
+    feedState.nicheIndex = (T && T.pickBestInitialIndex)
+      ? T.pickBestInitialIndex(NICHE_FACTS, (n) => [n.kind], (n) => 'niche:' + n.title, 'Niche Fact', (n) => `${n.title} ${n.fact}`, daySeed(29), prev.nicheKey || null)
+      : daySeed(29) % NICHE_FACTS.length;
+
+    feedState.uniqueIndex = (T && T.pickBestInitialIndex)
+      ? T.pickBestInitialIndex(activeUniquePool, (u) => [u.topic, u.source], (u) => 'unique:' + u.title, 'Unique Read', (u) => `${u.title} ${u.body}`, daySeed(31), prev.uniqueKey || null)
+      : daySeed(31) % activeUniquePool.length;
+
+    const pickedMusic = activeMusicPool[feedState.musicIndex % activeMusicPool.length];
+    const pickedMovie = activeWatchPool[feedState.movieIndex % activeWatchPool.length];
+    const pickedPrompt = activePromptPool[feedState.promptIndex % activePromptPool.length];
+    const pickedArticle = HISTORY_ARTICLES[feedState.articleIndex % HISTORY_ARTICLES.length];
+    const pickedNiche = NICHE_FACTS[feedState.nicheIndex % NICHE_FACTS.length];
+    const pickedUnique = activeUniquePool[feedState.uniqueIndex % activeUniquePool.length];
+
+    // If today already locked a live Fun Fact earlier today (e.g. post-midnight WIB), restore it cleanly
+    const todaySnap = readDailySnapshot();
+    if (todaySnap.day === S.todayISO() && todaySnap.picks?.liveFactText && !feedState.factUserRolled && !feedState.liveFactText) {
+      feedState.liveFactText = todaySnap.picks.liveFactText;
+      feedState.factLive = true;
+    }
+
+    saveTodayDailyPicks({
+      musicKey: pickedMusic ? 'music:' + pickedMusic.title : '',
+      watchKey: pickedMovie ? 'movie:' + pickedMovie.title : '',
+      factText: feedState.liveFactText || FUN_FACTS[feedState.factIndex % FUN_FACTS.length],
+      promptText: pickedPrompt ? pickedPrompt.prompt : '',
+      articleKey: pickedArticle ? 'article:' + pickedArticle.title : '',
+      nicheKey: pickedNiche ? 'niche:' + pickedNiche.title : '',
+      uniqueKey: pickedUnique ? 'unique:' + pickedUnique.title : ''
+    });
+  }
+
+  computeDailyPicks();
 
   // Shared 30-second audio preview player for Live Singles (stops cleanly on card switch)
   let previewAudio = null;
@@ -871,11 +991,12 @@
     return copy;
   }
 
-  async function fetchWithTimeout(url, ms = 6500) {
+  async function fetchWithTimeout(url, ms = 6500, opts = null) {
     const ctrl = new AbortController();
     const id = setTimeout(() => ctrl.abort(), ms);
     try {
-      const res = await fetch(url, { signal: ctrl.signal });
+      const fetchOpts = opts ? Object.assign({}, opts, { signal: ctrl.signal }) : { signal: ctrl.signal };
+      const res = await fetch(url, fetchOpts);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return await res.json();
     } finally {
@@ -892,7 +1013,7 @@
     // Prefer local Python RSS bridge when served via server.py; use CORS rss2json on GitHub Pages!
     if (!S.isStaticHost() && (location.protocol === 'http:' || location.protocol === 'https:')) {
       try {
-        const local = await fetchWithTimeout(`/api/rss?url=${encodeURIComponent(rssUrl)}&limit=${limit}`, 7500);
+        const local = await fetchWithTimeout(`/api/rss?url=${encodeURIComponent(rssUrl)}&limit=${limit}`, 7500, { cache: 'no-store' });
         if (local && Array.isArray(local.items) && local.items.length) return local.items;
       } catch {}
     }
@@ -908,6 +1029,11 @@
     if (feedState.loading) return;
     if (feedState.loaded && !force) return;
     feedState.loading = true;
+    feedState.activeDay = S.todayISO();
+    if (force) {
+      feedState.radarCache = {};
+      feedState.customFeedItems = {};
+    }
 
     const now = new Date();
     const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -1052,6 +1178,14 @@
     pushUnique(atlasRes, 'Hidden Wonders', 'Atlas Obscura', 'Hidden place & odd history from Atlas Obscura.');
     pushUnique(quantaRes, 'Deep Science', 'Quanta Magazine', 'Science & math feature from Quanta Magazine.');
     feedState.uniquePool = [...liveUnique, ...UNIQUE_ARTICLES];
+    if (liveUnique.length && !feedState.uniqueUserRolled) {
+      const prev = getYesterdayPicks();
+      feedState.uniqueIndex = (T && T.pickBestInitialIndex)
+        ? T.pickBestInitialIndex(feedState.uniquePool, (u) => [u.topic, u.source], (u) => 'unique:' + u.title, 'Unique Read', (u) => `${u.title} ${u.body}`, daySeed(31), prev.uniqueKey || null)
+        : daySeed(31) % liveUnique.length;
+      const pickedU = feedState.uniquePool[feedState.uniqueIndex % feedState.uniquePool.length];
+      if (pickedU) saveTodayDailyPicks({ uniqueKey: 'unique:' + pickedU.title });
+    }
 
     // 2. On This Day in History (Wikipedia REST API)
     if (histRes.status === 'fulfilled' && Array.isArray(histRes.value?.selected) && histRes.value.selected.length) {
@@ -1087,15 +1221,35 @@
       feedState.triviaLive = true;
     }
 
-    // 4. Daily Fun Fact (Useless Facts API)
-    if (factRes.status === 'fulfilled' && factRes.value?.text && !feedState.factUserRolled) {
-      feedState.liveFactText = factRes.value.text;
-      feedState.factLive = true;
+    // 4. Daily Fun Fact (Useless Facts API — handles UTC-vs-local midnight offset so you always get a fresh fact!)
+    if (!feedState.factUserRolled) {
+      const prev = getYesterdayPicks();
+      const todaySnap = readDailySnapshot();
+      const lockedTodayFact = (todaySnap.day === S.todayISO() && todaySnap.picks?.liveFactText) ? todaySnap.picks.liveFactText : '';
+      let chosenFact = lockedTodayFact;
+      if (!chosenFact && factRes.status === 'fulfilled' && factRes.value?.text) {
+        const apiFact = factRes.value.text;
+        // If local midnight passed before UTC midnight, facts/today can still return yesterday's fact — pull a fresh one!
+        if (prev.factText && apiFact === prev.factText) {
+          try {
+            const alt = await fetchWithTimeout('https://uselessfacts.jsph.pl/api/v2/facts/random?language=en', 3500);
+            chosenFact = (alt && alt.text && alt.text !== prev.factText) ? alt.text : '';
+          } catch {}
+        } else {
+          chosenFact = apiFact;
+        }
+      }
+      if (chosenFact) {
+        feedState.liveFactText = chosenFact;
+        feedState.factLive = true;
+        saveTodayDailyPicks({ factText: chosenFact, liveFactText: chosenFact });
+      }
     }
     prefetchNextFact();
 
     feedState.loaded = true;
     feedState.loading = false;
+    feedState.lastRefreshAt = Date.now();
 
     // Re-render current active view cleanly
     if (window.AtelierUI && typeof window.AtelierUI.refreshCurrentView === 'function') {
@@ -1195,6 +1349,7 @@
     const rollBtn = scopeEl.querySelector(`#${prefix}-roll-unique`);
     if (rollBtn) {
       rollBtn.addEventListener('click', () => {
+        feedState.uniqueUserRolled = true;
         feedState.uniqueIndex = T
           ? T.pickSmartNextIndex(pool, feedState.uniqueIndex, (x) => [x.topic, x.source], (x) => 'unique:' + x.title, 'Unique Read')
           : (feedState.uniqueIndex + 1) % pool.length;
@@ -1815,7 +1970,7 @@
             <div>
               <h2 class="card-title">🗞 ${isDigestMode ? '3-Minute Digest' : 'All Headlines'} · ${esc(nowLabel)}</h2>
               <div class="text-muted" style="font-size:12px;margin-top:3px;">
-                ${allCaughtUp ? '✓ Caught up for today.' : `${readInList} of ${filteredNews.length} read`}
+                ${allCaughtUp ? '✓ Caught up for today.' : `${readInList} of ${filteredNews.length} read`} · <span data-daily-countdown>${esc(formatNextRefresh())}</span>
               </div>
             </div>
             <div class="filter-bar">
@@ -2281,7 +2436,10 @@
       <div class="open-section">
         <div class="section-head">
           <h2 class="section-heading">Today’s Picks</h2>
-          <span class="pill pill-craft">${S.prettyDate()}</span>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="text-muted" style="font-size:12px;" data-daily-countdown>${esc(formatNextRefresh())}</span>
+            <span class="pill pill-craft">${S.prettyDate()}</span>
+          </div>
         </div>
         <div class="editorial-pair" style="padding-top:6px;">
           <!-- Daily Music Recommendation (Albums & Singles + Live Discovery) -->
@@ -2533,8 +2691,8 @@
         }
         const nextPool = nextType === 'All' ? MUSIC_RECS : MUSIC_RECS.filter((m) => m.format === nextType);
         feedState.musicIndex = (T && T.pickBestInitialIndex)
-          ? T.pickBestInitialIndex(nextPool, (m) => [m.format, m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, daySeed())
-          : 0;
+          ? T.pickBestInitialIndex(nextPool, (m) => [m.format, m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, daySeed(3), getYesterdayPicks().musicKey || null)
+          : daySeed(3) % nextPool.length;
         renderDashboardPicksWidget(hostEl);
       });
     });
@@ -2613,8 +2771,8 @@
         }
         const nextPool = nextType === 'All' ? MOVIE_RECS : MOVIE_RECS.filter((w) => w.format === nextType);
         feedState.movieIndex = (T && T.pickBestInitialIndex)
-          ? T.pickBestInitialIndex(nextPool, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, nextType === 'All' ? null : nextType, (m) => `${m.title} ${m.note}`, daySeed())
-          : 0;
+          ? T.pickBestInitialIndex(nextPool, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, nextType === 'All' ? null : nextType, (m) => `${m.title} ${m.note}`, daySeed(7), getYesterdayPicks().watchKey || null)
+          : daySeed(7) % nextPool.length;
         renderDashboardPicksWidget(hostEl);
       });
     });
@@ -2813,19 +2971,112 @@
 
   function applyPersonalTasteToPicks() {
     if (!T || !T.pickBestInitialIndex) return;
-    const d = daySeed();
-    const activeMusicPool = feedState.listenType === 'All' ? MUSIC_RECS : MUSIC_RECS.filter((m) => m.format === feedState.listenType);
-    feedState.musicIndex = T.pickBestInitialIndex(activeMusicPool, (m) => [m.format, m.vibe, m.artist], (m) => 'music:' + m.title, 'Music', (m) => `${m.title} ${m.note}`, d);
-    const activeWatchPool = feedState.watchType === 'All' ? MOVIE_RECS : MOVIE_RECS.filter((w) => w.format === feedState.watchType);
-    feedState.movieIndex = T.pickBestInitialIndex(activeWatchPool, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, feedState.watchType === 'All' ? null : feedState.watchType, (m) => `${m.title} ${m.note}`, d);
-    feedState.articleIndex = T.pickBestInitialIndex(HISTORY_ARTICLES, (a) => [a.era, a.region], (a) => 'article:' + a.title, 'History Article', (a) => `${a.title} ${a.body}`, d);
-    feedState.nicheIndex = T.pickBestInitialIndex(NICHE_FACTS, (n) => [n.kind], (n) => 'niche:' + n.title, 'Niche Fact', (n) => `${n.title} ${n.fact}`, d);
-    const pool = feedState.uniquePool.length ? feedState.uniquePool : UNIQUE_ARTICLES;
-    feedState.uniqueIndex = T.pickBestInitialIndex(pool, (u) => [u.topic, u.source], (u) => 'unique:' + u.title, 'Unique Read', (u) => `${u.title} ${u.body}`, d);
+    computeDailyPicks();
     if (T.hasAnyTasteData()) feedState.newsFilter = 'For You';
     feedState.radarTopic = '';
     if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
   }
+
+  /* -------------------------------------------------------
+     AUTOMATIC DAILY (MIDNIGHT / 24-HOUR) ROLLOVER ENGINE
+     Rotates all Today's Picks, History/Reads, Food & Live News
+     both on reopen and automatically when left open overnight!
+     ------------------------------------------------------- */
+  let pendingDailyRollover = false;
+  let midnightTimerId = null;
+
+  function updateCountdownsInPlace() {
+    const label = formatNextRefresh();
+    document.querySelectorAll('[data-daily-countdown]').forEach((el) => {
+      if (el.textContent !== label) el.textContent = label;
+    });
+    window.AtelierUI?.refreshHeader?.();
+  }
+
+  function executeDailyRollover() {
+    const today = S.todayISO();
+    const prevPicks = readDailySnapshot().picks || {};
+
+    pendingDailyRollover = false;
+    stopPreviewAudio();
+    // Promote previous picks to `prev` and clear `picks` so today's live Fun Fact & Unique Read fetch fresh
+    writeDailySnapshot({ day: today, prev: prevPicks, picks: {}, updatedAt: Date.now() });
+
+    feedState.activeDay = today;
+    feedState.musicLiveMode = false;
+    feedState.watchLiveMode = false;
+    feedState.liveMusicPool = [];
+    feedState.liveWatchPool = [];
+    feedState.liveMusicIndex = 0;
+    feedState.liveWatchIndex = 0;
+    feedState.liveMusicSeedIdx = daySeed(5) % 12;
+    feedState.liveMovieSeedIdx = daySeed(9) % 12;
+    feedState.liveTvmazePage = daySeed(11) % 25;
+    feedState.friendPickIndex = daySeed(17) % 100;
+    feedState.liveFactText = null;
+    feedState.factPrefetch = null;
+    feedState.factLive = false;
+    feedState.factUserRolled = false;
+    feedState.uniqueUserRolled = false;
+    feedState.remixedPrompt = null;
+    feedState.triviaSelected = null;
+    feedState.radarCache = {};
+    feedState.customFeedItems = {};
+
+    T?.resetAllSeenDecks?.();
+    computeDailyPicks(prevPicks);
+    window.AtelierFoodView?.syncDailyFood?.();
+    window.AtelierUI?.refreshHeader?.();
+
+    loadLiveFeeds(true).then(() => {
+      window.AtelierUI?.toast?.('☀️ Fresh daily picks & news loaded!');
+    });
+    if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
+  }
+
+  function checkDailyRollover() {
+    updateCountdownsInPlace();
+    const dayChanged = S.todayISO() !== feedState.activeDay;
+    const ageExpired = feedState.lastRefreshAt > 0 && (Date.now() - feedState.lastRefreshAt) >= TWENTY_FOUR_HOURS_MS;
+    if (!dayChanged && !ageExpired && !pendingDailyRollover) return false;
+
+    // Never yank the page out from under someone mid-sentence at 00:00 — wait until focus leaves the input!
+    const activeTag = document.activeElement?.tagName;
+    const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || document.activeElement?.isContentEditable;
+    if (isTyping) {
+      pendingDailyRollover = true;
+      return false;
+    }
+
+    executeDailyRollover();
+    return true;
+  }
+
+  function scheduleMidnightRollover() {
+    clearTimeout(midnightTimerId);
+    const now = new Date();
+    const nextMid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2, 0);
+    const delay = Math.max(5000, nextMid.getTime() - now.getTime());
+    midnightTimerId = setTimeout(() => {
+      checkDailyRollover();
+      scheduleMidnightRollover();
+    }, delay);
+  }
+
+  scheduleMidnightRollover();
+  setInterval(checkDailyRollover, 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      checkDailyRollover();
+      scheduleMidnightRollover();
+    }
+  });
+  window.addEventListener('focus', () => checkDailyRollover());
+  document.addEventListener('focusout', () => {
+    if (pendingDailyRollover) {
+      setTimeout(() => { if (pendingDailyRollover) checkDailyRollover(); }, 150);
+    }
+  });
 
   window.AtelierDiscoverView = {
     renderDiscover,
@@ -2835,6 +3086,7 @@
     loadLiveFeeds,
     getRandomVibeCombo,
     applyPersonalTasteToPicks,
+    checkDailyRollover,
     setNewsSubTab: (t) => { feedState.newsSubTab = t; }
   };
 })();

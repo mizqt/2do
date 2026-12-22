@@ -164,15 +164,20 @@
     if (langBtn) langBtn.textContent = st.lang === 'id' ? '🇮🇩 ID' : '🌐 EN';
   }
 
+  function refreshHeader() {
+    const meta = VIEW_META[currentView] || VIEW_META.dashboard;
+    if (els.pageTitle) els.pageTitle.textContent = typeof meta.title === 'function' ? meta.title() : meta.title;
+    if (els.pageSub) els.pageSub.textContent = typeof meta.sub === 'function' ? meta.sub() : meta.sub;
+  }
+
   function render() {
     syncTheme();
     renderSidebarProfile();
-    const meta = VIEW_META[currentView] || VIEW_META.dashboard;
-    els.pageTitle.textContent = typeof meta.title === 'function' ? meta.title() : meta.title;
-    els.pageSub.textContent = typeof meta.sub === 'function' ? meta.sub() : meta.sub;
+    refreshHeader();
     els.navList.querySelectorAll('.nav-item').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.view === currentView);
     });
+    const meta = VIEW_META[currentView] || VIEW_META.dashboard;
     meta.render(els.appView);
   }
 
@@ -724,6 +729,7 @@
     navigate,
     toast,
     openQuickCapture,
+    refreshHeader,
     refreshCurrentView: render
   };
 

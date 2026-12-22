@@ -154,8 +154,39 @@
     return reasons.join(' ');
   }
 
+  const DAILY_FOOD_KEY = 'atelier_daily_food_v1';
+
+  function localDayNumber() {
+    const now = new Date();
+    return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+  }
+
+  function pickDailyCuratedIndex(slot) {
+    const deck = CURATED_FOODS[slot] || CURATED_FOODS.lunch;
+    const today = S.todayISO();
+    const dayNum = localDayNumber();
+    let rec = { day: '', prevKey: '', todayKey: '' };
+    try { rec = JSON.parse(localStorage.getItem(DAILY_FOOD_KEY) || '{}') || {}; } catch {}
+    const excludeKey = rec.day === today ? rec.prevKey : rec.todayKey;
+    const idx = (T && T.pickBestInitialIndex)
+      ? T.pickBestInitialIndex(deck, (c) => [c.tag, c.name], (c) => 'food:' + c.name, 'Food', (c) => `${c.name} ${c.why}`, dayNum + 37, excludeKey || null)
+      : ((dayNum + 37) % deck.length);
+    const chosen = deck[idx % deck.length];
+    if (chosen && rec.day !== today) {
+      try {
+        localStorage.setItem(DAILY_FOOD_KEY, JSON.stringify({
+          day: today,
+          prevKey: rec.todayKey || '',
+          todayKey: 'food:' + chosen.name
+        }));
+      } catch {}
+    }
+    return idx;
+  }
+
   const foodState = {
-    curatedIndex: 0,
+    curatedIndex: pickDailyCuratedIndex(getMealSlot()),
+    activeDay: S.todayISO(),
     loading: false,
     error: null,
     areaLabel: '',
@@ -163,6 +194,15 @@
     places: [],
     selectedIdx: 0
   };
+
+  function syncDailyFood() {
+    const slot = getMealSlot();
+    foodState.activeDay = S.todayISO();
+    foodState.curatedIndex = pickDailyCuratedIndex(slot);
+    if (foodState.places.length > 1) {
+      foodState.selectedIdx = (localDayNumber() + 11) % foodState.places.length;
+    }
+  }
 
   async function fetchJSON(url, opts = {}, ms = 9000) {
     const ctrl = new AbortController();
@@ -436,6 +476,7 @@
 
   window.AtelierFoodView = {
     renderFoodWidget,
-    getRandomFoodIdea
+    getRandomFoodIdea,
+    syncDailyFood
   };
 })();
