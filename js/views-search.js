@@ -379,9 +379,24 @@
             const gRss = `https://news.google.com/rss/search?q=${encodeURIComponent(parsed.expanded)}&${loc}`;
             return fetchJSON(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(gRss)}`, 7500).then((pub) => ({
               results: (pub?.items || []).filter((it) => !/reddit\.com/i.test(it.link || '')).slice(0, 6).map((it) => {
+                let rawTitle = decodeHTML(it.title || '').trim();
                 let host = 'Web';
-                try { host = new URL(it.link).hostname.replace(/^www\./, ''); } catch {}
-                return { title: it.title, url: it.link, host, snippet: String(it.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 175) };
+                // Google News titles usually end with " - Publisher Name"
+                const dashIdx = rawTitle.lastIndexOf(' - ');
+                if (dashIdx > 12 && rawTitle.length - dashIdx < 42) {
+                  host = rawTitle.slice(dashIdx + 3).trim();
+                  rawTitle = rawTitle.slice(0, dashIdx).trim();
+                } else {
+                  try { host = new URL(it.link).hostname.replace(/^www\./, ''); } catch {}
+                }
+                let snippet = stripTags(it.description || '').replace(/\s+/g, ' ').trim();
+                // Avoid repeating the exact title as the snippet on narrow mobile cards
+                if (!snippet || snippet.toLowerCase().startsWith(rawTitle.slice(0, 32).toLowerCase())) {
+                  snippet = '';
+                } else {
+                  snippet = snippet.slice(0, 150) + (snippet.length > 150 ? '…' : '');
+                }
+                return { title: rawTitle, url: it.link, host, snippet };
               })
             }));
           })();
@@ -598,19 +613,22 @@
 
     // Live Full-Web Search Results (via local Python bridge — Maxroll, Mobalytics, YouTube, guides!)
     const liveWebHTML = liveWebHits.length ? `
-      <div class="search-section-box" style="border-color:var(--mind);">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
+      <div class="search-section-box web-guides-box" style="border-color:var(--mind);">
+        <div class="web-guides-head">
           <span class="pill pill-mind">🌐 Live Web Guides &amp; Results (${liveWebHits.length})</span>
-          <span class="text-muted" style="font-size:11.5px;">Direct web results (Reddit auto-filtered out)</span>
+          <span class="text-muted" style="font-size:11.5px;">Direct web results (no Reddit)</span>
         </div>
-        <div class="grid-2" style="gap:10px;">
+        <div class="grid-2 web-guides-grid" style="gap:10px;">
           ${liveWebHits.map((w, idx) => `
-            <div class="cast-chip" style="gap:5px;">
-              <a class="ext-link-sm" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer" style="font-size:14px;">${esc(w.title)} ↗</a>
-              ${w.snippet ? `<span class="text-muted" style="font-size:12px;">${esc(w.snippet)}</span>` : ''}
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:auto;">
-                <span class="pill" style="font-size:10.5px;padding:1px 8px;">${esc(w.host)}</span>
-                <button type="button" class="btn btn-ghost btn-xs" data-read-liveweb="${idx}">📖 Read Here</button>
+            <div class="cast-chip web-guide-card">
+              <a class="ext-link-sm web-guide-title" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">${esc(w.title)} ↗</a>
+              ${w.snippet ? `<span class="text-muted web-guide-snippet">${esc(w.snippet)}</span>` : ''}
+              <div class="web-guide-footer">
+                <span class="pill web-guide-host">${esc(w.host)}</span>
+                <div class="web-guide-actions">
+                  <a class="btn btn-xs" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>
+                  <button type="button" class="btn btn-ghost btn-xs" data-read-liveweb="${idx}">${S.isStaticHost() ? '⚡ Summary' : '📖 Read'}</button>
+                </div>
               </div>
             </div>
           `).join('')}
@@ -786,7 +804,7 @@
     const wikiHeroHTML = wiki ? `
       <div class="search-hero">
         ${wiki.thumbnail ? `<img src="${esc(wiki.thumbnail)}" alt="${esc(wiki.title)}" class="search-poster" />` : ''}
-        <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:8px;">
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
             <div>
               <h3 class="item-title" style="font-size:20px;">${esc(wiki.title)}</h3>
@@ -991,7 +1009,7 @@
   function scopePillsHTML() {
     const langLabel = searchState.lang === 'id' ? '🇮🇩 Bahasa ID' : searchState.lang === 'en' ? '🇬🇧 English' : '🌐 Auto EN/ID';
     return `
-      <div class="filter-bar" style="margin-bottom:10px;">
+      <div class="filter-bar search-chips-scroll" style="margin-bottom:10px;">
         ${SCOPES.map((sc) => `<button type="button" class="filter-chip ${searchState.scope === sc.id ? 'active' : ''}" data-set-scope="${sc.id}">${sc.label}</button>`).join('')}
         <button type="button" class="btn btn-xs" data-toggle-search-lang="1" title="Switch Search Language (Auto / Bahasa Indonesia / English)">${langLabel}</button>
       </div>
@@ -1002,7 +1020,7 @@
     scopeEl.querySelectorAll('[data-set-scope]').forEach((b) => {
       b.addEventListener('click', () => {
         searchState.scope = b.dataset.setScope;
-        if (searchState.query && searchState.homeInlineOpen) {
+        if (searchState.query && (searchState.homeInlineOpen || searchState.result)) {
           runSearch(searchState.query);
         } else if (window.AtelierUI) {
           window.AtelierUI.refreshCurrentView();
@@ -1013,7 +1031,7 @@
     if (langBtn) {
       langBtn.addEventListener('click', () => {
         searchState.lang = searchState.lang === 'auto' ? 'id' : searchState.lang === 'id' ? 'en' : 'auto';
-        if (searchState.query && searchState.homeInlineOpen) runSearch(searchState.query);
+        if (searchState.query && (searchState.homeInlineOpen || searchState.result)) runSearch(searchState.query);
         else if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
       });
     }
@@ -1032,8 +1050,8 @@
             <button class="btn btn-ghost btn-xs" id="home-open-search-page">Open Full Search →</button>
           </div>
           ${scopePillsHTML()}
-          <form id="home-search-form" class="inline-form">
-            <input class="input" id="home-search-input" value="${esc(searchState.query)}" placeholder="Search any game guide, movie cast, sports tactics, book, or topic..." style="flex:1;min-width:220px;" />
+          <form id="home-search-form" class="inline-form search-input-row">
+            <input class="input" id="home-search-input" value="${esc(searchState.query)}" placeholder="Search any game guide, movie cast, sports tactics, book, or topic..." style="flex:1;min-width:0;" />
             <button class="btn btn-primary" type="submit" ${searchState.loading ? 'disabled' : ''}>
               ${searchState.loading ? 'Searching…' : 'Search'}
             </button>
@@ -1076,13 +1094,13 @@
           Searches live across <strong>Game Wikis</strong> (BG3, Terraria, Hollow Knight, Stardew, Minecraft, PoE 2), <strong>Web Guides</strong>, <strong>Community Q&amp;A</strong>, <strong>Wikipedia (EN &amp; ID)</strong>, <strong>TV Cast</strong>, <strong>Anime</strong>, and <strong>Books</strong>.
         </p>
         ${scopePillsHTML()}
-        <form id="page-search-form" class="inline-form">
-          <input class="input" id="page-search-input" value="${esc(searchState.query)}" placeholder="Search game builds, boss guides, sports tactics, movie casts, books, history..." style="flex:1;min-width:240px;" autofocus />
+        <form id="page-search-form" class="inline-form search-input-row">
+          <input class="input" id="page-search-input" value="${esc(searchState.query)}" placeholder="Search game builds, boss guides, sports tactics, movie casts, books, history..." style="flex:1;min-width:0;" autofocus />
           <button class="btn btn-primary" type="submit" ${searchState.loading ? 'disabled' : ''}>
             ${searchState.loading ? 'Searching…' : 'Search'}
           </button>
         </form>
-        <div class="filter-bar" style="margin-top:11px;">
+        <div class="filter-bar search-chips-scroll" style="margin-top:11px;">
           <span class="text-muted" style="font-size:12px;font-weight:700;">Try:</span>
           ${SAMPLE_QUERIES.map((sq) => `<button type="button" class="filter-chip" data-try-q="${esc(sq)}">${esc(sq)}</button>`).join('')}
         </div>
