@@ -1897,6 +1897,7 @@
               </div>
               <div style="display:flex;gap:5px;">
                 ${heartBtnHTML('music:' + music.title, 'btn-heart-music')}
+                <button class="btn btn-ghost btn-xs" id="btn-pin-music" title="Pin to Currently Into (Listening)">📌</button>
                 <button class="btn btn-ghost btn-xs" id="btn-share-music" title="Share album with a friend">📤</button>
                 <button class="btn btn-xs" id="btn-spark-music" title="Save music vibe to Creative Studio">→ Spark</button>
               </div>
@@ -1923,6 +1924,7 @@
               </div>
               <div style="display:flex;gap:5px;">
                 ${heartBtnHTML('movie:' + movie.title, 'btn-heart-movie')}
+                <button class="btn btn-ghost btn-xs" id="btn-pin-movie" title="Pin to Currently Into (Watching)">📌</button>
                 <button class="btn btn-ghost btn-xs" id="btn-share-movie" title="Share movie with a friend">📤</button>
                 <button class="btn btn-primary btn-xs" id="btn-vault-movie">+ List</button>
               </div>
@@ -1991,6 +1993,14 @@
       T.bindThumbsBars?.(hostEl);
     }
 
+    hostEl.querySelector('#btn-pin-music')?.addEventListener('click', () => {
+      S.pinCurrentlyInto?.('listening', `${music.artist} — ${music.title}`);
+      window.AtelierUI?.toast(`Pinned "${music.title}" to ♫ Listening! 📌`);
+    });
+    hostEl.querySelector('#btn-pin-movie')?.addEventListener('click', () => {
+      S.pinCurrentlyInto?.('watching', `${movie.title} (${movie.year})`);
+      window.AtelierUI?.toast(`Pinned "${movie.title}" to 🎬 Watching! 📌`);
+    });
     hostEl.querySelector('#btn-share-music')?.addEventListener('click', () => shareSnippet(`♫ Listen: ${music.title} — ${music.artist}`, music.note, ytMusicUrl));
     hostEl.querySelector('#btn-share-movie')?.addEventListener('click', () => shareSnippet(`🎬 Watch: ${movie.title} (${movie.year})`, movie.note, lbMovieUrl));
     hostEl.querySelector('#btn-share-fact')?.addEventListener('click', () => shareSnippet('✦ Fun Fact', factText));

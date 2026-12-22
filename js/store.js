@@ -195,9 +195,9 @@
       weatherLoc: null, // { city, lat, lon }
       triviaSolved: 0,
       currentlyInto: {
-        listening: 'Nujabes — Modal Soul',
-        watching: 'Whiplash',
-        reading: 'Something curious'
+        listening: '',
+        watching: '',
+        reading: ''
       },
       scrapbook: [],
       userName: '',
@@ -554,6 +554,13 @@
     reader.readAsDataURL(file);
   }
 
+  function pinCurrentlyInto(slot, value) {
+    if (!['listening', 'watching', 'reading'].includes(slot)) return;
+    if (!state.currentlyInto) state.currentlyInto = { listening: '', watching: '', reading: '' };
+    state.currentlyInto[slot] = String(value || '').trim();
+    notify();
+  }
+
   window.AtelierStore = {
     PILLARS,
     COMBO_QUESTS,
@@ -566,6 +573,7 @@
     getNavPref,
     saveNavPref,
     resizeImageFile,
+    pinCurrentlyInto,
     getState: () => state,
     setState: (next) => {
       state = Object.assign(createStarterState(), next);

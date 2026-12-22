@@ -1731,7 +1731,12 @@
           const item = s.vault.find((x) => x.id === id);
           if (!item) return;
           item.status = sel.value;
-          if (item.status === 'Completed') {
+          if (item.status === 'Active') {
+            if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '' };
+            if (item.type === 'Movie' || item.type === 'Anime') s.currentlyInto.watching = item.title;
+            else s.currentlyInto.reading = item.title;
+            window.AtelierUI.toast(`Pinned "${item.title}" to Currently Into! 📌`);
+          } else if (item.status === 'Completed') {
             const pil = (item.type === 'Book' || item.type === 'Course') ? 'mind' : 'culture';
             s.xp[pil] += 35;
             window.AtelierUI.toast(`Completed "${item.title}"! +35 ${S.PILLARS[pil].name} XP!`);
@@ -1768,21 +1773,28 @@
       e.preventDefault();
       const fd = new FormData(e.target);
       const type = fd.get('type');
+      const status = fd.get('status');
+      const title = fd.get('title').trim();
       const pillar = (type === 'Book' || type === 'Course') ? 'mind' : 'culture';
       S.mutate((s) => {
         s.vault.unshift({
           id: S.uid('vlt'),
           type,
           pillar,
-          title: fd.get('title').trim(),
-          status: fd.get('status'),
+          title,
+          status,
           progress: fd.get('progress').trim() || 'Started',
           rating: 0,
           takeaway: fd.get('takeaway').trim()
         });
+        if (status === 'Active') {
+          if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '' };
+          if (type === 'Movie' || type === 'Anime') s.currentlyInto.watching = title;
+          else s.currentlyInto.reading = title;
+        }
         s.xp[pillar] += 15;
       });
-      window.AtelierUI.toast(`+15 ${S.PILLARS[pillar].name} XP — Added to Vault!`);
+      window.AtelierUI.toast(status === 'Active' ? `Added & pinned "${title}" to Currently Into! 📌` : 'Added to Books, Film & Games!');
     });
   }
 

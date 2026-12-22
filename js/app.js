@@ -129,16 +129,17 @@
         </label>
         <label class="currently-row">
           <span title="Watching">🎬</span>
-          <input class="currently-input" data-cur-key="watching" value="${esc(cur.watching || '')}" placeholder="Watching..." />
+          <input class="currently-input" data-cur-key="watching" value="${esc(cur.watching || '')}" placeholder="Watching lately..." />
         </label>
         <label class="currently-row">
-          <span title="Reading">📖</span>
-          <input class="currently-input" data-cur-key="reading" value="${esc(cur.reading || '')}" placeholder="Reading..." />
+          <span title="Reading or Playing">📖</span>
+          <input class="currently-input" data-cur-key="reading" value="${esc(cur.reading || '')}" placeholder="Reading or playing..." />
         </label>
       </div>
     `;
 
     els.profile.querySelectorAll('.currently-input').forEach((inp) => {
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
       inp.addEventListener('change', () => {
         const key = inp.dataset.curKey;
         S.mutate((s) => {
@@ -543,11 +544,18 @@
       toast('Session logged!');
     } else if (currentQcTab === 'vault') {
       const type = fd.get('type');
+      const status = fd.get('status');
+      const title = fd.get('title').trim();
       const pil = (type === 'Book' || type === 'Course') ? 'mind' : 'culture';
       S.mutate((s) => {
-        s.vault.unshift({ id: S.uid('vlt'), type, pillar: pil, title: fd.get('title').trim(), status: fd.get('status'), progress: 'Started', rating: 0, takeaway: fd.get('takeaway').trim() });
+        s.vault.unshift({ id: S.uid('vlt'), type, pillar: pil, title, status, progress: 'Started', rating: 0, takeaway: fd.get('takeaway').trim() });
+        if (status === 'Active') {
+          if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '' };
+          if (type === 'Movie' || type === 'Anime') s.currentlyInto.watching = title;
+          else s.currentlyInto.reading = title;
+        }
       });
-      toast('Saved to Books, Film & Games!');
+      toast(status === 'Active' ? `Saved & pinned "${title}" to Currently Into! 📌` : 'Saved to Books, Film & Games!');
     }
     closeQuickCapture();
   });
