@@ -497,7 +497,7 @@
     const disc = S.getState().discussion;
     const apiKey = (disc?.apiKey || '').trim();
     if (!apiKey) return null;
-    const model = disc?.model || 'gemini-2.5-flash';
+    const model = disc?.model || 'gemini-3.8-flash';
     const ch = camp.character;
     const recent = (camp.gmChat || []).slice(-8).map((m) => `${m.role === 'player' ? 'PLAYER' : 'GM'}: ${m.text}`).join('\n');
     const clocksDesc = (camp.clocks || []).map((c) => `${c.label} (${c.filled}/${c.segments})`).join(', ');

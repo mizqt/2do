@@ -1038,7 +1038,7 @@
                   <span class="text-muted" style="font-size:11.5px;font-weight:700;${m.state === 'in' ? 'color:var(--danger);' : ''}">${esc(m.detail)}</span>
                   <div style="display:flex;gap:5px;align-items:center;">
                     ${m.isFav ? '<span class="pill pill-body" style="font-size:10px;">★ Following</span>' : ''}
-                    <button type="button" class="btn btn-ghost btn-xs" data-score-discuss="${esc(`${m.homeName} vs ${m.awayName} (${m.detail})`)}">💬</button>
+                    <button type="button" class="btn btn-ghost btn-xs" data-score-discuss="${esc(`${m.homeName} vs ${m.awayName} (${SCOREBOARD_LEAGUES[lg].label.replace(/^[^\w]+/, '').trim()} · ${m.detail})`)}">💬</button>
                   </div>
                 </div>
                 <div class="score-line ${m.homeWin ? 'score-winner' : ''}">
