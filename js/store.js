@@ -208,6 +208,15 @@
         playing: '',
         obsessed: ''
       },
+      currentlyVibe: {},
+      currentlyDates: {},
+      currentlySlots: [
+        { key: 'listening', icon: '♫',  label: 'Listening to',    placeholder: 'Listening to...',    notePh: 'album, vibe, on repeat...' },
+        { key: 'watching',  icon: '🎬', label: 'Watching lately', placeholder: 'Watching lately...', notePh: 'Ep 4, S2, halfway...' },
+        { key: 'reading',   icon: '📖', label: 'Reading',         placeholder: 'Reading...',         notePh: 'Ch. 6, p. 120...' },
+        { key: 'playing',   icon: '🎮', label: 'Playing',         placeholder: 'Playing...',         notePh: 'Act 2, 18 hrs...' },
+        { key: 'obsessed',  icon: '✨', label: 'Into / Craving',  placeholder: 'Into / craving...',  notePh: 'quick note...' }
+      ],
       currentlyHistory: [],
       scrapbook: [],
       readNews: {},
@@ -562,18 +571,29 @@
     if (state.currentlyHistory.length > 10) state.currentlyHistory.length = 10;
   }
 
-  function pinCurrentlyInto(slot, value, note = null) {
-    if (!['listening', 'watching', 'reading', 'playing', 'obsessed'].includes(slot)) return;
+  function pinCurrentlyInto(slot, value, note = null, vibe = null) {
+    if (!slot || typeof slot !== 'string') return;
     if (!state.currentlyInto) state.currentlyInto = { listening: '', watching: '', reading: '', playing: '', obsessed: '' };
-    if (!state.currentlyMeta) state.currentlyMeta = { listening: '', watching: '', reading: '', playing: '', obsessed: '' };
+    if (!state.currentlyMeta) state.currentlyMeta = {};
+    if (!state.currentlyVibe) state.currentlyVibe = {};
+    if (!state.currentlyDates) state.currentlyDates = {};
     const prev = String(state.currentlyInto[slot] || '').trim();
     const next = String(value || '').trim();
     if (prev && prev.toLowerCase() !== next.toLowerCase()) {
       pushCurrentlyHistory(slot, prev, state.currentlyMeta[slot] || '');
     }
     state.currentlyInto[slot] = next;
-    if (note !== null) state.currentlyMeta[slot] = String(note || '').trim();
-    else if (!next) state.currentlyMeta[slot] = '';
+    if (next) {
+      if (prev.toLowerCase() !== next.toLowerCase() || !state.currentlyDates[slot]) {
+        state.currentlyDates[slot] = new Date().toISOString();
+      }
+      if (note !== null) state.currentlyMeta[slot] = String(note || '').trim();
+      if (vibe !== null) state.currentlyVibe[slot] = String(vibe || '').trim();
+    } else {
+      state.currentlyMeta[slot] = '';
+      state.currentlyVibe[slot] = '';
+      delete state.currentlyDates[slot];
+    }
     notify();
   }
 
@@ -670,7 +690,10 @@
       palette: state.palette,
       lang: state.lang,
       currentlyInto: state.currentlyInto || { listening: '', watching: '', reading: '', playing: '', obsessed: '' },
-      currentlyMeta: state.currentlyMeta || { listening: '', watching: '', reading: '', playing: '', obsessed: '' },
+      currentlyMeta: state.currentlyMeta || {},
+      currentlyVibe: state.currentlyVibe || {},
+      currentlyDates: state.currentlyDates || {},
+      currentlySlots: Array.isArray(state.currentlySlots) ? state.currentlySlots.slice(0, 10) : null,
       currentlyHistory: (state.currentlyHistory || []).slice(0, 10),
       taste: state.taste || {},
       readLater: (state.readLater || []).slice(0, 60),
@@ -739,13 +762,28 @@
       if (snap.palette) state.palette = snap.palette;
       if (snap.lang) state.lang = snap.lang;
       const cur = Object.assign({ listening: '', watching: '', reading: '', playing: '', obsessed: '' }, state.currentlyInto || {});
-      const curMeta = Object.assign({ listening: '', watching: '', reading: '', playing: '', obsessed: '' }, state.currentlyMeta || {});
-      ['listening', 'watching', 'reading', 'playing', 'obsessed'].forEach((k) => {
+      const curMeta = Object.assign({}, state.currentlyMeta || {});
+      const curVibe = Object.assign({}, state.currentlyVibe || {});
+      const curDates = Object.assign({}, state.currentlyDates || {});
+      Object.keys(snap.currentlyInto || {}).forEach((k) => {
         if (snap.currentlyInto?.[k]) cur[k] = snap.currentlyInto[k];
+      });
+      Object.keys(snap.currentlyMeta || {}).forEach((k) => {
         if (snap.currentlyMeta?.[k]) curMeta[k] = snap.currentlyMeta[k];
+      });
+      Object.keys(snap.currentlyVibe || {}).forEach((k) => {
+        if (snap.currentlyVibe?.[k]) curVibe[k] = snap.currentlyVibe[k];
+      });
+      Object.keys(snap.currentlyDates || {}).forEach((k) => {
+        if (snap.currentlyDates?.[k]) curDates[k] = snap.currentlyDates[k];
       });
       state.currentlyInto = cur;
       state.currentlyMeta = curMeta;
+      state.currentlyVibe = curVibe;
+      state.currentlyDates = curDates;
+      if (Array.isArray(snap.currentlySlots) && snap.currentlySlots.length) {
+        state.currentlySlots = snap.currentlySlots.slice(0, 10);
+      }
       if (Array.isArray(snap.currentlyHistory)) {
         state.currentlyHistory = mergeByKey(snap.currentlyHistory, state.currentlyHistory || [], (x) => `${x.slot}|${(x.value || '').toLowerCase()}`).slice(0, 10);
       }

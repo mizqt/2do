@@ -112,9 +112,14 @@
   }
 
   /* -------------------------------------------------------
-     Sidebar "Currently Into" Personal Pinboard (v2)
+     Sidebar "Currently Into" Personal Pinboard (v3)
+     1. 1-Tap Quick-Fill Suggestions on empty slots
+     2. Vibe Cycle Pill + Spoiler-Free Companion Chat (💬)
+     3. Pinned-Since Age Tag + 14-Day Freshness Nudge
+     4. Shareable Editorial Snapshot Card (PNG + Copy Text)
+     5. Fully Customizable Slots (icons, labels, reorder, presets)
      ------------------------------------------------------- */
-  const CURRENTLY_SLOTS = [
+  const DEFAULT_CURRENTLY_SLOTS = [
     { key: 'listening', icon: '♫',  label: 'Listening to',    placeholder: 'Listening to...',    notePh: 'album, vibe, on repeat...' },
     { key: 'watching',  icon: '🎬', label: 'Watching lately', placeholder: 'Watching lately...', notePh: 'Ep 4, S2, halfway...' },
     { key: 'reading',   icon: '📖', label: 'Reading',         placeholder: 'Reading...',         notePh: 'Ch. 6, p. 120...' },
@@ -122,61 +127,467 @@
     { key: 'obsessed',  icon: '✨', label: 'Into / Craving',  placeholder: 'Into / craving...',  notePh: 'quick note...' }
   ];
 
+  const PRESET_CURRENTLY_SLOTS = [
+    { key: 'craving',    icon: '🍜', label: 'Craving',     placeholder: 'Craving...',      notePh: 'spot, flavor, recipe...' },
+    { key: 'following',  icon: '⚽', label: 'Following',   placeholder: 'Following...',    notePh: 'team, league, match...' },
+    { key: 'building',   icon: '🛠️', label: 'Building',    placeholder: 'Building...',     notePh: 'milestone, stage...' },
+    { key: 'brewing',    icon: '☕', label: 'Brewing',     placeholder: 'Brewing...',      notePh: 'beans, ratio, iced...' },
+    { key: 'rabbithole', icon: '🧠', label: 'Rabbit Hole', placeholder: 'Rabbit hole...',  notePh: 'what sparked it...' },
+    { key: 'podcast',    icon: '🎧', label: 'Podcast',     placeholder: 'Podcast...',      notePh: 'Ep #, guest...' },
+    { key: 'dreaming',   icon: '✈️', label: 'Dreaming Of', placeholder: 'Dreaming of...',  notePh: 'when, why...' }
+  ];
+
+  const SLOT_ICON_CHOICES = ['♫', '🎬', '📖', '🎮', '✨', '🍜', '⚽', '🛠️', '☕', '🧠', '🎧', '✈️', '🎨', '📷', '🌱', '📚'];
+  const VIBE_CYCLE = ['', '🔥 Hooked', '☕ Cozy', '🤯 Peak', '⏸ Paused'];
+
+  function getActiveSlots(st) {
+    if (Array.isArray(st.currentlySlots) && st.currentlySlots.length) return st.currentlySlots;
+    return DEFAULT_CURRENTLY_SLOTS;
+  }
+
+  function formatPinAge(iso) {
+    if (!iso) return null;
+    const t = new Date(iso).getTime();
+    if (isNaN(t)) return null;
+    const days = Math.max(0, Math.floor((Date.now() - t) / 86400000));
+    if (days === 0) return { label: 'today', days: 0, stale: false };
+    if (days < 14) return { label: `${days}d`, days, stale: false };
+    return { label: `${Math.floor(days / 7)}w`, days, stale: true };
+  }
+
+  function getQuickFillSuggestions(slotKey, st) {
+    const out = [];
+    const seen = new Set();
+    const push = (val) => {
+      const clean = String(val || '').trim();
+      if (!clean) return;
+      const k = clean.toLowerCase();
+      if (seen.has(k)) return;
+      seen.add(k);
+      out.push(clean);
+    };
+
+    const vault = Array.isArray(st.vault) ? st.vault : [];
+    const hist = Array.isArray(st.currentlyHistory) ? st.currentlyHistory : [];
+    const cats = window.AtelierDiscoverView?.getCatalogs?.() || {};
+
+    if (slotKey === 'watching') {
+      vault.filter((v) => ['Movie', 'Series', 'Anime'].includes(v.type) && v.status !== 'Completed').forEach((v) => push(v.title));
+      hist.filter((h) => h.slot === 'watching').forEach((h) => push(h.value));
+      (cats.movies || []).slice(0, 6).forEach((m) => push(`${m.title} (${m.year})`));
+    } else if (slotKey === 'reading') {
+      vault.filter((v) => ['Book', 'Course'].includes(v.type) && v.status !== 'Completed').forEach((v) => push(v.title));
+      hist.filter((h) => h.slot === 'reading').forEach((h) => push(h.value));
+      (cats.history || []).slice(0, 4).forEach((h) => push(h.title));
+    } else if (slotKey === 'playing') {
+      vault.filter((v) => v.type === 'Game' && v.status !== 'Completed').forEach((v) => push(v.title));
+      (st.gameDecks || []).forEach((d) => push(d.game));
+      hist.filter((h) => h.slot === 'playing').forEach((h) => push(h.value));
+    } else if (slotKey === 'listening') {
+      hist.filter((h) => h.slot === 'listening').forEach((h) => push(h.value));
+      (cats.music || []).slice(0, 6).forEach((m) => push(`${m.artist} — ${m.title}`));
+    } else if (slotKey === 'craving' || slotKey === 'brewing') {
+      (st.worldcraft?.foodZine || []).forEach((z) => push(z.title));
+      (window.AtelierFoodView?.getAllFoods?.() || []).slice(0, 6).forEach((f) => push(f.name));
+    } else if (slotKey === 'following') {
+      (st.sports?.following || []).forEach((f) => push(f.name));
+      hist.filter((h) => h.slot === 'following').forEach((h) => push(h.value));
+    } else if (slotKey === 'building') {
+      (st.projects || []).filter((p) => p.status !== 'Shipped').forEach((p) => push(p.title));
+    } else {
+      hist.filter((h) => h.slot === slotKey).forEach((h) => push(h.value));
+      (st.bucketList || []).filter((b) => !b.done).forEach((b) => push(b.title));
+      vault.filter((v) => v.status === 'Backlog').forEach((v) => push(v.title));
+    }
+    return out.slice(0, 4);
+  }
+
+  function openCurrentlyShareModal() {
+    let root = document.getElementById('cur-share-modal-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'cur-share-modal-root';
+      document.body.appendChild(root);
+    }
+    const st = S.getState();
+    const slots = getActiveSlots(st);
+    const cur = st.currentlyInto || {};
+    const meta = st.currentlyMeta || {};
+    const vibes = st.currentlyVibe || {};
+    const dates = st.currentlyDates || {};
+    const filled = slots
+      .map((sl) => ({
+        icon: sl.icon,
+        label: sl.label,
+        value: String(cur[sl.key] || '').trim(),
+        note: String(meta[sl.key] || '').trim(),
+        vibe: String(vibes[sl.key] || '').trim(),
+        age: formatPinAge(dates[sl.key])
+      }))
+      .filter((x) => x.value);
+
+    if (!filled.length) {
+      toast('Pin at least one thing in Currently Into first! 📌');
+      return;
+    }
+
+    let cardTheme = (st.theme || 'dark') === 'light' ? 'paper' : 'ink';
+    const prettyDate = S.prettyDate();
+    const textSnippet = [
+      `📌 Currently Into — ${prettyDate}`,
+      ...filled.map((f) => {
+        const extras = [f.note, f.vibe].filter(Boolean).join(' · ');
+        return `${f.icon} ${f.label}: ${f.value}${extras ? ` (${extras})` : ''}`;
+      }),
+      `— My Atelier`
+    ].join('\n');
+
+    const drawCanvas = (canvas) => {
+      const W = 920;
+      const rowH = 98;
+      const H = 200 + filled.length * rowH + 74;
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      const isPaper = cardTheme === 'paper';
+      const bg = isPaper ? '#f6f2e9' : '#181715';
+      const cardBg = isPaper ? '#fffdf8' : '#21201d';
+      const border = isPaper ? '#dfd6c5' : '#34322d';
+      const accent = isPaper ? '#b85d38' : '#e08b5c';
+      const fg = isPaper ? '#221f1b' : '#f3efe6';
+      const muted = isPaper ? '#6f675b' : '#a19a8e';
+
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle outer editorial frame
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(24, 24, W - 48, H - 48);
+
+      // Top accent bar
+      ctx.fillStyle = accent;
+      ctx.fillRect(58, 58, 48, 5);
+
+      // Header typography
+      ctx.fillStyle = accent;
+      ctx.font = '700 20px Montserrat, sans-serif';
+      ctx.fillText('CURRENTLY INTO', 58, 98);
+
+      ctx.fillStyle = fg;
+      ctx.font = '800 38px Montserrat, sans-serif';
+      ctx.fillText(st.userName ? `${st.userName}’s Rotation` : 'What’s in Rotation', 58, 146);
+
+      ctx.fillStyle = muted;
+      ctx.font = '500 18px Montserrat, sans-serif';
+      ctx.fillText(prettyDate, 58, 178);
+
+      const trimText = (str, maxW) => {
+        if (ctx.measureText(str).width <= maxW) return str;
+        let out = str;
+        while (out.length > 1 && ctx.measureText(out + '…').width > maxW) out = out.slice(0, -1);
+        return out + '…';
+      };
+
+      // Slot rows
+      let y = 212;
+      filled.forEach((f) => {
+        ctx.fillStyle = cardBg;
+        ctx.fillRect(58, y, W - 116, rowH - 14);
+        ctx.fillStyle = accent;
+        ctx.fillRect(58, y, 6, rowH - 14);
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(58, y, W - 116, rowH - 14);
+
+        ctx.fillStyle = muted;
+        ctx.font = '700 15px Montserrat, sans-serif';
+        const metaRight = [f.vibe, f.age ? f.age.label : ''].filter(Boolean).join(' · ');
+        ctx.fillText(`${f.icon}  ${f.label.toUpperCase()}`, 82, y + 29);
+        if (metaRight) {
+          ctx.textAlign = 'right';
+          ctx.fillStyle = accent;
+          ctx.fillText(metaRight, W - 82, y + 29);
+          ctx.textAlign = 'left';
+        }
+
+        ctx.fillStyle = fg;
+        ctx.font = '700 24px Montserrat, sans-serif';
+        ctx.fillText(trimText(f.value, W - 180), 82, y + 61);
+
+        if (f.note) {
+          ctx.fillStyle = muted;
+          ctx.font = '500 15px Montserrat, sans-serif';
+          ctx.fillText(trimText(f.note, W - 180), 82, y + 81);
+        }
+        y += rowH;
+      });
+
+      // Footer
+      ctx.fillStyle = muted;
+      ctx.font = '600 15px Montserrat, sans-serif';
+      ctx.fillText('MY ATELIER · PERSONAL STUDIO & CURIOSITY CLUB', 58, H - 46);
+    };
+
+    const renderModal = () => {
+      root.innerHTML = `
+        <div class="modal-backdrop" id="cur-share-bg" role="dialog" aria-modal="true" aria-label="Share Currently Into Snapshot">
+          <div class="modal-card" style="max-width:520px;">
+            <div class="modal-header">
+              <h2>📤 Share Currently Into Card</h2>
+              <button class="icon-btn" id="cur-share-close" aria-label="Close">✕</button>
+            </div>
+            <div class="modal-body" style="gap:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div class="filter-bar">
+                  <button type="button" class="filter-chip ${cardTheme === 'ink' ? 'active' : ''}" data-card-theme="ink">◐ Dark Ink</button>
+                  <button type="button" class="filter-chip ${cardTheme === 'paper' ? 'active' : ''}" data-card-theme="paper">☀ Warm Paper</button>
+                </div>
+                <span class="text-muted" style="font-size:12px;">${filled.length} pinned</span>
+              </div>
+              <canvas id="cur-share-canvas" class="cur-share-canvas"></canvas>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+                <button type="button" class="btn btn-sm" id="btn-cur-copy-txt">📋 Copy Text</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-cur-dl-png">⬇ Download PNG</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      const canvas = root.querySelector('#cur-share-canvas');
+      drawCanvas(canvas);
+
+      const closeM = () => { root.innerHTML = ''; };
+      root.querySelector('#cur-share-close').addEventListener('click', closeM);
+      root.querySelector('#cur-share-bg').addEventListener('click', (e) => { if (e.target.id === 'cur-share-bg') closeM(); });
+      root.querySelectorAll('[data-card-theme]').forEach((b) => {
+        b.addEventListener('click', () => { cardTheme = b.dataset.cardTheme; renderModal(); });
+      });
+      root.querySelector('#btn-cur-copy-txt').addEventListener('click', () => {
+        navigator.clipboard?.writeText(textSnippet)
+          .then(() => toast('Copied Currently Into status 📋'))
+          .catch(() => prompt('Copy status:', textSnippet));
+      });
+      root.querySelector('#btn-cur-dl-png').addEventListener('click', () => {
+        const a = document.createElement('a');
+        a.download = `currently-into-${S.todayISO()}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+        toast('Downloaded Currently Into PNG! 🖼');
+      });
+    };
+    renderModal();
+  }
+
+  function openCurrentlyCustomizeModal() {
+    let root = document.getElementById('cur-cfg-modal-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'cur-cfg-modal-root';
+      document.body.appendChild(root);
+    }
+
+    const renderModal = () => {
+      const st = S.getState();
+      const slots = getActiveSlots(st).map((x) => Object.assign({}, x));
+      const existingKeys = new Set(slots.map((s) => s.key));
+      const addablePresets = [...DEFAULT_CURRENTLY_SLOTS, ...PRESET_CURRENTLY_SLOTS].filter((p) => !existingKeys.has(p.key));
+
+      root.innerHTML = `
+        <div class="modal-backdrop" id="cur-cfg-bg" role="dialog" aria-modal="true" aria-label="Customize Currently Into Slots">
+          <div class="modal-card" style="max-width:520px;">
+            <div class="modal-header">
+              <h2>🎛️ Customize Currently Into</h2>
+              <button class="icon-btn" id="cur-cfg-close" aria-label="Close">✕</button>
+            </div>
+            <div class="modal-body" style="gap:14px;">
+              <div class="stack" style="gap:7px;">
+                <div class="field-label">Your Active Slots (${slots.length})</div>
+                ${slots.map((sl, idx) => `
+                  <div class="cur-cfg-row">
+                    <select class="select cur-cfg-icon" data-slot-icon="${idx}" aria-label="Icon">
+                      ${Array.from(new Set([sl.icon, ...SLOT_ICON_CHOICES])).map((ic) => `<option value="${ic}" ${sl.icon === ic ? 'selected' : ''}>${ic}</option>`).join('')}
+                    </select>
+                    <input class="input cur-cfg-label" data-slot-label="${idx}" value="${esc(sl.label)}" placeholder="Slot label..." />
+                    <button type="button" class="btn btn-ghost btn-xs" data-slot-move="${idx}|-1" ${idx === 0 ? 'disabled' : ''} title="Move up">↑</button>
+                    <button type="button" class="btn btn-ghost btn-xs" data-slot-move="${idx}|1" ${idx === slots.length - 1 ? 'disabled' : ''} title="Move down">↓</button>
+                    <button type="button" class="btn btn-ghost btn-xs text-danger" data-slot-del="${idx}" ${slots.length <= 1 ? 'disabled' : ''} title="Remove slot">✕</button>
+                  </div>
+                `).join('')}
+              </div>
+
+              ${addablePresets.length ? `
+                <div class="stack" style="gap:6px;">
+                  <div class="field-label">1-Click Preset Slots</div>
+                  <div class="filter-bar">
+                    ${addablePresets.map((p) => `
+                      <button type="button" class="btn btn-xs" data-slot-add-preset="${esc(p.key)}">+ ${p.icon} ${esc(p.label)}</button>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              <form id="form-cur-custom-slot" class="inline-form" style="padding-top:10px;border-top:1px solid var(--border);">
+                <select class="select" name="icon" style="width:62px;padding:6px;">
+                  ${SLOT_ICON_CHOICES.map((ic) => `<option>${ic}</option>`).join('')}
+                </select>
+                <input class="input" name="label" placeholder="Add custom slot (e.g., Learning, Cooking...)" style="flex:1;" required />
+                <button type="submit" class="btn btn-primary btn-xs">+ Add</button>
+              </form>
+
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:6px;">
+                <button type="button" class="btn btn-ghost btn-xs" id="btn-cur-reset-slots">↺ Reset Defaults</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-cur-cfg-done">Done</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const commitSlots = (nextSlots) => {
+        S.mutate((s) => { s.currentlySlots = nextSlots; });
+        renderModal();
+      };
+
+      const closeM = () => { root.innerHTML = ''; };
+      root.querySelector('#cur-cfg-close').addEventListener('click', closeM);
+      root.querySelector('#btn-cur-cfg-done').addEventListener('click', closeM);
+      root.querySelector('#cur-cfg-bg').addEventListener('click', (e) => { if (e.target.id === 'cur-cfg-bg') closeM(); });
+
+      root.querySelectorAll('[data-slot-icon]').forEach((sel) => {
+        sel.addEventListener('change', () => {
+          const i = Number(sel.dataset.slotIcon);
+          slots[i].icon = sel.value;
+          commitSlots(slots);
+        });
+      });
+      root.querySelectorAll('[data-slot-label]').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          const i = Number(inp.dataset.slotLabel);
+          const lbl = inp.value.trim() || slots[i].label;
+          slots[i].label = lbl;
+          slots[i].placeholder = `${lbl}...`;
+          commitSlots(slots);
+        });
+      });
+      root.querySelectorAll('[data-slot-move]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const [iStr, dStr] = b.dataset.slotMove.split('|');
+          const i = Number(iStr), j = i + Number(dStr);
+          if (j < 0 || j >= slots.length) return;
+          const tmp = slots[i]; slots[i] = slots[j]; slots[j] = tmp;
+          commitSlots(slots);
+        });
+      });
+      root.querySelectorAll('[data-slot-del]').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (slots.length <= 1) return;
+          slots.splice(Number(b.dataset.slotDel), 1);
+          commitSlots(slots);
+        });
+      });
+      root.querySelectorAll('[data-slot-add-preset]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const hit = [...DEFAULT_CURRENTLY_SLOTS, ...PRESET_CURRENTLY_SLOTS].find((p) => p.key === b.dataset.slotAddPreset);
+          if (!hit) return;
+          slots.push(Object.assign({}, hit));
+          commitSlots(slots);
+        });
+      });
+      root.querySelector('#form-cur-custom-slot').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const lbl = String(fd.get('label') || '').trim();
+        const ic = String(fd.get('icon') || '✨');
+        if (!lbl) return;
+        const baseKey = lbl.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'custom';
+        let key = baseKey;
+        let n = 2;
+        while (existingKeys.has(key)) { key = `${baseKey}_${n++}`; }
+        slots.push({ key, icon: ic, label: lbl, placeholder: `${lbl}...`, notePh: 'quick note...' });
+        commitSlots(slots);
+      });
+      root.querySelector('#btn-cur-reset-slots').addEventListener('click', () => {
+        commitSlots(DEFAULT_CURRENTLY_SLOTS.map((x) => Object.assign({}, x)));
+        toast('Restored default 5 slots!');
+      });
+    };
+    renderModal();
+  }
+
   function renderSidebarProfile() {
     const st = S.getState();
-    const cur = Object.assign({ listening: '', watching: '', reading: '', playing: '', obsessed: '' }, st.currentlyInto || {});
-    const meta = Object.assign({ listening: '', watching: '', reading: '', playing: '', obsessed: '' }, st.currentlyMeta || {});
+    const slots = getActiveSlots(st);
+    const cur = st.currentlyInto || {};
+    const meta = st.currentlyMeta || {};
+    const vibes = st.currentlyVibe || {};
+    const dates = st.currentlyDates || {};
     const history = Array.isArray(st.currentlyHistory) ? st.currentlyHistory : [];
     // Avoid overwriting while user is actively typing inside one of the text inputs (never block button clicks!)
     const activeEl = document.activeElement;
     if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') && els.profile.contains(activeEl)) return;
 
-    const filledCount = CURRENTLY_SLOTS.filter((sl) => (cur[sl.key] || '').trim()).length;
+    const filledCount = slots.filter((sl) => (cur[sl.key] || '').trim()).length;
     const isCompact = curCompact && filledCount > 0;
     const visibleSlots = isCompact
-      ? CURRENTLY_SLOTS.filter((sl) => (cur[sl.key] || '').trim())
-      : CURRENTLY_SLOTS;
+      ? slots.filter((sl) => (cur[sl.key] || '').trim())
+      : slots;
 
-    const slotIcon = (k) => (CURRENTLY_SLOTS.find((x) => x.key === k)?.icon || '📌');
+    const slotIcon = (k) => (slots.find((x) => x.key === k)?.icon || PRESET_CURRENTLY_SLOTS.find((x) => x.key === k)?.icon || DEFAULT_CURRENTLY_SLOTS.find((x) => x.key === k)?.icon || '📌');
 
     els.profile.innerHTML = `
       <div class="currently-header">
         <div class="currently-title">📌 Currently Into</div>
         <div class="currently-tools">
+          ${filledCount > 0 ? `<button type="button" class="currently-tool-btn" id="btn-cur-share" title="Share Currently Into Snapshot Card (PNG / Copy)">📤</button>` : ''}
           ${filledCount > 0 ? `<button type="button" class="currently-tool-btn" id="btn-cur-tune" title="Refresh Today’s Picks using what you’re currently into">✨</button>` : ''}
           ${history.length > 0 ? `<button type="button" class="currently-tool-btn ${curHistoryOpen ? 'active' : ''}" id="btn-cur-history" title="Recently Into (${history.length})">↺</button>` : ''}
-          ${filledCount > 0 ? `<button type="button" class="currently-tool-btn ${!isCompact ? 'active' : ''}" id="btn-cur-compact" title="${isCompact ? 'Show all 5 slots' : 'Compact view (hide empty slots)'}">${isCompact ? '✎' : '−'}</button>` : ''}
+          <button type="button" class="currently-tool-btn" id="btn-cur-customize" title="Customize slots (icons, labels & order)">🎛</button>
+          ${filledCount > 0 ? `<button type="button" class="currently-tool-btn ${!isCompact ? 'active' : ''}" id="btn-cur-compact" title="${isCompact ? 'Show all slots' : 'Compact view (hide empty slots)'}">${isCompact ? '✎' : '−'}</button>` : ''}
         </div>
       </div>
 
       <div class="currently-list">
         ${visibleSlots.map((sl) => {
-          const val = (cur[sl.key] || '').trim();
-          const note = (meta[sl.key] || '').trim();
+          const val = String(cur[sl.key] || '').trim();
+          const note = String(meta[sl.key] || '').trim();
+          const vibe = String(vibes[sl.key] || '').trim();
+          const age = val ? formatPinAge(dates[sl.key]) : null;
           const isFilled = Boolean(val);
           return `
-            <div class="currently-row ${isFilled ? 'is-filled' : ''}">
+            <div class="currently-row ${isFilled ? 'is-filled' : ''}" data-cur-row="${esc(sl.key)}">
               <div class="currently-main">
-                <span class="currently-icon" title="${sl.label}">${sl.icon}</span>
-                <input class="currently-input" data-cur-key="${sl.key}" value="${esc(val)}" placeholder="${sl.placeholder}" aria-label="${sl.label}" />
+                <span class="currently-icon" title="${esc(sl.label)}">${sl.icon}</span>
+                <input class="currently-input" data-cur-key="${esc(sl.key)}" value="${esc(val)}" placeholder="${esc(sl.placeholder || sl.label + '...')}" aria-label="${esc(sl.label)}" autocomplete="off" />
                 ${isFilled ? `
                   <div class="currently-row-acts">
-                    <button type="button" class="cur-act-btn" data-cur-search="${sl.key}" title="Look up in Search">🔍</button>
-                    <button type="button" class="cur-act-btn cur-act-done" data-cur-done="${sl.key}" title="${sl.key === 'listening' || sl.key === 'obsessed' ? 'Archive to Recent History' : 'Mark Completed, save to Library & rate'}">✓</button>
-                    <button type="button" class="cur-act-btn cur-act-clear" data-cur-clear="${sl.key}" title="Clear slot">✕</button>
+                    <button type="button" class="cur-act-btn" data-cur-chat="${esc(sl.key)}" title="Spoiler-free companion chat">💬</button>
+                    <button type="button" class="cur-act-btn" data-cur-search="${esc(sl.key)}" title="Look up in Search">🔍</button>
+                    <button type="button" class="cur-act-btn cur-act-done" data-cur-done="${esc(sl.key)}" title="${['watching', 'reading', 'playing'].includes(sl.key) ? 'Mark Completed, save to Library & rate' : 'Archive to Recent History'}">✓</button>
+                    <button type="button" class="cur-act-btn cur-act-clear" data-cur-clear="${esc(sl.key)}" title="Clear slot">✕</button>
                   </div>
                 ` : ''}
               </div>
               ${isFilled ? `
-                <input class="currently-meta-input" data-cur-meta="${sl.key}" value="${esc(note)}" placeholder="${sl.notePh}" aria-label="${sl.label} progress or note" />
-              ` : ''}
+                <div class="currently-subrow">
+                  <input class="currently-meta-input" data-cur-meta="${esc(sl.key)}" value="${esc(note)}" placeholder="${esc(sl.notePh || 'progress or note...')}" aria-label="${esc(sl.label)} progress or note" />
+                  <button type="button" class="currently-vibe-pill ${vibe ? 'has-vibe' : ''}" data-cur-vibe="${esc(sl.key)}" title="Tap to set vibe tag">${vibe ? esc(vibe) : '+ vibe'}</button>
+                  ${age ? `<span class="currently-age ${age.stale ? 'is-stale' : ''}" title="Pinned ${age.days === 0 ? 'today' : age.days + ' days ago'}">${esc(age.label)}</span>` : ''}
+                </div>
+                ${age?.stale ? `
+                  <div class="currently-stale-nudge">
+                    <span>${age.days}d pinned — still into it?</span>
+                    <button type="button" class="currently-nudge-btn" data-cur-fresh="${esc(sl.key)}">↺ Keep</button>
+                  </div>
+                ` : ''}
+              ` : '<div class="currently-suggest-tray hidden" data-cur-sugg-for="' + esc(sl.key) + '"></div>'}
             </div>
           `;
         }).join('')}
       </div>
 
-      ${isCompact && filledCount < CURRENTLY_SLOTS.length ? `
-        <button type="button" class="currently-expand-link" id="btn-cur-expand">+ Pin another (${CURRENTLY_SLOTS.length - filledCount} empty)</button>
+      ${isCompact && filledCount < slots.length ? `
+        <button type="button" class="currently-expand-link" id="btn-cur-expand">+ Pin another (${slots.length - filledCount} empty)</button>
       ` : ''}
 
       ${curHistoryOpen && history.length > 0 ? `
@@ -198,6 +609,8 @@
       ` : ''}
     `;
 
+    els.profile.querySelector('#btn-cur-share')?.addEventListener('click', openCurrentlyShareModal);
+    els.profile.querySelector('#btn-cur-customize')?.addEventListener('click', openCurrentlyCustomizeModal);
     els.profile.querySelector('#btn-cur-compact')?.addEventListener('click', () => {
       curCompact = !curCompact;
       S.saveNavPref('curCompact', curCompact);
@@ -221,20 +634,65 @@
       toast('✨ Tuned Today’s Picks to what you’re currently into!');
     });
 
+    // Wire inputs + 1-Tap Quick-Fill suggestions on empty slots
     els.profile.querySelectorAll('.currently-input').forEach((inp) => {
+      const key = inp.dataset.curKey;
+      const tray = els.profile.querySelector(`[data-cur-sugg-for="${CSS.escape(key)}"]`);
+
+      const paintSuggestions = (filterQ = '') => {
+        if (!tray) return;
+        const rawList = getQuickFillSuggestions(key, S.getState());
+        const q = filterQ.trim().toLowerCase();
+        const items = q ? rawList.filter((x) => x.toLowerCase().includes(q)) : rawList;
+        if (!items.length) {
+          tray.classList.add('hidden');
+          tray.innerHTML = '';
+          return;
+        }
+        tray.innerHTML = items.map((item) => `
+          <button type="button" class="cur-sugg-chip" data-pick-sugg="${esc(item)}" title="Pin ${esc(item)}">+ ${esc(item)}</button>
+        `).join('');
+        tray.classList.remove('hidden');
+        tray.querySelectorAll('[data-pick-sugg]').forEach((chip) => {
+          chip.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            inp.blur();
+            S.pinCurrentlyInto?.(key, chip.dataset.pickSugg);
+            toast(`Pinned "${chip.dataset.pickSugg}" 📌`);
+          });
+        });
+      };
+
+      if (tray) {
+        inp.addEventListener('focus', () => paintSuggestions(inp.value));
+        inp.addEventListener('input', () => paintSuggestions(inp.value));
+        inp.addEventListener('blur', () => {
+          setTimeout(() => { tray.classList.add('hidden'); }, 150);
+        });
+      }
+
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
       inp.addEventListener('change', () => {
-        const key = inp.dataset.curKey;
         const nextVal = inp.value.trim();
         S.mutate((s) => {
-          if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '', obsessed: '' };
-          if (!s.currentlyMeta) s.currentlyMeta = { listening: '', watching: '', reading: '', playing: '', obsessed: '' };
+          if (!s.currentlyInto) s.currentlyInto = {};
+          if (!s.currentlyMeta) s.currentlyMeta = {};
+          if (!s.currentlyVibe) s.currentlyVibe = {};
+          if (!s.currentlyDates) s.currentlyDates = {};
           const prev = String(s.currentlyInto[key] || '').trim();
           if (prev && prev.toLowerCase() !== nextVal.toLowerCase()) {
             S.pushCurrentlyHistory?.(key, prev, s.currentlyMeta[key] || '');
           }
           s.currentlyInto[key] = nextVal;
-          if (!nextVal) s.currentlyMeta[key] = '';
+          if (nextVal) {
+            if (prev.toLowerCase() !== nextVal.toLowerCase() || !s.currentlyDates[key]) {
+              s.currentlyDates[key] = new Date().toISOString();
+            }
+          } else {
+            s.currentlyMeta[key] = '';
+            s.currentlyVibe[key] = '';
+            delete s.currentlyDates[key];
+          }
         });
       });
     });
@@ -244,9 +702,52 @@
       inp.addEventListener('change', () => {
         const key = inp.dataset.curMeta;
         S.mutate((s) => {
-          if (!s.currentlyMeta) s.currentlyMeta = { listening: '', watching: '', reading: '', playing: '', obsessed: '' };
+          if (!s.currentlyMeta) s.currentlyMeta = {};
           s.currentlyMeta[key] = inp.value.trim();
         });
+      });
+    });
+
+    els.profile.querySelectorAll('[data-cur-vibe]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const key = b.dataset.curVibe;
+        const curV = String(S.getState().currentlyVibe?.[key] || '');
+        const idx = VIBE_CYCLE.indexOf(curV);
+        const nextV = VIBE_CYCLE[(idx + 1) % VIBE_CYCLE.length];
+        S.mutate((s) => {
+          if (!s.currentlyVibe) s.currentlyVibe = {};
+          s.currentlyVibe[key] = nextV;
+        });
+      });
+    });
+
+    els.profile.querySelectorAll('[data-cur-fresh]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const key = b.dataset.curFresh;
+        S.mutate((s) => {
+          if (!s.currentlyDates) s.currentlyDates = {};
+          s.currentlyDates[key] = new Date().toISOString();
+        });
+        toast('Kept fresh! Timer reset ↺');
+      });
+    });
+
+    els.profile.querySelectorAll('[data-cur-chat]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const key = b.dataset.curChat;
+        const stNow = S.getState();
+        const val = String(stNow.currentlyInto?.[key] || '').trim();
+        if (!val) return;
+        const note = String(stNow.currentlyMeta?.[key] || '').trim();
+        const vibe = String(stNow.currentlyVibe?.[key] || '').trim();
+        const sl = getActiveSlots(stNow).find((x) => x.key === key);
+        const ctxBits = [
+          sl ? `Slot: ${sl.label}` : '',
+          note ? `Progress: ${note}` : '',
+          vibe ? `Vibe: ${vibe}` : ''
+        ].filter(Boolean).join(' · ');
+        const promptText = `Let’s do a spoiler-free companion chat about "${val}"${ctxBits ? ` (${ctxBits})` : ''}. Share fun themes, trivia, or details to appreciate without spoiling anything ahead of where I am!`;
+        window.AtelierBubble?.openWithPrompt?.(promptText);
       });
     });
 
@@ -275,7 +776,7 @@
         const note = String(stateNow.currentlyMeta?.[key] || '').trim();
         if (!val) return;
 
-        if (key === 'listening' || key === 'obsessed') {
+        if (!['watching', 'reading', 'playing'].includes(key)) {
           S.pinCurrentlyInto?.(key, '');
           toast(`Archived "${val}" to Recent History ✓`);
           return;
@@ -286,10 +787,14 @@
         let targetId = '';
         S.mutate((s) => {
           S.pushCurrentlyHistory?.(key, val, note);
-          if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '', obsessed: '' };
-          if (!s.currentlyMeta) s.currentlyMeta = { listening: '', watching: '', reading: '', playing: '', obsessed: '' };
+          if (!s.currentlyInto) s.currentlyInto = {};
+          if (!s.currentlyMeta) s.currentlyMeta = {};
+          if (!s.currentlyVibe) s.currentlyVibe = {};
+          if (!s.currentlyDates) s.currentlyDates = {};
           s.currentlyInto[key] = '';
           s.currentlyMeta[key] = '';
+          s.currentlyVibe[key] = '';
+          delete s.currentlyDates[key];
           const existing = (s.vault || []).find((v) => String(v.title || '').toLowerCase() === val.toLowerCase());
           if (existing) {
             existing.status = 'Completed';

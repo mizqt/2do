@@ -230,7 +230,11 @@
     const curSources = [];
     if (!kindFilter || kindFilter === 'Music') curSources.push(cur.listening);
     if (!kindFilter || kindFilter === 'Movie' || kindFilter === 'Series') curSources.push(cur.watching);
-    if (!kindFilter) { curSources.push(cur.reading); curSources.push(cur.playing); curSources.push(cur.obsessed); }
+    if (!kindFilter) {
+      Object.entries(cur).forEach(([k, v]) => {
+        if (k !== 'listening' && k !== 'watching' && v) curSources.push(v);
+      });
+    }
     curSources.filter(Boolean).forEach((raw) => {
       normalizeTags([raw.replace(/—/g, '·')]).forEach((part) => bump(part, 1.8, 1));
     });
@@ -263,7 +267,7 @@
     const st = S.getState();
     const t = ensureTaste();
     const cur = st.currentlyInto || {};
-    const hasCur = Boolean(cur.listening || cur.watching || cur.reading || cur.playing || cur.obsessed);
+    const hasCur = Object.values(cur).some((v) => Boolean(String(v || '').trim()));
     const hasVault = (st.vault || []).some((v) => v.status === 'Active' || (v.rating || 0) >= 4);
     return Object.keys(t.ratings).length > 0
       || (t.interests || []).length > 0
