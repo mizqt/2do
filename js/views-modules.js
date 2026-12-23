@@ -18,7 +18,10 @@
     vaultType: 'All',
     vaultStatus: 'All',
     vaultQuery: '',
-    vaultRoulettePick: null
+    vaultRoulettePick: null,
+    vaultReviewId: null,
+    vaultReviewStars: 0,
+    vaultReviewDraft: ''
   };
 
   const SCOREBOARD_LEAGUES = {
@@ -1574,6 +1577,27 @@
       return;
     }
 
+    const syncVaultItemToTaste = (item, starsOverride = null, noteOverride = null) => {
+      const T = window.AtelierTaste;
+      if (!T?.syncRating || !item) return false;
+      const stars = Number(starsOverride ?? item.rating ?? 0);
+      if (stars < 1) return false;
+      const isWatch = item.type === 'Movie' || item.type === 'Series' || item.type === 'Anime';
+      const key = isWatch ? ('movie:' + item.title) : ('vault:' + item.title.toLowerCase());
+      const progressBits = String(item.progress || '').split(/[·,]+/).map((x) => x.trim()).filter((x) => x.length >= 2 && !/^(started|not started|ch\.|ep\.)/i.test(x));
+      const tags = [item.type, ...progressBits, item.title];
+      const note = noteOverride !== null ? noteOverride : (item.takeaway || '');
+      T.syncRating({ key, stars, kind: item.type, title: item.title, tags, note });
+      return true;
+    };
+
+    const pinVaultToCurrentlyInto = (s, item) => {
+      if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '' };
+      if (item.type === 'Movie' || item.type === 'Series' || item.type === 'Anime') s.currentlyInto.watching = item.title;
+      else if (item.type === 'Game') s.currentlyInto.playing = item.title;
+      else s.currentlyInto.reading = item.title;
+    };
+
     const types = ['All', 'Book', 'Course', 'Game', 'Movie', 'Series', 'Anime'];
     const statuses = ['All', 'Active', 'Backlog', 'Completed'];
 
@@ -1585,25 +1609,56 @@
       return matchType && matchStatus && matchQuery;
     });
 
+    const backlogPool = st.vault.filter((v) => v.status === 'Backlog' && (filters.vaultType === 'All' || v.type === filters.vaultType));
+    const roulettePool = backlogPool.length
+      ? backlogPool
+      : filtered.filter((v) => v.status !== 'Completed');
+    const rouletteLabel = filters.vaultType === 'All'
+      ? (backlogPool.length ? `🎲 Pick From Backlog (${backlogPool.length})` : '🎲 Pick Tonight’s Watch/Game')
+      : `🎲 Pick ${filters.vaultType} (${roulettePool.length})`;
+
     const vaultCards = filtered.map((v) => {
       const isMind = v.type === 'Book' || v.type === 'Course';
       const pillClass = isMind ? 'pill-mind' : 'pill-culture';
+      const isReviewing = filters.vaultReviewId === v.id;
+      const reviewStars = isReviewing ? (filters.vaultReviewStars || v.rating || 0) : (v.rating || 0);
       const starsHTML = [1, 2, 3, 4, 5].map((n) => `
-        <button class="star-btn ${v.rating >= n ? 'lit' : ''}" data-rate-vault="${v.id}" data-stars="${n}" title="Rate ${n}/5">★</button>
+        <button class="star-btn ${v.rating >= n ? 'lit' : ''}" data-rate-vault="${v.id}" data-stars="${n}" title="Rate ${n}/5 &amp; sync to Taste Brain">★</button>
       `).join('');
 
       return `
         <div class="item-card">
           <div class="item-top">
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <span class="pill ${pillClass}">${esc(v.type)}</span>
-              <span class="pill">${esc(v.status)}</span>
+              <span class="pill ${v.status === 'Completed' ? 'pill-body' : ''}">${esc(v.status)}</span>
+              ${v.rating > 0 ? '<span class="text-muted" style="font-size:11px;" title="Synced to your Taste Brain">★ Synced</span>' : ''}
             </div>
-            <button class="btn btn-ghost btn-xs text-danger" data-del-vault="${v.id}">✕</button>
+            <div style="display:flex;gap:4px;">
+              <button class="btn btn-ghost btn-xs" data-open-review="${v.id}" title="Write a short review &amp; sync to Taste Brain">✎ Review</button>
+              <button class="btn btn-ghost btn-xs text-danger" data-del-vault="${v.id}">✕</button>
+            </div>
           </div>
           <h3 class="item-title">${esc(v.title)}</h3>
-          <div class="mono text-muted" style="font-size:12px;">Progress: ${esc(v.progress || 'Not started')}</div>
-          <p class="item-note">${esc(v.takeaway || 'Add your favorite craft technique or life takeaway...')}</p>
+          <div class="mono text-muted" style="font-size:12px;">Progress: ${esc(v.progress || 'Not started')}${v.completedDate ? ` · Finished ${esc(v.completedDate)}` : ''}</div>
+          <p class="item-note">${esc(v.takeaway || 'No notes yet — add a quick review after finishing.')}</p>
+          ${isReviewing ? `
+            <form class="oracle-answer-box" data-vault-review-form="${v.id}" style="margin:4px 0;border-color:var(--body);display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="pill pill-body">★ Quick Finished Review</span>
+                <div class="stars">
+                  ${[1, 2, 3, 4, 5].map((n) => `
+                    <button type="button" class="star-btn ${reviewStars >= n ? 'lit' : ''}" data-rev-star="${n}" title="${n}/5">★</button>
+                  `).join('')}
+                </div>
+              </div>
+              <input class="input" name="note" value="${esc(filters.vaultReviewDraft)}" placeholder="1-line review (what you loved or didn’t like — tunes Today’s Picks)..." style="padding:7px 10px;font-size:12.5px;" autofocus />
+              <div style="display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-ghost btn-xs" data-close-review="${v.id}">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-xs">Save &amp; Sync to Taste ★</button>
+              </div>
+            </form>
+          ` : ''}
           <div class="item-footer">
             <div class="stars">${starsHTML}</div>
             <div style="display:flex;gap:6px;align-items:center;">
@@ -1615,7 +1670,7 @@
           </div>
         </div>
       `;
-    }).join('') || '<div class="empty-state">No vault items match your filters. Add a book, course, game, movie, or anime below!</div>';
+    }).join('') || '<div class="empty-state">No library items match your filters. Add a book, course, game, movie, series, or anime below!</div>';
 
     const rouletteItem = filters.vaultRoulettePick
       ? st.vault.find((v) => v.id === filters.vaultRoulettePick) || null
@@ -1627,19 +1682,24 @@
         <div class="card-header" style="flex-wrap:wrap;">
           <h2 class="card-title">Books, Film &amp; Games (${filtered.length})</h2>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-xs" id="btn-vault-pick" ${filtered.length ? '' : 'disabled'}>🎲 Pick For Me</button>
-            <input class="input" id="vault-search" placeholder="Search titles or takeaways..." value="${esc(filters.vaultQuery)}" style="max-width:220px;" />
+            <button type="button" class="btn btn-primary btn-xs" id="btn-vault-pick" ${roulettePool.length || filtered.length ? '' : 'disabled'}>${rouletteLabel}</button>
+            <input class="input" id="vault-search" placeholder="Search titles or reviews..." value="${esc(filters.vaultQuery)}" style="max-width:220px;" />
           </div>
         </div>
         ${rouletteItem ? `
-          <div class="oracle-answer-box" style="margin-bottom:12px;border-color:var(--culture);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-            <div>
-              <span class="pill pill-culture">🎲 Tonight’s Pick · ${esc(rouletteItem.type)}</span>
-              <div style="font-size:17px;font-weight:700;margin-top:4px;">${esc(rouletteItem.title)}</div>
-              ${rouletteItem.takeaway ? `<div class="text-muted" style="font-size:12.5px;">${esc(rouletteItem.takeaway)}</div>` : ''}
+          <div class="oracle-answer-box" style="margin-bottom:12px;border-color:var(--culture);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <span class="pill pill-culture">🎲 Tonight’s Pick · ${esc(rouletteItem.type)}</span>
+                <span class="pill">${esc(rouletteItem.status)}</span>
+              </div>
+              <div style="font-size:17px;font-weight:700;margin-top:5px;">${esc(rouletteItem.title)}</div>
+              ${rouletteItem.takeaway ? `<div class="text-muted" style="font-size:12.5px;margin-top:2px;">${esc(rouletteItem.takeaway)}</div>` : ''}
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${rouletteItem.status !== 'Active' ? '<button type="button" class="btn btn-primary btn-xs" id="btn-vault-pick-start">▶ Start Now</button>' : ''}
               <button type="button" class="btn btn-xs" id="btn-vault-pick-search">🔍 Look Up</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-vault-pick-discuss">💬</button>
               <button type="button" class="btn btn-xs" id="btn-vault-pick-again">↻ Roll Again</button>
               <button type="button" class="btn btn-ghost btn-xs" id="btn-vault-pick-close">✕</button>
             </div>
@@ -1700,20 +1760,36 @@
     container.querySelectorAll('[data-vault-tab]').forEach((b) => b.addEventListener('click', () => { filters.vaultTab = b.dataset.vaultTab; S.saveNavPref('vaultTab', filters.vaultTab); renderVault(container); }));
 
     const pickFromVault = () => {
-      if (!filtered.length) return;
-      const pool = filtered.filter((v) => v.status !== 'Completed');
-      const src = pool.length ? pool : filtered;
-      const chosen = src[Math.floor(Math.random() * src.length)];
+      const src = roulettePool.length ? roulettePool : filtered;
+      if (!src.length) return;
+      const nonRepeat = src.length > 1 ? src.filter((v) => v.id !== filters.vaultRoulettePick) : src;
+      const chosen = nonRepeat[Math.floor(Math.random() * nonRepeat.length)];
       filters.vaultRoulettePick = chosen.id;
       renderVault(container);
     };
     container.querySelector('#btn-vault-pick')?.addEventListener('click', pickFromVault);
     container.querySelector('#btn-vault-pick-again')?.addEventListener('click', pickFromVault);
     container.querySelector('#btn-vault-pick-close')?.addEventListener('click', () => { filters.vaultRoulettePick = null; renderVault(container); });
+    container.querySelector('#btn-vault-pick-start')?.addEventListener('click', () => {
+      if (!rouletteItem) return;
+      const picked = rouletteItem;
+      filters.vaultRoulettePick = null;
+      S.mutate((s) => {
+        const it = s.vault.find((x) => x.id === picked.id);
+        if (!it) return;
+        it.status = 'Active';
+        pinVaultToCurrentlyInto(s, it);
+      });
+      window.AtelierUI.toast(`Started "${picked.title}" & pinned to Currently Into! 📌`);
+    });
     container.querySelector('#btn-vault-pick-search')?.addEventListener('click', () => {
       if (!rouletteItem) return;
       window.AtelierUI.navigate('search');
       window.AtelierSearchView?.runSearch(rouletteItem.title);
+    });
+    container.querySelector('#btn-vault-pick-discuss')?.addEventListener('click', () => {
+      if (!rouletteItem) return;
+      window.AtelierBubble?.openWithPrompt(`Tell me about ${rouletteItem.title} (${rouletteItem.type}) — what makes it great and what to expect without major spoilers.`);
     });
 
     container.querySelector('#vault-search').addEventListener('input', (e) => {
@@ -1730,36 +1806,106 @@
       b.addEventListener('click', () => { filters.vaultStatus = b.dataset.vstatus; renderVault(container); });
     });
 
+    container.querySelectorAll('[data-open-review]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const it = st.vault.find((x) => x.id === b.dataset.openReview);
+        filters.vaultReviewId = filters.vaultReviewId === b.dataset.openReview ? null : b.dataset.openReview;
+        filters.vaultReviewStars = it?.rating || 0;
+        filters.vaultReviewDraft = it?.takeaway || '';
+        renderVault(container);
+      });
+    });
+    container.querySelectorAll('[data-close-review]').forEach((b) => {
+      b.addEventListener('click', () => { filters.vaultReviewId = null; filters.vaultReviewDraft = ''; renderVault(container); });
+    });
+    container.querySelectorAll('[data-vault-review-form] input[name="note"]').forEach((inp) => {
+      inp.addEventListener('input', () => { filters.vaultReviewDraft = inp.value; });
+    });
+    container.querySelectorAll('[data-rev-star]').forEach((b) => {
+      b.addEventListener('click', () => {
+        filters.vaultReviewStars = Number(b.dataset.revStar);
+        renderVault(container);
+      });
+    });
+    container.querySelectorAll('[data-vault-review-form]').forEach((frm) => {
+      frm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = frm.dataset.vaultReviewForm;
+        const noteVal = new FormData(frm).get('note').trim();
+        const chosenStars = filters.vaultReviewStars;
+        let savedItem = null;
+        filters.vaultReviewId = null;
+        filters.vaultReviewStars = 0;
+        filters.vaultReviewDraft = '';
+        S.mutate((s) => {
+          const item = s.vault.find((x) => x.id === id);
+          if (!item) return;
+          item.takeaway = noteVal;
+          if (chosenStars > 0) item.rating = chosenStars;
+          savedItem = Object.assign({}, item);
+        });
+        if (savedItem && savedItem.rating > 0) {
+          syncVaultItemToTaste(savedItem, savedItem.rating, noteVal);
+          window.AtelierUI.toast(`★ Saved review for "${savedItem.title}" & synced to Taste Brain!`);
+        } else {
+          window.AtelierUI.toast('Review note saved! Tap ★ anytime to sync it to your Taste Brain.');
+        }
+      });
+    });
+
     container.querySelectorAll('[data-rate-vault]').forEach((b) => {
       b.addEventListener('click', () => {
         const id = b.dataset.rateVault;
         const stars = Number(b.dataset.stars);
+        const existing = st.vault.find((x) => x.id === id);
+        if (!existing) return;
+        filters.vaultReviewId = id;
+        filters.vaultReviewStars = stars;
+        filters.vaultReviewDraft = existing.takeaway || '';
+        let updatedItem = null;
         S.mutate((s) => {
           const item = s.vault.find((x) => x.id === id);
-          if (item) item.rating = stars;
+          if (item) {
+            item.rating = stars;
+            updatedItem = Object.assign({}, item);
+          }
         });
+        if (updatedItem) {
+          syncVaultItemToTaste(updatedItem, stars, updatedItem.takeaway || '');
+          window.AtelierUI.toast(`★ Rated "${updatedItem.title}" ${stars}/5 & synced to Taste Brain!`);
+        }
       });
     });
 
     container.querySelectorAll('[data-status-vault]').forEach((sel) => {
       sel.addEventListener('change', () => {
         const id = sel.dataset.statusVault;
+        const nextStatus = sel.value;
+        const existing = st.vault.find((x) => x.id === id);
+        if (nextStatus === 'Completed' && existing) {
+          filters.vaultReviewId = id;
+          filters.vaultReviewStars = existing.rating || 0;
+          filters.vaultReviewDraft = existing.takeaway || '';
+        }
+        let completedItem = null;
         S.mutate((s) => {
           const item = s.vault.find((x) => x.id === id);
           if (!item) return;
-          item.status = sel.value;
-          if (item.status === 'Active') {
-            if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '' };
-            if (item.type === 'Movie' || item.type === 'Series' || item.type === 'Anime') s.currentlyInto.watching = item.title;
-            else if (item.type === 'Game') s.currentlyInto.playing = item.title;
-            else s.currentlyInto.reading = item.title;
+          item.status = nextStatus;
+          if (nextStatus === 'Active') {
+            pinVaultToCurrentlyInto(s, item);
             window.AtelierUI.toast(`Pinned "${item.title}" to Currently Into! 📌`);
-          } else if (item.status === 'Completed') {
+          } else if (nextStatus === 'Completed') {
             const pil = (item.type === 'Book' || item.type === 'Course') ? 'mind' : 'culture';
             s.xp[pil] += 35;
-            window.AtelierUI.toast(`Completed "${item.title}"! +35 ${S.PILLARS[pil].name} XP!`);
+            item.completedDate = S.prettyDate();
+            completedItem = Object.assign({}, item);
           }
         });
+        if (completedItem) {
+          if (completedItem.rating > 0) syncVaultItemToTaste(completedItem);
+          window.AtelierUI.toast(`Completed "${completedItem.title}"! Drop a quick ★ & review below to tune your Taste Brain.`);
+        }
       });
     });
 
@@ -1783,7 +1929,14 @@
 
     container.querySelectorAll('[data-del-vault]').forEach((b) => {
       b.addEventListener('click', () => {
-        S.mutate((s) => { s.vault = s.vault.filter((x) => x.id !== b.dataset.delVault); });
+        const id = b.dataset.delVault;
+        if (filters.vaultRoulettePick === id) filters.vaultRoulettePick = null;
+        if (filters.vaultReviewId === id) {
+          filters.vaultReviewId = null;
+          filters.vaultReviewStars = 0;
+          filters.vaultReviewDraft = '';
+        }
+        S.mutate((s) => { s.vault = s.vault.filter((x) => x.id !== id); });
       });
     });
 
@@ -1793,27 +1946,35 @@
       const type = fd.get('type');
       const status = fd.get('status');
       const title = fd.get('title').trim();
+      const takeaway = fd.get('takeaway').trim();
       const pillar = (type === 'Book' || type === 'Course') ? 'mind' : 'culture';
+      const newId = S.uid('vlt');
+      if (status === 'Completed') {
+        filters.vaultReviewId = newId;
+        filters.vaultReviewStars = 0;
+        filters.vaultReviewDraft = takeaway;
+      }
       S.mutate((s) => {
-        s.vault.unshift({
-          id: S.uid('vlt'),
+        const item = {
+          id: newId,
           type,
           pillar,
           title,
           status,
-          progress: fd.get('progress').trim() || 'Started',
+          progress: fd.get('progress').trim() || (status === 'Completed' ? 'Done' : 'Started'),
           rating: 0,
-          takeaway: fd.get('takeaway').trim()
-        });
-        if (status === 'Active') {
-          if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '' };
-          if (type === 'Movie' || type === 'Series' || type === 'Anime') s.currentlyInto.watching = title;
-          else if (type === 'Game') s.currentlyInto.playing = title;
-          else s.currentlyInto.reading = title;
-        }
+          takeaway
+        };
+        if (status === 'Completed') item.completedDate = S.prettyDate();
+        s.vault.unshift(item);
+        if (status === 'Active') pinVaultToCurrentlyInto(s, item);
         s.xp[pillar] += 15;
       });
-      window.AtelierUI.toast(status === 'Active' ? `Added & pinned "${title}" to Currently Into! 📌` : 'Added to Books, Film & Games!');
+      window.AtelierUI.toast(
+        status === 'Active' ? `Added & pinned "${title}" to Currently Into! 📌`
+          : status === 'Completed' ? `Added "${title}" as Completed — drop a ★ below to tune your Taste Brain!`
+            : 'Added to Books, Film & Games!'
+      );
     });
   }
 

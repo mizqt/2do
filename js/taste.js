@@ -139,6 +139,27 @@
     });
   }
 
+  // Non-toggling upsert for syncing completed library/vault reviews straight into the Taste Brain
+  function syncRating({ key, stars, kind, title, tags = [], note = '', url = '' }) {
+    if (!key || !stars) return;
+    const cleanTags = normalizeTags(tags);
+    S.mutate(() => {
+      const taste = ensureTaste();
+      const prev = taste.ratings[key];
+      taste.ratings[key] = {
+        key,
+        stars: Number(stars),
+        kind: kind || prev?.kind || 'Item',
+        title: title || prev?.title || key,
+        tags: cleanTags.length ? cleanTags : (prev?.tags || []),
+        url: url || prev?.url || '',
+        note: String(note || prev?.note || '').trim(),
+        date: S.prettyDate(),
+        ts: Date.now()
+      };
+    });
+  }
+
   function getRatingEntry(key) {
     return ensureTaste().ratings[key] || null;
   }
@@ -1125,6 +1146,8 @@
   window.AtelierTaste = {
     INTEREST_PACKS,
     setRating,
+    syncRating,
+    setRatingNote,
     getRating,
     recordSignal,
     dismissItem,
