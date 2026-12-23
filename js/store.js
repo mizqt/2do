@@ -162,6 +162,8 @@
       readNews: {},
       readLater: [],
       userName: '',
+      studioName: '',
+      studioSub: '',
       taste: { ratings: {}, interests: [], signals: {}, onboarded: false },
       worldcraft: {
         mapName: 'The Brinehaven Archipelago',
@@ -626,6 +628,8 @@
     const snap = {
       v: 1,
       userName: state.userName || '',
+      studioName: state.studioName || '',
+      studioSub: state.studioSub || '',
       theme: state.theme,
       palette: state.palette,
       lang: state.lang,
@@ -697,6 +701,8 @@
       });
     } else {
       if (snap.userName) state.userName = snap.userName;
+      if (snap.studioName) state.studioName = snap.studioName;
+      if (snap.studioSub) state.studioSub = snap.studioSub;
       if (snap.theme) state.theme = snap.theme;
       if (snap.palette) state.palette = snap.palette;
       if (snap.lang) state.lang = snap.lang;

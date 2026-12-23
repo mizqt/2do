@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=63" />
+  <link rel="stylesheet" href="styles.css?v=64" />
 </head>
 <body>
   <div class="ambient-wash" aria-hidden="true"></div>
@@ -32,8 +32,8 @@
           </svg>
         </div>
         <div>
-          <div class="brand-title">My Atelier</div>
-          <div class="brand-sub">Studio &amp; Curiosity Club</div>
+          <div class="brand-title" id="brand-title">My Atelier</div>
+          <div class="brand-sub" id="brand-sub">Studio &amp; Curiosity Club</div>
         </div>
       </div>
 
@@ -76,13 +76,15 @@
           <button id="btn-menu" class="icon-btn mobile-only" aria-label="Toggle Menu">☰</button>
           <div>
             <h1 id="page-title" class="page-title">Today</h1>
-            <p id="page-subtitle" class="page-subtitle"></p>
+            <div class="topbar-sub-row">
+              <p id="page-subtitle" class="page-subtitle"></p>
+              <button id="btn-weather" class="weather-sub-pill" type="button" title="Local Weather & Vibe Sync">🌤️ Weather</button>
+            </div>
           </div>
         </div>
         <div class="topbar-actions">
           <button id="btn-top-vibes" class="btn btn-sm" title="Ambient Sounds & YouTube Player">🎧 <span class="topbar-btn-label" id="top-vibes-label">Vibes</span></button>
           <button id="btn-top-discuss" class="btn btn-sm" title="Discussion Bubble">💬 <span class="topbar-btn-label">Discuss</span></button>
-          <button id="btn-weather" class="btn btn-sm" title="Local Weather">🌤️ Weather</button>
           <button id="btn-quick-capture" class="btn btn-primary btn-sm" title="Jot something down (Shortcut: N)">
             <span>+ Jot</span>
           </button>
@@ -96,6 +98,7 @@
                 <button id="btn-theme" class="btn btn-ghost btn-xs" style="flex:1;">◐ Theme</button>
               </div>
               <button id="btn-palette" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">🎨 Sketchbook</button>
+              <button id="btn-studio-name" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">🏷️ Studio Name</button>
               <button id="btn-my-interests" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">⭐ My Interests</button>
 
               <div class="popover-divider"></div>
@@ -143,22 +146,22 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="js/store.js?v=63"></script>
-  <script src="js/lock.js?v=63"></script>
-  <script src="js/taste.js?v=63"></script>
-  <script src="js/views-core.js?v=63"></script>
-  <script src="js/views-modules.js?v=63"></script>
-  <script src="js/views-discover.js?v=63"></script>
-  <script src="js/views-search.js?v=63"></script>
-  <script src="js/views-food.js?v=63"></script>
-  <script src="js/views-ttrpg.js?v=63"></script>
-  <script src="js/views-worldcraft.js?v=63"></script>
-  <script src="js/reader.js?v=63"></script>
-  <script src="js/palette.js?v=63"></script>
-  <script src="js/weather.js?v=63"></script>
-  <script src="js/zine-export.js?v=63"></script>
-  <script src="js/soundboard.js?v=63"></script>
-  <script src="js/bubble.js?v=63"></script>
-  <script src="js/app.js?v=63"></script>
+  <script src="js/store.js?v=64"></script>
+  <script src="js/lock.js?v=64"></script>
+  <script src="js/taste.js?v=64"></script>
+  <script src="js/views-core.js?v=64"></script>
+  <script src="js/views-modules.js?v=64"></script>
+  <script src="js/views-discover.js?v=64"></script>
+  <script src="js/views-search.js?v=64"></script>
+  <script src="js/views-food.js?v=64"></script>
+  <script src="js/views-ttrpg.js?v=64"></script>
+  <script src="js/views-worldcraft.js?v=64"></script>
+  <script src="js/reader.js?v=64"></script>
+  <script src="js/palette.js?v=64"></script>
+  <script src="js/weather.js?v=64"></script>
+  <script src="js/zine-export.js?v=64"></script>
+  <script src="js/soundboard.js?v=64"></script>
+  <script src="js/bubble.js?v=64"></script>
+  <script src="js/app.js?v=64"></script>
 </body>
 </html>

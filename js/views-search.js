@@ -15,11 +15,166 @@
 
   const SCOPES = [
     { id: 'all',    label: '🌐 All Sources' },
+    { id: 'mine',   label: '📁 My Stuff' },
     { id: 'guides', label: '🎮 Game Guides & Wikis' },
     { id: 'media',  label: '🎬 Movies, TV & Anime' },
     { id: 'books',  label: '📚 Books & Deep Reads' },
     { id: 'hobby',  label: '🎲 TTRPG & Hobbies' }
   ];
+
+  function searchMyStuff(rawQuery) {
+    const st = S.getState();
+    const q = String(rawQuery || '').trim().toLowerCase();
+    const hits = [];
+    const check = (blob) => !q || String(blob || '').toLowerCase().includes(q);
+    const add = (badge, title, detail, navFn, url = '') => {
+      hits.push({ badge, title, detail, navFn, url });
+    };
+
+    // 1. Currently Into
+    Object.entries(st.currentlyInto || {}).forEach(([k, val]) => {
+      if (!val) return;
+      const note = st.currentlyMeta?.[k] || '';
+      const vibe = st.currentlyVibe?.[k] || '';
+      if (check(`${k} ${val} ${note} ${vibe}`)) {
+        add('📌 Currently Into', val, [k, note, vibe].filter(Boolean).join(' · '), () => window.AtelierUI.navigate('dashboard'));
+      }
+    });
+    // 2. Books, Film & Games Library
+    (st.vault || []).forEach((v) => {
+      if (check(`${v.title} ${v.type} ${v.status} ${v.progress} ${v.takeaway}`)) {
+        add(`📚 ${v.type}`, v.title, [v.status, v.rating ? `${v.rating}★` : '', v.takeaway || v.progress].filter(Boolean).join(' · '), () => {
+          window.AtelierModuleViews?.openVaultTab?.('library');
+          window.AtelierUI.navigate('vault');
+        });
+      }
+    });
+    // 3. Game Build & Guide Decks
+    (st.gameDecks || []).forEach((d) => {
+      if (check(`${d.game} ${d.buildTitle} ${d.classInfo} ${d.skillsNotes} ${d.bossTips}`)) {
+        add('⚔️ Build Deck', `${d.game} — ${d.buildTitle}`, d.classInfo || d.skillsNotes || '', () => {
+          window.AtelierModuleViews?.openVaultTab?.('guides');
+          window.AtelierUI.navigate('vault');
+        }, d.buildUrl || '');
+      }
+    });
+    // 4. Read Later
+    (st.readLater || []).forEach((rl) => {
+      if (check(`${rl.title} ${rl.source} ${rl.summary}`)) {
+        add('🔖 Read Later', rl.title, [rl.done ? '✓ Done' : 'Unread', rl.source].filter(Boolean).join(' · '), () => {
+          window.AtelierDiscoverView?.setNewsSubTab?.('later');
+          window.AtelierUI.navigate('discover');
+        }, rl.url || '');
+      }
+    });
+    // 5. Scrapbook
+    (st.scrapbook || []).forEach((sc) => {
+      if (check(`${sc.title} ${sc.kind} ${sc.subtitle} ${sc.body}`)) {
+        add(`♥ ${sc.kind || 'Saved'}`, sc.title, sc.body || sc.subtitle || '', () => {
+          window.AtelierCoreViews?.setHomeTab?.('saved');
+          window.AtelierUI.navigate('dashboard');
+        }, sc.url || '');
+      }
+    });
+    // 6. Creative Projects & Sparks
+    (st.projects || []).forEach((p) => {
+      if (check(`${p.title} ${p.medium} ${p.status} ${p.notes}`)) {
+        add(`🖌️ ${p.medium}`, p.title, `${p.status} · ${p.progress}%${p.notes ? ' · ' + p.notes : ''}`, () => window.AtelierUI.navigate('studio'));
+      }
+    });
+    (st.sparks || []).forEach((sp) => {
+      if (check(`${sp.text} ${sp.medium} ${sp.source}`)) {
+        add('✨ Spark', sp.text.slice(0, 90), [sp.medium, sp.source].filter(Boolean).join(' · '), () => window.AtelierUI.navigate('studio'));
+      }
+    });
+    // 7. Food & Brew Zine + Filmography
+    (st.worldcraft?.foodZine || []).forEach((fz) => {
+      if (check(`${fz.title} ${fz.spot} ${fz.tag} ${fz.note}`)) {
+        add('🍜 Food Zine', fz.title, [fz.spot, fz.note].filter(Boolean).join(' · '), () => {
+          window.AtelierWorldcraftView?.setTab?.('zine');
+          window.AtelierUI.navigate('worldcraft');
+        });
+      }
+    });
+    (st.worldcraft?.filmTracks || []).forEach((ft) => {
+      const titles = (ft.entries || []).map((e) => e.title).join(', ');
+      if (check(`${ft.creator} ${ft.role} ${titles}`)) {
+        add('🎬 Filmography', ft.creator, [ft.role, titles].filter(Boolean).join(' · '), () => {
+          window.AtelierModuleViews?.openVaultTab?.('film');
+          window.AtelierUI.navigate('vault');
+        });
+      }
+    });
+    // 8. Sports Following & Matchday Notes
+    (st.sports?.following || []).forEach((f) => {
+      if (check(`${f.name} ${f.sport}`)) {
+        add(`⚽ ${f.sport}`, f.name, 'Followed team / player', () => window.AtelierUI.navigate('body'));
+      }
+    });
+    (st.sports?.matchLog || []).forEach((m) => {
+      if (check(`${m.title} ${m.sport} ${m.note}`)) {
+        add('📈 Matchday', m.title, [m.sport, m.note].filter(Boolean).join(' · '), () => window.AtelierUI.navigate('body'));
+      }
+    });
+    // 9. Solo TTRPG Stories & Codex
+    (st.ttrpg?.campaigns || []).forEach((c) => {
+      if (check(`${c.title} ${c.genre} ${c.character?.name} ${c.codex?.notes}`)) {
+        add('🎲 TTRPG Story', c.title, `${c.genre} · Hero: ${c.character?.name || 'Traveler'}`, () => window.AtelierUI.navigate('ttrpg'));
+      }
+      (c.codex?.npcs || []).forEach((n) => {
+        if (check(`${n.name} ${n.status} ${n.note}`)) {
+          add('👥 Codex NPC', n.name, `${c.title} · ${n.status}${n.note ? ' · ' + n.note : ''}`, () => window.AtelierUI.navigate('ttrpg'));
+        }
+      });
+      (c.codex?.locations || []).forEach((l) => {
+        if (check(`${l.name} ${l.note}`)) {
+          add('🗺️ Codex Place', l.name, `${c.title}${l.note ? ' · ' + l.note : ''}`, () => window.AtelierUI.navigate('ttrpg'));
+        }
+      });
+    });
+    // 10. Bucket List
+    (st.bucketList || []).forEach((b) => {
+      if (check(`${b.title} ${b.category}`)) {
+        add('🎡 Bucket List', b.title, `${b.done ? '✓ Done' : 'To try'} · ${b.category}`, () => window.AtelierUI.navigate('routine'));
+      }
+    });
+
+    return hits.slice(0, 30);
+  }
+
+  let lastMyStuffHits = [];
+
+  function renderMyStuffBlock(query, fullPage = false) {
+    lastMyStuffHits = searchMyStuff(query);
+    if (!fullPage && !lastMyStuffHits.length) return '';
+    return `
+      <div class="search-section-box" style="border-color:var(--craft);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <span class="pill pill-craft">📁 ${query ? `In Your Atelier (${lastMyStuffHits.length})` : `Your Saved Stuff (${lastMyStuffHits.length})`}</span>
+          ${!fullPage ? '<button type="button" class="btn btn-ghost btn-xs" data-set-scope="mine">View Only My Stuff →</button>' : ''}
+        </div>
+        ${lastMyStuffHits.length ? `
+          <div class="stack" style="gap:6px;">
+            ${lastMyStuffHits.slice(0, fullPage ? 30 : 4).map((h, idx) => `
+              <div class="log-row" style="padding:8px 10px;">
+                <div class="log-left" style="flex:1;">
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    <span class="pill" style="font-size:10.5px;padding:1px 7px;">${esc(h.badge)}</span>
+                    <strong style="font-size:13.5px;">${esc(h.title)}</strong>
+                  </div>
+                  ${h.detail ? `<div class="text-muted" style="font-size:12px;margin-top:2px;">${esc(h.detail.slice(0, 140))}</div>` : ''}
+                </div>
+                <div class="log-right">
+                  ${h.url ? `<a class="btn btn-ghost btn-xs" href="${esc(h.url)}" target="_blank" rel="noopener noreferrer">↗</a>` : ''}
+                  <button type="button" class="btn btn-xs" data-mystuff-open="${idx}">Open →</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : `<div class="empty-state">${query ? `Nothing saved in your Atelier matching “${esc(query)}” yet.` : 'Nothing saved yet — add books, sparks, Read Later links, teams, or TTRPG stories and search them all right here!'}</div>`}
+      </div>
+    `;
+  }
 
   // Auto-expand popular gaming/hobby shorthand across many genres
   const ABBREVIATIONS = [
@@ -871,10 +1026,11 @@
       </div>
     ` : '';
 
-    // Smart ordering: for game guides (like "poe 2 monk guide"), show Live Web Guides + Game Wiki + Community Guides FIRST!
+    // Smart ordering: surface matching personal items from My Stuff first, then guides/wiki!
+    const myStuffInline = searchState.scope === 'all' ? renderMyStuffBlock(parsed.raw, false) : '';
     const orderedBody = isGuideFirst
-      ? `${launcherHTML}${liveWebHTML}${gameWikiHTML}${seHTML}${webHTML}${wikiHeroHTML}${sectionHTML}${jumpDeeperHTML}`
-      : `${launcherHTML}${wikiHeroHTML}${sectionHTML}${jumpDeeperHTML}${tvHTML}${animeHTML}${booksHTML}${liveWebHTML}${gameWikiHTML}${seHTML}${webHTML}`;
+      ? `${myStuffInline}${launcherHTML}${liveWebHTML}${gameWikiHTML}${seHTML}${webHTML}${wikiHeroHTML}${sectionHTML}${jumpDeeperHTML}`
+      : `${myStuffInline}${launcherHTML}${wikiHeroHTML}${sectionHTML}${jumpDeeperHTML}${tvHTML}${animeHTML}${booksHTML}${liveWebHTML}${gameWikiHTML}${seHTML}${webHTML}`;
 
     return `
       <div class="item-card search-result-card">
@@ -888,6 +1044,13 @@
   }
 
   function bindResultEvents(scopeEl) {
+    scopeEl.querySelectorAll('[data-mystuff-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const hit = lastMyStuffHits[Number(btn.dataset.mystuffOpen)];
+        if (hit && typeof hit.navFn === 'function') hit.navFn();
+      });
+    });
+
     const res = searchState.result;
     if (!res) return;
 
@@ -1030,7 +1193,9 @@
     scopeEl.querySelectorAll('[data-set-scope]').forEach((b) => {
       b.addEventListener('click', () => {
         searchState.scope = b.dataset.setScope;
-        if (searchState.query && (searchState.homeInlineOpen || searchState.result)) {
+        if (searchState.scope === 'mine') {
+          if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
+        } else if (searchState.query && (searchState.homeInlineOpen || searchState.result)) {
           runSearch(searchState.query);
         } else if (window.AtelierUI) {
           window.AtelierUI.refreshCurrentView();
@@ -1119,19 +1284,39 @@
         ` : ''}
       </section>
 
-      ${searchState.loading ? `<div class="empty-state">Searching game wikis, community guides, and databases for “${esc(searchState.query)}”…</div>` : ''}
-      ${searchState.error ? `<div class="empty-state">${esc(searchState.error)}</div>` : ''}
-      ${searchState.result ? renderResultMarkup(searchState.result, false) : (!searchState.loading && !searchState.error ? `
-        <div class="empty-state">
-          Try a game guide, movie cast, book, or topic above.
-        </div>
-      ` : '')}
+      ${searchState.scope === 'mine'
+        ? renderMyStuffBlock(searchState.query, true)
+        : `
+          ${searchState.loading ? `<div class="empty-state">Searching game wikis, community guides, and databases for “${esc(searchState.query)}”…</div>` : ''}
+          ${searchState.error ? `<div class="empty-state">${esc(searchState.error)}</div>` : ''}
+          ${searchState.result ? renderResultMarkup(searchState.result, false) : (!searchState.loading && !searchState.error ? `
+            <div class="empty-state">
+              Try a game guide, movie cast, book, or topic above — or tap <strong>📁 My Stuff</strong> to search everything you’ve saved.
+            </div>
+          ` : '')}
+        `}
     `;
 
     bindScopePills(container);
+    const pageInput = container.querySelector('#page-search-input');
+    if (searchState.scope === 'mine' && pageInput) {
+      pageInput.addEventListener('input', () => {
+        searchState.query = pageInput.value;
+        const pos = pageInput.selectionStart;
+        renderSearchPage(container);
+        const fresh = container.querySelector('#page-search-input');
+        if (fresh) { fresh.focus(); try { fresh.setSelectionRange(pos, pos); } catch {} }
+      });
+    }
     container.querySelector('#page-search-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      runSearch(container.querySelector('#page-search-input').value);
+      const q = container.querySelector('#page-search-input').value;
+      if (searchState.scope === 'mine') {
+        searchState.query = q;
+        renderSearchPage(container);
+      } else {
+        runSearch(q);
+      }
     });
     container.querySelectorAll('[data-try-q]').forEach((b) => {
       b.addEventListener('click', () => runSearch(b.dataset.tryQ));

@@ -854,6 +854,65 @@
     if (palBtn) palBtn.textContent = match.label;
     const langBtn = document.getElementById('btn-lang');
     if (langBtn) langBtn.textContent = st.lang === 'id' ? '🇮🇩 ID' : '🌐 EN';
+    const bTitle = String(st.studioName || '').trim() || 'My Atelier';
+    const bSub = String(st.studioSub || '').trim() || 'Studio & Curiosity Club';
+    const btEl = document.getElementById('brand-title');
+    const bsEl = document.getElementById('brand-sub');
+    if (btEl) btEl.textContent = bTitle;
+    if (bsEl) bsEl.textContent = bSub;
+    document.title = `${bTitle} — ${bSub}`;
+  }
+
+  function openStudioNameModal() {
+    let root = document.getElementById('studio-name-modal-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'studio-name-modal-root';
+      document.body.appendChild(root);
+    }
+    const st = S.getState();
+    root.innerHTML = `
+      <div class="modal-backdrop" id="sname-bg" role="dialog" aria-modal="true" aria-label="Rename Your Studio">
+        <div class="modal-card" style="max-width:440px;">
+          <div class="modal-header">
+            <h2>🏷️ Custom Studio Name</h2>
+            <button class="icon-btn" id="sname-close" aria-label="Close">✕</button>
+          </div>
+          <form id="form-studio-name" class="modal-body" style="gap:12px;">
+            <p class="text-muted" style="font-size:12.5px;margin:0;">Give your personal studio its own name — saved privately on this device and synced across your devices.</p>
+            <div class="field-group">
+              <label class="field-label">Studio Name</label>
+              <input class="input" name="studioName" value="${esc(st.studioName || '')}" placeholder="e.g., Late Night Desk, Michael’s Corner, Ruang Santai..." maxlength="32" autofocus />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Subtitle (optional)</label>
+              <input class="input" name="studioSub" value="${esc(st.studioSub || '')}" placeholder="Studio & Curiosity Club" maxlength="44" />
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;">
+              <button type="button" class="btn btn-ghost btn-xs" id="sname-reset">↺ Reset Default</button>
+              <button type="submit" class="btn btn-primary btn-sm">Save Name</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    const closeM = () => { root.innerHTML = ''; };
+    root.querySelector('#sname-close').addEventListener('click', closeM);
+    root.querySelector('#sname-bg').addEventListener('click', (e) => { if (e.target.id === 'sname-bg') closeM(); });
+    root.querySelector('#sname-reset').addEventListener('click', () => {
+      S.mutate((s) => { s.studioName = ''; s.studioSub = ''; });
+      closeM();
+      toast('Restored name to My Atelier!');
+    });
+    root.querySelector('#form-studio-name').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const nextName = String(fd.get('studioName') || '').trim();
+      const nextSub = String(fd.get('studioSub') || '').trim();
+      S.mutate((s) => { s.studioName = nextName; s.studioSub = nextSub; });
+      closeM();
+      toast(nextName ? `Renamed your studio to "${nextName}" 🏷️` : 'Restored name to My Atelier!');
+    });
   }
 
   function refreshHeader() {
@@ -1260,6 +1319,9 @@
 
   const intBtn = document.getElementById('btn-my-interests');
   if (intBtn) intBtn.addEventListener('click', () => { closeTopMenu(); window.AtelierTaste?.openInterestPicker?.(false); });
+
+  const sNameBtn = document.getElementById('btn-studio-name');
+  if (sNameBtn) sNameBtn.addEventListener('click', () => { closeTopMenu(); openStudioNameModal(); });
 
   document.getElementById('btn-quick-capture').addEventListener('click', () => openQuickCapture());
   document.getElementById('modal-close').addEventListener('click', closeQuickCapture);
