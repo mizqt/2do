@@ -1497,7 +1497,6 @@
           link: reply.link || null,
           followups: reply.followups || []
         });
-        s.xp.mind += 5;
       });
     } finally {
       ui.sending = false;
@@ -1656,9 +1655,8 @@
           source: disc.meta?.lastTopicTitle ? `Discussion: ${disc.meta.lastTopicTitle}` : 'Discussion Bubble',
           date: S.todayISO()
         });
-        s.xp.craft += 10;
       });
-      if (window.AtelierUI) window.AtelierUI.toast('Saved discussion notes to Creative Studio (+10 Craft pts)!');
+      if (window.AtelierUI) window.AtelierUI.toast('Saved discussion notes to Creative Studio! ✨');
     });
 
     if (ui.showSettings) {

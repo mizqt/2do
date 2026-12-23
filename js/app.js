@@ -815,7 +815,6 @@
               completedDate: S.prettyDate()
             });
           }
-          s.xp[pillar] = (s.xp[pillar] || 0) + 35;
         });
         window.AtelierModuleViews?.openVaultReview?.(targetId, '');
         navigate('vault');

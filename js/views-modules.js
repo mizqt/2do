@@ -351,21 +351,16 @@
     'The traveling fans sang nonstop in the rain; local papers are calling this a Cinderella run.'
   ];
 
-  async function loadSportsFeed(cat) {
+  async function loadSportsFeed(cat, force = false) {
     const cfg = SPORTS_FEEDS[cat];
     if (!cfg) return;
     sportsFeedCache[cat] = { loading: true, items: [] };
     if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
     try {
       let items = [];
-      if (!S.isStaticHost() && (location.protocol === 'http:' || location.protocol === 'https:')) {
-        try {
-          const res = await fetch(`/api/rss?url=${encodeURIComponent(cfg.url)}&limit=6`);
-          const data = await res.json();
-          if (Array.isArray(data.items) && data.items.length) items = data.items;
-        } catch {}
-      }
-      if (!items.length) {
+      if (window.AtelierDiscoverView?.fetchRssCached) {
+        items = await window.AtelierDiscoverView.fetchRssCached(cfg.url, 6, force);
+      } else {
         const pubRes = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(cfg.url)}`);
         const pub = await pubRes.json();
         items = (pub?.items || []).filter((it) => !/reddit\.com/i.test(it.link || '')).slice(0, 6).map((it) => ({
@@ -572,7 +567,7 @@
           <select class="select" data-status-proj="${p.id}" style="width:130px;padding:4px 8px;font-size:12px;">
             ${['Idea', 'In Progress', 'Polishing', 'Shipped'].map((opt) => `<option ${p.status === opt ? 'selected' : ''}>${opt}</option>`).join('')}
           </select>
-          <button class="btn btn-primary btn-xs" data-log-session="${p.id}">+ Log Session (+30 XP)</button>
+          <button class="btn btn-primary btn-xs" data-log-session="${p.id}">+ Log Session</button>
         </div>
       </div>
     `).join('') || '<div class="empty-state">No projects in this medium yet. Start one below!</div>';
@@ -801,8 +796,7 @@
           p.status = sel.value;
           if (p.status === 'Shipped') {
             p.progress = 100;
-            s.xp.craft += 50;
-            window.AtelierUI.toast(`Shipped "${p.title}"! +50 Craft XP!`);
+            window.AtelierUI.toast(`Shipped "${p.title}"! 🎉`);
           }
         });
       });
@@ -816,9 +810,8 @@
           if (!p) return;
           p.sessions += 1;
           p.progress = Math.min(100, p.progress + 10);
-          s.xp.craft += 30;
         });
-        window.AtelierUI.toast('+30 Craft XP — Creative session logged!');
+        window.AtelierUI.toast('Creative session logged! ✨');
       });
     });
 
@@ -848,9 +841,8 @@
           sessions: 0,
           notes: fd.get('notes').trim()
         });
-        s.xp.craft += 15;
       });
-      window.AtelierUI.toast('+15 Craft XP — New project added!');
+      window.AtelierUI.toast('New project created!');
     });
 
     container.querySelector('#form-add-spark')?.addEventListener('submit', (e) => {
@@ -865,9 +857,8 @@
           source: fd.get('source').trim() || 'Scratchpad',
           date: S.todayISO()
         });
-        s.xp.craft += 10;
       });
-      window.AtelierUI.toast('+10 Craft XP — Creative spark saved!');
+      window.AtelierUI.toast('Creative spark saved! ✨');
     });
 
     // Wire Chalk & Ink Sketchpad
@@ -1231,7 +1222,7 @@
         });
       });
       container.querySelectorAll('[data-sp-cat]').forEach((b) => b.addEventListener('click', () => { filters.sportFeedCat = b.dataset.spCat; renderBody(container); }));
-      container.querySelector('#btn-sp-refresh').addEventListener('click', () => loadSportsFeed(cat));
+      container.querySelector('#btn-sp-refresh').addEventListener('click', () => loadSportsFeed(cat, true));
       container.querySelectorAll('[data-sp-read]').forEach((b) => {
         b.addEventListener('click', () => {
           const it = feedSlot.items?.[Number(b.dataset.spRead)];
@@ -1971,8 +1962,6 @@
             pinVaultToCurrentlyInto(s, item);
             window.AtelierUI.toast(`Pinned "${item.title}" to Currently Into! 📌`);
           } else if (nextStatus === 'Completed') {
-            const pil = (item.type === 'Book' || item.type === 'Course') ? 'mind' : 'culture';
-            s.xp[pil] += 35;
             item.completedDate = S.prettyDate();
             completedItem = Object.assign({}, item);
           }
@@ -1996,9 +1985,8 @@
             source: item.title,
             date: S.todayISO()
           });
-          s.xp.craft += 10;
         });
-        window.AtelierUI.toast(`Sent "${item.title}" takeaway to Creative Studio (+10 Craft XP)!`);
+        window.AtelierUI.toast(`Sent "${item.title}" takeaway to Creative Studio! ✨`);
       });
     });
 
@@ -2044,7 +2032,6 @@
         if (status === 'Completed') item.completedDate = S.prettyDate();
         s.vault.unshift(item);
         if (status === 'Active') pinVaultToCurrentlyInto(s, item);
-        s.xp[pillar] += 15;
       });
       window.AtelierUI.toast(
         status === 'Active' ? `Added & pinned "${title}" to Currently Into! 📌`

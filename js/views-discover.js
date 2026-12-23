@@ -918,6 +918,8 @@
     newsFilter: 'Daily',
     newsMode: S.getNavPref ? S.getNavPref('newsMode', 'digest') : 'digest', // 'digest' (Daily Briefing) | 'all'
     newsSubTab: 'headlines', // 'headlines' | 'later' | 'trivia' | 'feeds'
+    loadedDesks: {},
+    deskLoading: null,
     showNewsAsk: false,
     feedsDrawer: { rss: false, links: false },
     radarTopic: '',
@@ -1262,20 +1264,261 @@
     return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
-  async function fetchRssFeed(rssUrl, limit = 5) {
-    // Prefer local Python RSS bridge when served via server.py; use CORS rss2json on GitHub Pages!
+  const RSS_CACHE_KEY = 'atelier_rss_cache_v1';
+  const RSS_TTL_MS = 2 * 60 * 60 * 1000; // 2-hour shared RSS cache
+
+  function readRssCacheStore() {
+    try {
+      const obj = JSON.parse(localStorage.getItem(RSS_CACHE_KEY) || '{}');
+      return (obj && typeof obj === 'object') ? obj : {};
+    } catch { return {}; }
+  }
+
+  function writeRssCacheEntry(url, items) {
+    try {
+      const store = readRssCacheStore();
+      store[url] = { day: S.todayISO(), ts: Date.now(), items };
+      // Keep cache tidy (max 45 feeds)
+      const keys = Object.keys(store);
+      if (keys.length > 45) {
+        keys.sort((a, b) => (store[a].ts || 0) - (store[b].ts || 0)).slice(0, keys.length - 45).forEach((k) => delete store[k]);
+      }
+      localStorage.setItem(RSS_CACHE_KEY, JSON.stringify(store));
+    } catch {}
+  }
+
+  function getCachedRssItems(url, limit = 5) {
+    const entry = readRssCacheStore()[url];
+    if (!entry || !Array.isArray(entry.items) || !entry.items.length) return null;
+    if (entry.day !== S.todayISO() || (Date.now() - (entry.ts || 0)) > RSS_TTL_MS) return null;
+    return entry.items.slice(0, limit);
+  }
+
+  function clearRssCache() {
+    try { localStorage.removeItem(RSS_CACHE_KEY); } catch {}
+  }
+
+  function parseRssXml(xmlText, limit = 5) {
+    try {
+      const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+      const nodes = Array.from(doc.querySelectorAll('item, entry'));
+      const out = [];
+      for (const n of nodes) {
+        if (out.length >= limit) break;
+        const title = (n.querySelector('title')?.textContent || '').trim();
+        let link = (n.querySelector('link')?.textContent || '').trim();
+        if (!link) link = n.querySelector('link[href]')?.getAttribute('href') || '';
+        const desc = (n.querySelector('description, summary, content')?.textContent || '').trim();
+        if (!title || !link || /reddit\.com/i.test(link)) continue;
+        out.push({ title, url: link, snippet: stripHTMLTags(desc).slice(0, 180) });
+      }
+      return out;
+    } catch { return []; }
+  }
+
+  async function fetchRssFeed(rssUrl, limit = 5, force = false) {
+    if (!force) {
+      const cached = getCachedRssItems(rssUrl, limit);
+      if (cached) return cached;
+    }
+    let items = [];
+    // 1. Prefer local Python RSS bridge when served via server.py
     if (!S.isStaticHost() && (location.protocol === 'http:' || location.protocol === 'https:')) {
       try {
-        const local = await fetchWithTimeout(`/api/rss?url=${encodeURIComponent(rssUrl)}&limit=${limit}`, 7500, { cache: 'no-store' });
-        if (local && Array.isArray(local.items) && local.items.length) return local.items;
+        const local = await fetchWithTimeout(`/api/rss?url=${encodeURIComponent(rssUrl)}&limit=${limit}`, 7000, { cache: 'no-store' });
+        if (local && Array.isArray(local.items) && local.items.length) items = local.items;
       } catch {}
     }
-    const pub = await fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`, 7500);
-    return (pub?.items || []).filter((it) => !/reddit\.com/i.test(it.link || '')).slice(0, limit).map((it) => ({
-      title: it.title,
-      url: it.link,
-      snippet: stripHTMLTags(it.description).slice(0, 180)
-    }));
+    // 2. Public JSON bridge (GitHub Pages primary)
+    if (!items.length) {
+      try {
+        const pub = await fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`, 6500);
+        if (pub && Array.isArray(pub.items) && pub.items.length) {
+          items = pub.items.filter((it) => !/reddit\.com/i.test(it.link || '')).slice(0, limit).map((it) => ({
+            title: it.title,
+            url: it.link,
+            snippet: stripHTMLTags(it.description).slice(0, 180)
+          }));
+        }
+      } catch {}
+    }
+    // 3. Fallback CORS XML proxy if rss2json rate-limits (429) on public hosts
+    if (!items.length) {
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 7000);
+        const r = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(rssUrl)}`, { signal: ctrl.signal });
+        clearTimeout(tid);
+        if (r.ok) {
+          const xml = await r.text();
+          items = parseRssXml(xml, limit);
+        }
+      } catch {}
+    }
+    if (items.length) writeRssCacheEntry(rssUrl, items);
+    return items;
+  }
+
+  // Desk feed registry: 1 fast `core: true` flagship source per desk loads upfront (7 feeds instead of 29!),
+  // and extra sources for each desk load lazily on demand (cached for 2h across reloads & Sports!).
+  const DESK_FEEDS = {
+    '🌐 International': [
+      { source: 'BBC World',    url: 'https://feeds.bbci.co.uk/news/world/rss.xml', limit: 3, core: true },
+      { source: 'NPR News',     url: 'https://feeds.npr.org/1001/rss.xml', limit: 3 },
+      { source: 'The Guardian', url: 'https://www.theguardian.com/world/rss', limit: 3 },
+      { source: 'Al Jazeera',   url: 'https://www.aljazeera.com/xml/rss/all.xml', limit: 2 },
+      { source: 'DW World',     url: 'https://rss.dw.com/rdf/rss-en-world', limit: 2 }
+    ],
+    '🏛 Politics': [
+      { source: 'BBC Politics',      url: 'https://feeds.bbci.co.uk/news/politics/rss.xml', limit: 3, core: true },
+      { source: 'NPR Politics',      url: 'https://feeds.npr.org/1014/rss.xml', limit: 3 },
+      { source: 'Guardian Politics', url: 'https://www.theguardian.com/politics/rss', limit: 3 }
+    ],
+    '⚽ Sport': [
+      { source: 'BBC Football',   url: 'https://feeds.bbci.co.uk/sport/football/rss.xml', limit: 3, core: true },
+      { source: 'ESPN · NBA',     url: 'https://www.espn.com/espn/rss/nba/news', limit: 2 },
+      { source: 'ESPN · MMA',     url: 'https://www.espn.com/espn/rss/mma/news', limit: 2 },
+      { source: 'HLTV · Esports', url: 'https://www.hltv.org/rss/news', limit: 2 }
+    ],
+    '🎬 Pop Culture': [
+      { source: 'Variety',            url: 'https://variety.com/feed/', limit: 3, core: true },
+      { source: 'Guardian Film',      url: 'https://www.theguardian.com/film/rss', limit: 2 },
+      { source: 'Guardian Culture',   url: 'https://www.theguardian.com/culture/rss', limit: 2 },
+      { source: 'Pitchfork',          url: 'https://pitchfork.com/feed/feed-news/rss', limit: 2 },
+      { source: 'NPR Music',          url: 'https://feeds.npr.org/1039/rss.xml', limit: 2 },
+      { source: 'Eurogamer',          url: 'https://www.eurogamer.net/feed', limit: 2 },
+      { source: 'Anime News Network', url: 'https://www.animenewsnetwork.com/all/rss.xml', limit: 2 }
+    ],
+    '🔬 Science & Tech': [
+      { source: 'BBC Science',  url: 'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml', limit: 3, core: true },
+      { source: 'Ars Technica', url: 'https://feeds.arstechnica.com/arstechnica/index', limit: 3 },
+      { source: 'Spaceflight',  kind: 'spaceflight', limit: 2 },
+      { source: 'Hacker News',  kind: 'hn', limit: 3 }
+    ],
+    '🌍 Features': [
+      { source: 'National Geographic', url: 'https://news.google.com/rss/search?q=site:nationalgeographic.com&hl=en-US&gl=US&ceid=US:en', limit: 4, core: true, uniqueTopic: 'Nature & Exploration' },
+      { source: 'Smithsonian',         url: 'https://www.smithsonianmag.com/rss/latest_articles/', limit: 4, uniqueTopic: 'History & Science' },
+      { source: 'Aeon Essays',         url: 'https://aeon.co/feed.rss', limit: 3, uniqueTopic: 'Big Ideas' },
+      { source: 'Atlas Obscura',       url: 'https://www.atlasobscura.com/feeds/latest', limit: 3, uniqueTopic: 'Hidden Wonders' },
+      { source: 'Quanta Magazine',     url: 'https://www.quantamagazine.org/feed/', limit: 3, uniqueTopic: 'Deep Science' }
+    ],
+    '🇮🇩 Indonesia': [
+      { source: 'BBC Indonesia', url: 'https://feeds.bbci.co.uk/indonesia/rss.xml', limit: 3, core: true },
+      { source: 'Tempo.co',      url: 'https://rss.tempo.co/nasional', limit: 2 },
+      { source: 'Antara News',   url: 'https://www.antaranews.com/rss/terkini.xml', limit: 2 }
+    ]
+  };
+
+  function normalizeNewsEntry(title, summary, source, url, tag) {
+    const cleanTitle = decodeEntities(title || '').replace(/\s*-\s*National Geographic$/i, '').trim();
+    if (!cleanTitle) return null;
+    let cleanSum = String(summary || '').replace(/\s+/g, ' ').trim();
+    if (cleanSum.toLowerCase().startsWith(cleanTitle.slice(0, 28).toLowerCase())) cleanSum = '';
+    return {
+      title: cleanTitle,
+      summary: cleanSum.slice(0, 175) + (cleanSum.length > 175 ? '…' : ''),
+      source,
+      url,
+      tag
+    };
+  }
+
+  function mergeNewsEntries(entries, replaceAll = false) {
+    const base = replaceAll ? [] : (feedState.newsLive ? feedState.news.slice() : []);
+    const seen = new Set(base.map((x) => x.title.toLowerCase()));
+    entries.forEach((e) => {
+      if (!e || !e.title) return;
+      const k = e.title.toLowerCase();
+      if (seen.has(k)) return;
+      seen.add(k);
+      base.push(e);
+    });
+    if (base.length) {
+      feedState.news = base;
+      feedState.newsLive = true;
+    }
+  }
+
+  function mergeUniqueFeatures(items, topic, source) {
+    if (!Array.isArray(items) || !items.length) return;
+    const seen = new Set(feedState.uniquePool.map((u) => (u.title || '').toLowerCase()));
+    const fresh = [];
+    items.forEach((it) => {
+      const cleanT = decodeEntities(it.title || '').replace(/\s*-\s*National Geographic$/i, '').trim();
+      if (!cleanT || seen.has(cleanT.toLowerCase())) return;
+      seen.add(cleanT.toLowerCase());
+      let body = String(it.snippet || '').trim();
+      if (!body || body.toLowerCase().startsWith(cleanT.slice(0, 28).toLowerCase())) body = `Feature report from ${source}.`;
+      fresh.push({ topic: topic || 'Feature', source: `${source} · Live`, title: cleanT, body, url: it.url });
+    });
+    if (fresh.length) {
+      feedState.uniquePool = [...fresh, ...feedState.uniquePool];
+      if (!feedState.uniqueUserRolled) {
+        const prev = getYesterdayPicks();
+        feedState.uniqueIndex = (T && T.pickBestInitialIndex)
+          ? T.pickBestInitialIndex(feedState.uniquePool, (u) => [u.topic, u.source], (u) => 'unique:' + u.title, 'Unique Read', (u) => `${u.title} ${u.body}`, daySeed(31), prev.uniqueKey || null)
+          : daySeed(31) % feedState.uniquePool.length;
+        const pickedU = feedState.uniquePool[feedState.uniqueIndex % feedState.uniquePool.length];
+        if (pickedU) saveTodayDailyPicks({ uniqueKey: 'unique:' + pickedU.title });
+      }
+    }
+  }
+
+  async function fetchFeedDescriptor(desc, tag, force = false) {
+    const out = [];
+    if (desc.kind === 'spaceflight') {
+      try {
+        const data = await fetchWithTimeout(`https://api.spaceflightnewsapi.net/v4/articles/?limit=${desc.limit || 2}`);
+        (data?.results || []).forEach((a) => {
+          const e = normalizeNewsEntry(a.title, a.summary, a.news_site || 'Space & Science', a.url, tag);
+          if (e) out.push(e);
+        });
+      } catch {}
+      return out;
+    }
+    if (desc.kind === 'hn') {
+      try {
+        const ids = await fetchWithTimeout('https://hacker-news.firebaseio.com/v0/topstories.json');
+        const items = await Promise.all((ids || []).slice(0, desc.limit || 3).map((id) => fetchWithTimeout(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, 4500).catch(() => null)));
+        items.filter((x) => x && x.title).forEach((item) => {
+          const link = item.url || `https://news.ycombinator.com/item?id=${item.id}`;
+          let host = 'Hacker News';
+          try { host = new URL(link).hostname.replace(/^www\./, ''); } catch {}
+          const e = normalizeNewsEntry(item.title, `${item.score || 0} pts · ${item.descendants || 0} comments on Hacker News.`, host, link, tag);
+          if (e) out.push(e);
+        });
+      } catch {}
+      return out;
+    }
+    const items = await fetchRssFeed(desc.url, desc.limit || 3, force);
+    items.forEach((item) => {
+      const e = normalizeNewsEntry(item.title, item.snippet, desc.source, item.url, tag);
+      if (e) out.push(e);
+    });
+    if (desc.uniqueTopic && items.length) mergeUniqueFeatures(items, desc.uniqueTopic, desc.source);
+    return out;
+  }
+
+  async function loadDeskFeeds(deskName, force = false) {
+    const defs = DESK_FEEDS[deskName];
+    if (!defs || (!force && feedState.loadedDesks[deskName])) return;
+    feedState.deskLoading = deskName;
+    if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
+    const toFetch = force ? defs : defs.filter((d) => !d.core);
+    const results = await Promise.allSettled(toFetch.map((d) => fetchFeedDescriptor(d, deskName, force)));
+    const batch = [];
+    results.forEach((r) => { if (r.status === 'fulfilled' && Array.isArray(r.value)) batch.push(...r.value); });
+    mergeNewsEntries(batch, false);
+    feedState.loadedDesks[deskName] = true;
+    if (feedState.deskLoading === deskName) feedState.deskLoading = null;
+    if (window.AtelierUI) window.AtelierUI.refreshCurrentView();
+  }
+
+  async function expandAllDesksGently() {
+    const pending = Object.keys(DESK_FEEDS).filter((d) => !feedState.loadedDesks[d]);
+    for (let i = 0; i < pending.length; i += 2) {
+      await Promise.allSettled(pending.slice(i, i + 2).map((d) => loadDeskFeeds(d, false)));
+    }
   }
 
   async function loadLiveFeeds(force = false) {
@@ -1284,6 +1527,8 @@
     feedState.loading = true;
     feedState.activeDay = S.todayISO();
     if (force) {
+      clearRssCache();
+      feedState.loadedDesks = {};
       feedState.radarCache = {};
       feedState.customFeedItems = {};
     }
@@ -1292,179 +1537,48 @@
     const mm = String(now.getMonth() + 1).padStart(2, '0');
     const dd = String(now.getDate()).padStart(2, '0');
 
-    const [
-      bbcRes, nprRes, guardWorldRes, ajRes, dwRes,
-      bbcPolRes, nprPolRes, guardPolRes,
-      natGeoRes, smithRes, aeonRes, atlasRes, quantaRes,
-      bbcSciRes, arsRes, spaceRes, hnRes,
-      varietyRes, guardFilmRes, guardCultRes, pitchforkRes, nprMusicRes, euroRes, annRes,
-      bbcFootRes, nbaRes, mmaRes, hltvRes,
-      bbcIdRes, tempoIdRes, antaraIdRes,
-      histRes, triviaRes, factRes
-    ] = await Promise.allSettled([
-      // 🌐 International
-      fetchRssFeed('https://feeds.bbci.co.uk/news/world/rss.xml', 3),
-      fetchRssFeed('https://feeds.npr.org/1001/rss.xml', 3),
-      fetchRssFeed('https://www.theguardian.com/world/rss', 3),
-      fetchRssFeed('https://www.aljazeera.com/xml/rss/all.xml', 2),
-      fetchRssFeed('https://rss.dw.com/rdf/rss-en-world', 2),
+    // Only fetch the 7 fast core flagship feeds upfront (1 per desk) — avoids GitHub Pages 429 burst throttling!
+    const coreSpecs = [];
+    Object.entries(DESK_FEEDS).forEach(([desk, list]) => {
+      list.forEach((d) => { if (d.core) coreSpecs.push({ desk, d }); });
+    });
 
-      // 🏛 Politics
-      fetchRssFeed('https://feeds.bbci.co.uk/news/politics/rss.xml', 3),
-      fetchRssFeed('https://feeds.npr.org/1014/rss.xml', 3),
-      fetchRssFeed('https://www.theguardian.com/politics/rss', 3),
-
-      // 🌍 Features (Nature, History & Longform)
-      fetchRssFeed('https://news.google.com/rss/search?q=site:nationalgeographic.com&hl=en-US&gl=US&ceid=US:en', 4),
-      fetchRssFeed('https://www.smithsonianmag.com/rss/latest_articles/', 4),
-      fetchRssFeed('https://aeon.co/feed.rss', 3),
-      fetchRssFeed('https://www.atlasobscura.com/feeds/latest', 3),
-      fetchRssFeed('https://www.quantamagazine.org/feed/', 3),
-
-      // 🔬 Science & Tech
-      fetchRssFeed('https://feeds.bbci.co.uk/news/science_and_environment/rss.xml', 3),
-      fetchRssFeed('https://feeds.arstechnica.com/arstechnica/index', 3),
-      fetchWithTimeout('https://api.spaceflightnewsapi.net/v4/articles/?limit=2'),
-      fetchWithTimeout('https://hacker-news.firebaseio.com/v0/topstories.json').then(async (ids) => {
-        const top = (ids || []).slice(0, 3);
-        const items = await Promise.all(
-          top.map((id) => fetchWithTimeout(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, 4500).catch(() => null))
-        );
-        return items.filter((x) => x && x.title);
-      }),
-
-      // 🎬 Pop Culture (Film, TV, Music, Games & Anime)
-      fetchRssFeed('https://variety.com/feed/', 3),
-      fetchRssFeed('https://www.theguardian.com/film/rss', 2),
-      fetchRssFeed('https://www.theguardian.com/culture/rss', 2),
-      fetchRssFeed('https://pitchfork.com/feed/feed-news/rss', 2),
-      fetchRssFeed('https://feeds.npr.org/1039/rss.xml', 2),
-      fetchRssFeed('https://www.eurogamer.net/feed', 2),
-      fetchRssFeed('https://www.animenewsnetwork.com/all/rss.xml', 2),
-
-      // ⚽ Sport
-      fetchRssFeed('https://feeds.bbci.co.uk/sport/football/rss.xml', 3),
-      fetchRssFeed('https://www.espn.com/espn/rss/nba/news', 2),
-      fetchRssFeed('https://www.espn.com/espn/rss/mma/news', 2),
-      fetchRssFeed('https://www.hltv.org/rss/news', 2),
-
-      // 🇮🇩 Indonesia
-      fetchRssFeed('https://feeds.bbci.co.uk/indonesia/rss.xml', 3),
-      fetchRssFeed('https://rss.tempo.co/nasional', 2),
-      fetchRssFeed('https://www.antaranews.com/rss/terkini.xml', 2),
-
-      fetchWithTimeout(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/${mm}/${dd}`),
-      fetchWithTimeout('https://opentdb.com/api.php?amount=6&type=multiple'),
-      fetchWithTimeout('https://uselessfacts.jsph.pl/api/v2/facts/today?language=en')
+    const [coreResList, histRes, triviaRes, factRes] = await Promise.all([
+      Promise.allSettled(coreSpecs.map(({ desk, d }) => fetchFeedDescriptor(d, desk, force))),
+      fetchWithTimeout(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/${mm}/${dd}`).then((v) => ({ status: 'fulfilled', value: v }), (e) => ({ status: 'rejected', reason: e })),
+      fetchWithTimeout('https://opentdb.com/api.php?amount=6&type=multiple').then((v) => ({ status: 'fulfilled', value: v }), (e) => ({ status: 'rejected', reason: e })),
+      fetchWithTimeout('https://uselessfacts.jsph.pl/api/v2/facts/today?language=en').then((v) => ({ status: 'fulfilled', value: v }), (e) => ({ status: 'rejected', reason: e }))
     ]);
 
-    // 1. Multi-Source Daily News & Section Desks — English prioritized first, then 🇮🇩 Indonesia
     const combinedNews = [];
-    const seenTitle = new Set();
-    const pushNews = (title, summary, source, url, tag) => {
-      let cleanTitle = decodeEntities(title || '').replace(/\s*-\s*National Geographic$/i, '').trim();
-      if (!cleanTitle || seenTitle.has(cleanTitle.toLowerCase())) return;
-      seenTitle.add(cleanTitle.toLowerCase());
-      let cleanSum = String(summary || '').replace(/\s+/g, ' ').trim();
-      if (cleanSum.toLowerCase().startsWith(cleanTitle.slice(0, 28).toLowerCase())) cleanSum = '';
-      combinedNews.push({
-        title: cleanTitle,
-        summary: cleanSum.slice(0, 175) + (cleanSum.length > 175 ? '…' : ''),
-        source,
-        url,
-        tag
-      });
-    };
-    const pushRssNews = (res, source, tag) => {
-      if (res.status === 'fulfilled' && Array.isArray(res.value)) {
-        res.value.forEach((item) => pushNews(item.title, item.snippet, source, item.url, tag));
-      }
-    };
+    coreResList.forEach((r) => {
+      if (r.status === 'fulfilled' && Array.isArray(r.value)) combinedNews.push(...r.value);
+    });
 
-    // 🌐 International News
-    pushRssNews(bbcRes, 'BBC World', '🌐 International');
-    pushRssNews(nprRes, 'NPR News', '🌐 International');
-    pushRssNews(guardWorldRes, 'The Guardian', '🌐 International');
-    pushRssNews(ajRes, 'Al Jazeera', '🌐 International');
-    pushRssNews(dwRes, 'DW World', '🌐 International');
-
-    // 🏛 Politics
-    pushRssNews(bbcPolRes, 'BBC Politics', '🏛 Politics');
-    pushRssNews(nprPolRes, 'NPR Politics', '🏛 Politics');
-    pushRssNews(guardPolRes, 'Guardian Politics', '🏛 Politics');
-
-    // ⚽ Sport
-    pushRssNews(bbcFootRes, 'BBC Football', '⚽ Sport');
-    pushRssNews(nbaRes, 'ESPN · NBA', '⚽ Sport');
-    pushRssNews(mmaRes, 'ESPN · MMA', '⚽ Sport');
-    pushRssNews(hltvRes, 'HLTV · Esports', '⚽ Sport');
-
-    // 🎬 Pop Culture (Film, TV, Music, Games & Anime)
-    pushRssNews(varietyRes, 'Variety', '🎬 Pop Culture');
-    pushRssNews(guardFilmRes, 'Guardian Film', '🎬 Pop Culture');
-    pushRssNews(guardCultRes, 'Guardian Culture', '🎬 Pop Culture');
-    pushRssNews(pitchforkRes, 'Pitchfork', '🎬 Pop Culture');
-    pushRssNews(nprMusicRes, 'NPR Music', '🎬 Pop Culture');
-    pushRssNews(euroRes, 'Eurogamer', '🎬 Pop Culture');
-    pushRssNews(annRes, 'Anime News Network', '🎬 Pop Culture');
-
-    // 🔬 Science & Tech
-    pushRssNews(bbcSciRes, 'BBC Science', '🔬 Science & Tech');
-    if (spaceRes.status === 'fulfilled' && Array.isArray(spaceRes.value?.results)) {
-      spaceRes.value.results.forEach((a) => pushNews(a.title, a.summary, a.news_site || 'Space & Science', a.url, '🔬 Science & Tech'));
-    }
-    pushRssNews(arsRes, 'Ars Technica', '🔬 Science & Tech');
-    if (hnRes.status === 'fulfilled' && Array.isArray(hnRes.value)) {
-      hnRes.value.forEach((item) => {
-        const link = item.url || `https://news.ycombinator.com/item?id=${item.id}`;
-        let host = 'Hacker News';
-        try { host = new URL(link).hostname.replace(/^www\./, ''); } catch {}
-        pushNews(item.title, `${item.score || 0} pts · ${item.descendants || 0} comments on Hacker News.`, host, link, '🔬 Science & Tech');
+    // Instantly hydrate any secondary desk feeds already warm in our 2-hour localStorage cache (0 extra HTTP calls!)
+    if (!force) {
+      Object.entries(DESK_FEEDS).forEach(([desk, list]) => {
+        let allWarm = true;
+        list.forEach((d) => {
+          if (d.core) return;
+          if (!d.url) { allWarm = false; return; }
+          const cached = getCachedRssItems(d.url, d.limit || 3);
+          if (cached && cached.length) {
+            cached.forEach((it) => {
+              const e = normalizeNewsEntry(it.title, it.snippet, d.source, it.url, desk);
+              if (e) combinedNews.push(e);
+            });
+            if (d.uniqueTopic) mergeUniqueFeatures(cached, d.uniqueTopic, d.source);
+          } else {
+            allWarm = false;
+          }
+        });
+        if (allWarm) feedState.loadedDesks[desk] = true;
       });
     }
-
-    // 🌍 Features (NatGeo, Smithsonian, Aeon, Atlas Obscura, Quanta)
-    pushRssNews(natGeoRes, 'National Geographic', '🌍 Features');
-    pushRssNews(smithRes, 'Smithsonian', '🌍 Features');
-    pushRssNews(aeonRes, 'Aeon Essays', '🌍 Features');
-    pushRssNews(atlasRes, 'Atlas Obscura', '🌍 Features');
-    pushRssNews(quantaRes, 'Quanta Magazine', '🌍 Features');
-
-    // 🇮🇩 Indonesia
-    pushRssNews(bbcIdRes, 'BBC Indonesia', '🇮🇩 Indonesia');
-    pushRssNews(tempoIdRes, 'Tempo.co', '🇮🇩 Indonesia');
-    pushRssNews(antaraIdRes, 'Antara News', '🇮🇩 Indonesia');
 
     if (combinedNews.length > 0) {
-      feedState.news = combinedNews;
-      feedState.newsLive = true;
-    }
-
-    // Enrich Unique Articles pool with live NatGeo, Smithsonian, Aeon, Atlas Obscura & Quanta features!
-    const liveUnique = [];
-    const pushUnique = (res, topic, source, fallbackBody) => {
-      if (res.status === 'fulfilled' && Array.isArray(res.value)) {
-        res.value.forEach((it) => {
-          const cleanT = decodeEntities(it.title || '').replace(/\s*-\s*National Geographic$/i, '').trim();
-          let body = String(it.snippet || '').trim();
-          if (!body || body.toLowerCase().startsWith(cleanT.slice(0, 28).toLowerCase())) body = fallbackBody;
-          if (cleanT) liveUnique.push({ topic, source: `${source} · Live`, title: cleanT, body, url: it.url });
-        });
-      }
-    };
-    pushUnique(natGeoRes, 'Nature & Exploration', 'National Geographic', 'Feature report from National Geographic.');
-    pushUnique(smithRes, 'History & Science', 'Smithsonian Magazine', 'Deep feature from Smithsonian Magazine.');
-    pushUnique(aeonRes, 'Big Ideas', 'Aeon Essays', 'Longform essay from Aeon.');
-    pushUnique(atlasRes, 'Hidden Wonders', 'Atlas Obscura', 'Hidden place & odd history from Atlas Obscura.');
-    pushUnique(quantaRes, 'Deep Science', 'Quanta Magazine', 'Science & math feature from Quanta Magazine.');
-    feedState.uniquePool = [...liveUnique, ...UNIQUE_ARTICLES];
-    if (liveUnique.length && !feedState.uniqueUserRolled) {
-      const prev = getYesterdayPicks();
-      feedState.uniqueIndex = (T && T.pickBestInitialIndex)
-        ? T.pickBestInitialIndex(feedState.uniquePool, (u) => [u.topic, u.source], (u) => 'unique:' + u.title, 'Unique Read', (u) => `${u.title} ${u.body}`, daySeed(31), prev.uniqueKey || null)
-        : daySeed(31) % liveUnique.length;
-      const pickedU = feedState.uniquePool[feedState.uniqueIndex % feedState.uniquePool.length];
-      if (pickedU) saveTodayDailyPicks({ uniqueKey: 'unique:' + pickedU.title });
+      mergeNewsEntries(combinedNews, true);
     }
 
     // 2. On This Day in History (Wikipedia REST API)
@@ -2334,7 +2448,7 @@
             <div>
               <h2 class="card-title">${esc(deskHeading)}</h2>
               <div class="text-muted" style="font-size:12px;margin-top:3px;">
-                ${allCaughtUp ? '✓ Caught up in this section.' : `${readInList} of ${filteredNews.length} read`} · <span data-daily-countdown>${esc(formatNextRefresh())}</span>
+                ${feedState.deskLoading === feedState.newsFilter ? 'Loading extra sources for this desk…' : (allCaughtUp ? '✓ Caught up in this section.' : `${readInList} of ${filteredNews.length} read`)} · <span data-daily-countdown>${esc(formatNextRefresh())}</span>
               </div>
             </div>
             <div class="filter-bar">
@@ -2443,6 +2557,7 @@
         feedState.newsMode = b.dataset.newsMode;
         S.saveNavPref?.('newsMode', feedState.newsMode);
         renderDiscover(container);
+        if (feedState.newsMode === 'all') expandAllDesksGently();
       });
     });
 
@@ -2637,11 +2752,21 @@
     });
 
     container.querySelector('#btn-refresh-feeds').addEventListener('click', () => {
-      loadLiveFeeds(true).then(() => window.AtelierUI.toast('Newsstand feeds refreshed!'));
+      const activeDesk = DESK_FEEDS[feedState.newsFilter] ? feedState.newsFilter : null;
+      loadLiveFeeds(true).then(() => {
+        if (activeDesk) loadDeskFeeds(activeDesk, true);
+        window.AtelierUI.toast('Newsstand feeds refreshed!');
+      });
     });
 
     container.querySelectorAll('[data-disc-news-tag]').forEach((b) => {
-      b.addEventListener('click', () => { feedState.newsFilter = b.dataset.discNewsTag; renderDiscover(container); });
+      b.addEventListener('click', () => {
+        feedState.newsFilter = b.dataset.discNewsTag;
+        renderDiscover(container);
+        if (DESK_FEEDS[feedState.newsFilter] && !feedState.loadedDesks[feedState.newsFilter]) {
+          loadDeskFeeds(feedState.newsFilter, false);
+        }
+      });
     });
 
     container.querySelectorAll('[data-news-spark]').forEach((b) => {
@@ -3154,7 +3279,6 @@
           rating: 0,
           takeaway: movie.note
         });
-        s.xp.culture += 10;
       });
       window.AtelierUI.toast(`Added "${movie.title}" (${vaultType}) to your list!`);
     });
@@ -3291,10 +3415,9 @@
           source: `Prompt (${writing.tag}): ${writing.prompt.slice(0, 64)}${writing.prompt.length > 64 ? '…' : ''}`,
           date: S.todayISO()
         });
-        s.xp.craft += 20;
       });
       feedState.writingDraft = '';
-      window.AtelierUI.toast('+20 Craft pts — Saved your writing to Creative Studio!');
+      window.AtelierUI.toast('Saved your writing to Creative Studio! ✍');
     });
 
     // Bind Daily 30-Second Brain Warmup
@@ -3431,6 +3554,8 @@
     renderDashboardPicksWidget,
     renderDailyNewsStrip,
     loadLiveFeeds,
+    fetchRssCached: fetchRssFeed,
+    clearRssCache,
     getRandomVibeCombo,
     applyPersonalTasteToPicks,
     checkDailyRollover,

@@ -136,6 +136,41 @@
     });
   }
 
+  function parseMarkdownToBlocks(mdText) {
+    const blocks = [];
+    const rawLines = String(mdText || '').split(/\r?\n/);
+    let inBody = false;
+    for (const raw of rawLines) {
+      const ln = raw.trim();
+      if (!ln) continue;
+      if (/^(Title:|URL Source:|Published Time:|Markdown Content:)/i.test(ln)) {
+        if (/^Markdown Content:/i.test(ln)) inBody = true;
+        continue;
+      }
+      if (!inBody && blocks.length === 0 && /^[-=]{3,}$/.test(ln)) continue;
+      // Skip bare image / nav links
+      if (/^!\[.*\]\(.*\)$/.test(ln) || /^\[[^\]]+\]\(https?:\/\/[^)]+\)$/.test(ln)) continue;
+      const clean = ln
+        .replace(/!\[[^\]]*\]\([^)]+\)/g, '')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/[*_`~]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (clean.length < 24) continue;
+      if (/^#{1,3}\s+/.test(ln)) {
+        blocks.push({ type: 'heading', text: clean.replace(/^#{1,3}\s+/, '') });
+      } else if (/^>\s+/.test(ln)) {
+        blocks.push({ type: 'quote', text: clean.replace(/^>\s+/, '') });
+      } else if (/^[-*•]\s+/.test(ln)) {
+        blocks.push({ type: 'bullet', text: clean.replace(/^[-*•]\s+/, '') });
+      } else {
+        blocks.push({ type: 'paragraph', text: clean });
+      }
+      if (blocks.length >= 28) break;
+    }
+    return blocks;
+  }
+
   async function open(url, fallbackTitle = 'Article', fallbackSummary = '') {
     let host = '';
     try { host = new URL(url).hostname.replace(/^www\./, ''); } catch {}
@@ -146,6 +181,22 @@
     render();
 
     if (S.isStaticHost()) {
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 7000);
+        const res = await fetch(`https://r.jina.ai/${url}`, { headers: { Accept: 'text/plain' }, signal: ctrl.signal });
+        clearTimeout(tid);
+        if (res.ok) {
+          const text = await res.text();
+          const blocks = parseMarkdownToBlocks(text);
+          if (blocks.length >= 2) {
+            readerUI.article = { title: fallbackTitle, url, host, blocks, fallback: fallbackSummary };
+            readerUI.loading = false;
+            render();
+            return;
+          }
+        }
+      } catch {}
       readerUI.loading = false;
       readerUI.error = 'Quick preview mode — tap Open Original Article below, or use ⚡ TL;DR & 🧠 Deep Context!';
       render();
