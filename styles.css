@@ -300,34 +300,6 @@ code, pre, kbd, svg text {
   transform: none;
 }
 
-.profile-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
-}
-
-.profile-rank {
-  font-weight: 700;
-  font-size: 14px;
-}
-
-.profile-lvl {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--accent-ink);
-  background: var(--craft);
-  padding: 2px 9px;
-  border-radius: 999px;
-}
-
-.profile-meta {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
 /* Navigation */
 .nav-list {
   display: flex;

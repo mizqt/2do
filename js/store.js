@@ -1,56 +1,9 @@
 /* =========================================================
-   Atelier OS — Store, Persistence, RPG XP & Starter Data
+   My Atelier — Store, Persistence & Sync
    ========================================================= */
 
 (function () {
   const STORAGE_KEY = 'atelier_os_state_v1';
-
-  const PILLARS = {
-    craft:   { id: 'craft',   name: 'Craft',   full: 'Creative Studio',       color: 'var(--craft)',   pill: 'pill-craft',   view: 'studio' },
-    body:    { id: 'body',    name: 'Body',    full: 'Fitness & Outdoors',    color: 'var(--body)',    pill: 'pill-body',    view: 'body' },
-    mind:    { id: 'mind',    name: 'Mind',    full: 'Reading & Learning',    color: 'var(--mind)',    pill: 'pill-mind',    view: 'vault' },
-    culture: { id: 'culture', name: 'Culture', full: 'Games, Film & Anime',   color: 'var(--culture)', pill: 'pill-culture', view: 'vault' },
-    wealth:  { id: 'wealth',  name: 'Wealth',  full: 'Finance & Life Admin',  color: 'var(--wealth)',  pill: 'pill-wealth',  view: 'finance' },
-  };
-
-  const COMBO_QUESTS = [
-    {
-      title: 'Golden Hour Photo-Walk & Micro-Story',
-      pillars: ['body', 'craft'],
-      xp: 45,
-      desc: 'Take a 45-minute outdoor walk, shoot 5 photos with interesting light or shadows, and write a 150-word scene inspired by your favorite shot.'
-    },
-    {
-      title: 'Field-Recording Beat Sketch',
-      pillars: ['body', 'craft'],
-      xp: 50,
-      desc: 'Record 3 ambient textures outdoors (wind, rain, footsteps, city hum) on your phone, then layer them into a 30-second musical loop or mood piece.'
-    },
-    {
-      title: 'Deconstruct a Favorite Scene',
-      pillars: ['culture', 'craft'],
-      xp: 40,
-      desc: 'Pick a memorable scene from a game, movie, or anime you logged in your Vault. Write down 3 techniques (pacing, lighting, sound) and test one in your own project.'
-    },
-    {
-      title: 'Walk & Audiobook / Concept Synthesis',
-      pillars: ['body', 'mind'],
-      xp: 35,
-      desc: 'Hit 30+ minutes outdoors while listening to a chapter or podcast, then log 3 actionable takeaways in your Vault.'
-    },
-    {
-      title: 'Studio Producer Sunday Reset',
-      pillars: ['wealth', 'mind'],
-      xp: 40,
-      desc: 'Log every expense from this week, allocate savings toward one hobby goal, and pick your #1 creative milestone for the coming week.'
-    },
-    {
-      title: 'One-Take Visual Essay / Sketch',
-      pillars: ['culture', 'craft', 'mind'],
-      xp: 55,
-      desc: 'Combine an idea from a book you are reading with the visual style of an anime or game you love—make a rough sketch, storyboard, or 60-second voiceover script.'
-    }
-  ];
 
   function todayISO() {
     const d = new Date();
@@ -287,6 +240,10 @@
         merged.newsLinks = [...enLinks, ...idLinks];
         merged.enPriorityV1 = true;
       }
+      // Drop retired RPG XP & routine bloat from older saved profiles
+      delete merged.xp;
+      delete merged.routines;
+      delete merged.routineCompletions;
       return merged;
     } catch {
       return createStarterState();
@@ -381,61 +338,6 @@
   function subscribe(fn) {
     listeners.add(fn);
     return () => listeners.delete(fn);
-  }
-
-  // Leveling curve: 100 XP per level (clear, motivating, easy to read)
-  function getPillarLevel(xp) {
-    const level = Math.floor(xp / 100) + 1;
-    const progress = xp % 100;
-    return { level, progress, next: 100 };
-  }
-
-  function getOverallStats() {
-    const totalXP = Object.values(state.xp).reduce((a, b) => a + b, 0);
-    const level = Math.floor(totalXP / 250) + 1;
-    const progress = Math.round(((totalXP % 250) / 250) * 100);
-    const ranks = [
-      'Curious Wanderer',
-      'Field Apprentice',
-      'Studio Explorer',
-      'Creative Polymath',
-      'Renaissance Maker',
-      'Atelier Master'
-    ];
-    const rank = ranks[Math.min(ranks.length - 1, Math.floor((level - 1) / 2))];
-    return { totalXP, level, progress, rank };
-  }
-
-  function addXP(pillar, amount, reason) {
-    if (!state.xp[pillar] && state.xp[pillar] !== 0) return;
-    state.xp[pillar] = Math.max(0, state.xp[pillar] + amount);
-    notify();
-    if (reason && window.AtelierUI) {
-      window.AtelierUI.toast(`+${amount} ${PILLARS[pillar].name} XP — ${reason}`);
-    }
-  }
-
-  function getTodayCompletions() {
-    const today = todayISO();
-    if (!state.routineCompletions[today]) {
-      state.routineCompletions[today] = [];
-    }
-    return state.routineCompletions[today];
-  }
-
-  function toggleRoutine(routineId) {
-    const item = state.routines.find((r) => r.id === routineId);
-    if (!item) return;
-    const list = getTodayCompletions();
-    const idx = list.indexOf(routineId);
-    if (idx >= 0) {
-      list.splice(idx, 1);
-      state.xp[item.pillar] = Math.max(0, state.xp[item.pillar] - item.xp);
-      notify();
-    } else {
-      list.push(routineId);
-      addXP(item.pillar, item.xp, item.title);
-    }
   }
 
   function escapeHTML(str) {
@@ -768,8 +670,6 @@
   }
 
   window.AtelierStore = {
-    PILLARS,
-    COMBO_QUESTS,
     todayISO,
     prettyDate,
     timeGreeting,
@@ -792,6 +692,9 @@
     getState: () => state,
     setState: (next) => {
       state = Object.assign(createStarterState(), next);
+      delete state.xp;
+      delete state.routines;
+      delete state.routineCompletions;
       notify();
     },
     resetState: () => {
@@ -803,11 +706,6 @@
       notify();
     },
     subscribe,
-    getPillarLevel,
-    getOverallStats,
-    addXP,
-    getTodayCompletions,
-    toggleRoutine,
     toggleScrapbook,
     isScrapbooked,
     syncFromDiskOnBoot
