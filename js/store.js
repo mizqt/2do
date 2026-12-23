@@ -198,8 +198,17 @@
         listening: '',
         watching: '',
         reading: '',
-        playing: ''
+        playing: '',
+        obsessed: ''
       },
+      currentlyMeta: {
+        listening: '',
+        watching: '',
+        reading: '',
+        playing: '',
+        obsessed: ''
+      },
+      currentlyHistory: [],
       scrapbook: [],
       readNews: {},
       readLater: [],
@@ -536,10 +545,35 @@
     reader.readAsDataURL(file);
   }
 
-  function pinCurrentlyInto(slot, value) {
-    if (!['listening', 'watching', 'reading', 'playing'].includes(slot)) return;
-    if (!state.currentlyInto) state.currentlyInto = { listening: '', watching: '', reading: '', playing: '' };
-    state.currentlyInto[slot] = String(value || '').trim();
+  function pushCurrentlyHistory(slot, value, note = '') {
+    const cleanVal = String(value || '').trim();
+    if (!cleanVal) return;
+    if (!Array.isArray(state.currentlyHistory)) state.currentlyHistory = [];
+    state.currentlyHistory = state.currentlyHistory.filter(
+      (h) => !(h.slot === slot && String(h.value || '').toLowerCase() === cleanVal.toLowerCase())
+    );
+    state.currentlyHistory.unshift({
+      id: uid('curh'),
+      slot,
+      value: cleanVal,
+      note: String(note || '').trim(),
+      date: prettyDate()
+    });
+    if (state.currentlyHistory.length > 10) state.currentlyHistory.length = 10;
+  }
+
+  function pinCurrentlyInto(slot, value, note = null) {
+    if (!['listening', 'watching', 'reading', 'playing', 'obsessed'].includes(slot)) return;
+    if (!state.currentlyInto) state.currentlyInto = { listening: '', watching: '', reading: '', playing: '', obsessed: '' };
+    if (!state.currentlyMeta) state.currentlyMeta = { listening: '', watching: '', reading: '', playing: '', obsessed: '' };
+    const prev = String(state.currentlyInto[slot] || '').trim();
+    const next = String(value || '').trim();
+    if (prev && prev.toLowerCase() !== next.toLowerCase()) {
+      pushCurrentlyHistory(slot, prev, state.currentlyMeta[slot] || '');
+    }
+    state.currentlyInto[slot] = next;
+    if (note !== null) state.currentlyMeta[slot] = String(note || '').trim();
+    else if (!next) state.currentlyMeta[slot] = '';
     notify();
   }
 
@@ -635,7 +669,9 @@
       theme: state.theme,
       palette: state.palette,
       lang: state.lang,
-      currentlyInto: state.currentlyInto || { listening: '', watching: '', reading: '', playing: '' },
+      currentlyInto: state.currentlyInto || { listening: '', watching: '', reading: '', playing: '', obsessed: '' },
+      currentlyMeta: state.currentlyMeta || { listening: '', watching: '', reading: '', playing: '', obsessed: '' },
+      currentlyHistory: (state.currentlyHistory || []).slice(0, 10),
       taste: state.taste || {},
       readLater: (state.readLater || []).slice(0, 60),
       newsRadar: (state.newsRadar || []).slice(0, 20),
@@ -702,11 +738,17 @@
       if (snap.theme) state.theme = snap.theme;
       if (snap.palette) state.palette = snap.palette;
       if (snap.lang) state.lang = snap.lang;
-      const cur = Object.assign({ listening: '', watching: '', reading: '', playing: '' }, state.currentlyInto || {});
-      ['listening', 'watching', 'reading', 'playing'].forEach((k) => {
+      const cur = Object.assign({ listening: '', watching: '', reading: '', playing: '', obsessed: '' }, state.currentlyInto || {});
+      const curMeta = Object.assign({ listening: '', watching: '', reading: '', playing: '', obsessed: '' }, state.currentlyMeta || {});
+      ['listening', 'watching', 'reading', 'playing', 'obsessed'].forEach((k) => {
         if (snap.currentlyInto?.[k]) cur[k] = snap.currentlyInto[k];
+        if (snap.currentlyMeta?.[k]) curMeta[k] = snap.currentlyMeta[k];
       });
       state.currentlyInto = cur;
+      state.currentlyMeta = curMeta;
+      if (Array.isArray(snap.currentlyHistory)) {
+        state.currentlyHistory = mergeByKey(snap.currentlyHistory, state.currentlyHistory || [], (x) => `${x.slot}|${(x.value || '').toLowerCase()}`).slice(0, 10);
+      }
       state.taste = {
         ratings: Object.assign({}, state.taste?.ratings || {}, snap.taste?.ratings || {}),
         interests: Array.from(new Set([...(state.taste?.interests || []), ...(snap.taste?.interests || [])])),
@@ -754,6 +796,7 @@
     saveNavPref,
     resizeImageFile,
     pinCurrentlyInto,
+    pushCurrentlyHistory,
     isNewsRead,
     toggleReadNews,
     isInReadLater,

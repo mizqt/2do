@@ -22,6 +22,8 @@
 
   let playTab = S.getNavPref('playTab', 'ttrpg');     // 'ttrpg' | 'world' | 'geo' | 'wheel'
   let studioTab = S.getNavPref('studioTab', 'studio'); // 'studio' | 'vault' | 'zine' | 'film'
+  let curCompact = Boolean(S.getNavPref('curCompact', false));
+  let curHistoryOpen = false;
   let qcPhotoDataUrl = '';
 
   function renderPlayHub(container) {
@@ -110,43 +112,227 @@
   }
 
   /* -------------------------------------------------------
-     Sidebar "Currently Into" Personal Pinboard
+     Sidebar "Currently Into" Personal Pinboard (v2)
      ------------------------------------------------------- */
+  const CURRENTLY_SLOTS = [
+    { key: 'listening', icon: '♫',  label: 'Listening to',    placeholder: 'Listening to...',    notePh: 'album, vibe, on repeat...' },
+    { key: 'watching',  icon: '🎬', label: 'Watching lately', placeholder: 'Watching lately...', notePh: 'Ep 4, S2, halfway...' },
+    { key: 'reading',   icon: '📖', label: 'Reading',         placeholder: 'Reading...',         notePh: 'Ch. 6, p. 120...' },
+    { key: 'playing',   icon: '🎮', label: 'Playing',         placeholder: 'Playing...',         notePh: 'Act 2, 18 hrs...' },
+    { key: 'obsessed',  icon: '✨', label: 'Into / Craving',  placeholder: 'Into / craving...',  notePh: 'quick note...' }
+  ];
+
   function renderSidebarProfile() {
     const st = S.getState();
-    const cur = st.currentlyInto || { listening: '', watching: '', reading: '', playing: '' };
-    // Avoid overwriting while user is actively typing inside one of the inputs
-    if (document.activeElement && els.profile.contains(document.activeElement)) return;
+    const cur = Object.assign({ listening: '', watching: '', reading: '', playing: '', obsessed: '' }, st.currentlyInto || {});
+    const meta = Object.assign({ listening: '', watching: '', reading: '', playing: '', obsessed: '' }, st.currentlyMeta || {});
+    const history = Array.isArray(st.currentlyHistory) ? st.currentlyHistory : [];
+    // Avoid overwriting while user is actively typing inside one of the text inputs (never block button clicks!)
+    const activeEl = document.activeElement;
+    if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') && els.profile.contains(activeEl)) return;
+
+    const filledCount = CURRENTLY_SLOTS.filter((sl) => (cur[sl.key] || '').trim()).length;
+    const isCompact = curCompact && filledCount > 0;
+    const visibleSlots = isCompact
+      ? CURRENTLY_SLOTS.filter((sl) => (cur[sl.key] || '').trim())
+      : CURRENTLY_SLOTS;
+
+    const slotIcon = (k) => (CURRENTLY_SLOTS.find((x) => x.key === k)?.icon || '📌');
 
     els.profile.innerHTML = `
-      <div class="currently-title">📌 Currently Into</div>
-      <div class="currently-list">
-        <label class="currently-row">
-          <span title="Listening to">♫</span>
-          <input class="currently-input" data-cur-key="listening" value="${esc(cur.listening || '')}" placeholder="Listening to..." />
-        </label>
-        <label class="currently-row">
-          <span title="Watching">🎬</span>
-          <input class="currently-input" data-cur-key="watching" value="${esc(cur.watching || '')}" placeholder="Watching lately..." />
-        </label>
-        <label class="currently-row">
-          <span title="Reading">📖</span>
-          <input class="currently-input" data-cur-key="reading" value="${esc(cur.reading || '')}" placeholder="Reading..." />
-        </label>
-        <label class="currently-row">
-          <span title="Playing">🎮</span>
-          <input class="currently-input" data-cur-key="playing" value="${esc(cur.playing || '')}" placeholder="Playing..." />
-        </label>
+      <div class="currently-header">
+        <div class="currently-title">📌 Currently Into</div>
+        <div class="currently-tools">
+          ${filledCount > 0 ? `<button type="button" class="currently-tool-btn" id="btn-cur-tune" title="Refresh Today’s Picks using what you’re currently into">✨</button>` : ''}
+          ${history.length > 0 ? `<button type="button" class="currently-tool-btn ${curHistoryOpen ? 'active' : ''}" id="btn-cur-history" title="Recently Into (${history.length})">↺</button>` : ''}
+          ${filledCount > 0 ? `<button type="button" class="currently-tool-btn ${!isCompact ? 'active' : ''}" id="btn-cur-compact" title="${isCompact ? 'Show all 5 slots' : 'Compact view (hide empty slots)'}">${isCompact ? '✎' : '−'}</button>` : ''}
+        </div>
       </div>
+
+      <div class="currently-list">
+        ${visibleSlots.map((sl) => {
+          const val = (cur[sl.key] || '').trim();
+          const note = (meta[sl.key] || '').trim();
+          const isFilled = Boolean(val);
+          return `
+            <div class="currently-row ${isFilled ? 'is-filled' : ''}">
+              <div class="currently-main">
+                <span class="currently-icon" title="${sl.label}">${sl.icon}</span>
+                <input class="currently-input" data-cur-key="${sl.key}" value="${esc(val)}" placeholder="${sl.placeholder}" aria-label="${sl.label}" />
+                ${isFilled ? `
+                  <div class="currently-row-acts">
+                    <button type="button" class="cur-act-btn" data-cur-search="${sl.key}" title="Look up in Search">🔍</button>
+                    <button type="button" class="cur-act-btn cur-act-done" data-cur-done="${sl.key}" title="${sl.key === 'listening' || sl.key === 'obsessed' ? 'Archive to Recent History' : 'Mark Completed, save to Library & rate'}">✓</button>
+                    <button type="button" class="cur-act-btn cur-act-clear" data-cur-clear="${sl.key}" title="Clear slot">✕</button>
+                  </div>
+                ` : ''}
+              </div>
+              ${isFilled ? `
+                <input class="currently-meta-input" data-cur-meta="${sl.key}" value="${esc(note)}" placeholder="${sl.notePh}" aria-label="${sl.label} progress or note" />
+              ` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      ${isCompact && filledCount < CURRENTLY_SLOTS.length ? `
+        <button type="button" class="currently-expand-link" id="btn-cur-expand">+ Pin another (${CURRENTLY_SLOTS.length - filledCount} empty)</button>
+      ` : ''}
+
+      ${curHistoryOpen && history.length > 0 ? `
+        <div class="currently-history">
+          <div class="currently-history-head">
+            <span>Recently Into</span>
+            <button type="button" class="cur-act-btn" id="btn-cur-hist-close" title="Close">✕</button>
+          </div>
+          ${history.slice(0, 6).map((h) => `
+            <div class="currently-history-row">
+              <span class="currently-hist-text" title="${esc(h.value)}${h.note ? ' · ' + esc(h.note) : ''}">${slotIcon(h.slot)} ${esc(h.value)}${h.note ? ` <em class="text-muted">(${esc(h.note)})</em>` : ''}</span>
+              <div class="currently-row-acts" style="opacity:1;">
+                <button type="button" class="cur-act-btn" data-cur-repin="${esc(h.id)}" title="Re-pin to Currently Into">↩</button>
+                <button type="button" class="cur-act-btn cur-act-clear" data-cur-hdel="${esc(h.id)}" title="Remove">✕</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
     `;
+
+    els.profile.querySelector('#btn-cur-compact')?.addEventListener('click', () => {
+      curCompact = !curCompact;
+      S.saveNavPref('curCompact', curCompact);
+      renderSidebarProfile();
+    });
+    els.profile.querySelector('#btn-cur-expand')?.addEventListener('click', () => {
+      curCompact = false;
+      S.saveNavPref('curCompact', false);
+      renderSidebarProfile();
+    });
+    els.profile.querySelector('#btn-cur-history')?.addEventListener('click', () => {
+      curHistoryOpen = !curHistoryOpen;
+      renderSidebarProfile();
+    });
+    els.profile.querySelector('#btn-cur-hist-close')?.addEventListener('click', () => {
+      curHistoryOpen = false;
+      renderSidebarProfile();
+    });
+    els.profile.querySelector('#btn-cur-tune')?.addEventListener('click', () => {
+      window.AtelierDiscoverView?.applyPersonalTasteToPicks?.();
+      toast('✨ Tuned Today’s Picks to what you’re currently into!');
+    });
 
     els.profile.querySelectorAll('.currently-input').forEach((inp) => {
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
       inp.addEventListener('change', () => {
         const key = inp.dataset.curKey;
+        const nextVal = inp.value.trim();
         S.mutate((s) => {
-          if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '' };
-          s.currentlyInto[key] = inp.value.trim();
+          if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '', obsessed: '' };
+          if (!s.currentlyMeta) s.currentlyMeta = { listening: '', watching: '', reading: '', playing: '', obsessed: '' };
+          const prev = String(s.currentlyInto[key] || '').trim();
+          if (prev && prev.toLowerCase() !== nextVal.toLowerCase()) {
+            S.pushCurrentlyHistory?.(key, prev, s.currentlyMeta[key] || '');
+          }
+          s.currentlyInto[key] = nextVal;
+          if (!nextVal) s.currentlyMeta[key] = '';
+        });
+      });
+    });
+
+    els.profile.querySelectorAll('.currently-meta-input').forEach((inp) => {
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+      inp.addEventListener('change', () => {
+        const key = inp.dataset.curMeta;
+        S.mutate((s) => {
+          if (!s.currentlyMeta) s.currentlyMeta = { listening: '', watching: '', reading: '', playing: '', obsessed: '' };
+          s.currentlyMeta[key] = inp.value.trim();
+        });
+      });
+    });
+
+    els.profile.querySelectorAll('[data-cur-search]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const val = (S.getState().currentlyInto?.[b.dataset.curSearch] || '').trim();
+        if (!val) return;
+        navigate('search');
+        window.AtelierSearchView?.runSearch?.(val);
+      });
+    });
+
+    els.profile.querySelectorAll('[data-cur-clear]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const key = b.dataset.curClear;
+        S.pinCurrentlyInto?.(key, '');
+        toast('Cleared & saved to Recent History ↺');
+      });
+    });
+
+    els.profile.querySelectorAll('[data-cur-done]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const key = b.dataset.curDone;
+        const stateNow = S.getState();
+        const val = String(stateNow.currentlyInto?.[key] || '').trim();
+        const note = String(stateNow.currentlyMeta?.[key] || '').trim();
+        if (!val) return;
+
+        if (key === 'listening' || key === 'obsessed') {
+          S.pinCurrentlyInto?.(key, '');
+          toast(`Archived "${val}" to Recent History ✓`);
+          return;
+        }
+
+        const defaultType = key === 'watching' ? 'Movie' : key === 'playing' ? 'Game' : 'Book';
+        const pillar = defaultType === 'Book' ? 'mind' : 'culture';
+        let targetId = '';
+        S.mutate((s) => {
+          S.pushCurrentlyHistory?.(key, val, note);
+          if (!s.currentlyInto) s.currentlyInto = { listening: '', watching: '', reading: '', playing: '', obsessed: '' };
+          if (!s.currentlyMeta) s.currentlyMeta = { listening: '', watching: '', reading: '', playing: '', obsessed: '' };
+          s.currentlyInto[key] = '';
+          s.currentlyMeta[key] = '';
+          const existing = (s.vault || []).find((v) => String(v.title || '').toLowerCase() === val.toLowerCase());
+          if (existing) {
+            existing.status = 'Completed';
+            existing.completedDate = S.prettyDate();
+            if (note) existing.progress = note;
+            targetId = existing.id;
+          } else {
+            targetId = S.uid('vlt');
+            s.vault.unshift({
+              id: targetId,
+              type: defaultType,
+              pillar,
+              title: val,
+              status: 'Completed',
+              progress: note || 'Done',
+              rating: 0,
+              takeaway: '',
+              completedDate: S.prettyDate()
+            });
+          }
+          s.xp[pillar] = (s.xp[pillar] || 0) + 35;
+        });
+        window.AtelierModuleViews?.openVaultReview?.(targetId, '');
+        navigate('vault');
+        toast(`Finished "${val}"! Drop a quick ★ review to tune your Taste Brain.`);
+      });
+    });
+
+    els.profile.querySelectorAll('[data-cur-repin]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const h = (S.getState().currentlyHistory || []).find((x) => x.id === b.dataset.curRepin);
+        if (!h) return;
+        S.pinCurrentlyInto?.(h.slot, h.value, h.note || '');
+        curHistoryOpen = false;
+        toast(`Re-pinned "${h.value}" 📌`);
+      });
+    });
+
+    els.profile.querySelectorAll('[data-cur-hdel]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const id = b.dataset.curHdel;
+        S.mutate((s) => {
+          s.currentlyHistory = (s.currentlyHistory || []).filter((x) => x.id !== id);
         });
       });
     });

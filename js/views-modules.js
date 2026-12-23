@@ -2059,6 +2059,15 @@
     renderBody,
     renderVault,
     openVaultTab: (tab) => { filters.vaultTab = tab; },
+    openVaultReview: (id, draft = '') => {
+      filters.vaultTab = 'library';
+      filters.vaultType = 'All';
+      filters.vaultStatus = 'All';
+      filters.vaultQuery = '';
+      filters.vaultReviewId = id;
+      filters.vaultReviewStars = 0;
+      filters.vaultReviewDraft = draft || '';
+    },
     openBodyTab: (tab) => { filters.bodyTab = ['sports', 'tactics', 'learn'].includes(tab) ? tab : 'sports'; },
     resetSportsScoreCache
   };
