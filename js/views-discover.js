@@ -3287,6 +3287,7 @@
     writeWarmupState(warmupState);
     computeDailyPicks(prevPicks);
     window.AtelierFoodView?.syncDailyFood?.();
+    window.AtelierWorldcraftView?.syncDailyMiniGames?.(true);
     window.AtelierModuleViews?.resetSportsScoreCache?.();
     window.AtelierUI?.refreshHeader?.();
 

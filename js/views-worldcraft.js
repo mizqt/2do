@@ -10,6 +10,49 @@
   const S = window.AtelierStore;
   const esc = S.escapeHTML;
 
+  const DAILY_MINI_KEY = 'atelier_daily_minigames_v1';
+
+  function localDayNumber() {
+    const now = new Date();
+    return Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(2020, 0, 1)) / 86400000);
+  }
+
+  function daySeed(salt = 0) {
+    const d = localDayNumber();
+    return Math.abs(Math.imul(d + 17 + salt * 31, 2654435761) >>> 0);
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function seededShuffle(arr, seed) {
+    const out = arr.slice();
+    const rng = mulberry32(seed);
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = out[i]; out[i] = out[j]; out[j] = tmp;
+    }
+    return out;
+  }
+
+  function formatMiniResetCountdown() {
+    const now = new Date();
+    const nextMid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+    const diffMs = Math.max(0, nextMid.getTime() - now.getTime());
+    const mins = Math.ceil(diffMs / 60000);
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return h > 0 ? `Resets in ${h}h ${m}m` : `Resets in ${m}m`;
+  }
+
   const ui = {
     tab: S.getNavPref('wcTab', 'map'), // 'map' | 'codex' | 'geo' | 'zine' | 'film'
     selectedIcon: '🗼',
@@ -19,15 +62,18 @@
     codexEditing: false,
     codexQuery: '',
     timelineFilter: 'All',
-    geoIndex: 0,
+    activeDay: '',
+    dailyDecks: { geo: [], chrono: [], clues: [] },
+    dailyState: null,
+    geoPos: 0,       // 0 = Today's Daily Case, 1+ = Bonus Practice
     geoCluesShown: 1,
     geoAnswered: null,
-    miniTab: S.getNavPref('miniTab', 'geo'), // 'geo' | 'chrono' | 'clues'
-    chronoIdx: 0,
+    miniTab: S.getNavPref('miniTab', 'geo'), // 'scoundrel' | 'geo' | 'chrono' | 'clues'
+    chronoPos: 0,    // 0 = Today's Daily Timeline, 1+ = Bonus Practice
     chronoOrder: null,
     chronoChecked: false,
     chronoSel: -1,
-    clueIdx: 0,
+    cluePos: 0,      // 0 = Today's Daily 3-Clue Guess, 1+ = Bonus Practice
     clueShown: 1,
     clueAnswered: null,
     scoundrel: null, // Scoundrel 44-card solo dungeon state
@@ -35,7 +81,7 @@
   };
 
   /* --- SCOUNDREL: Iconic Solo 52-Card Dungeon Crawler --- */
-  function createScoundrelDeck() {
+  function createScoundrelDeck(seed = null) {
     const deck = [];
     const face = (v) => v === 11 ? 'J' : v === 12 ? 'Q' : v === 13 ? 'K' : v === 14 ? 'A' : String(v);
     // Spades & Clubs: Monsters (2..14)
@@ -46,17 +92,21 @@
     for (let v = 2; v <= 10; v++) deck.push({ id: `♦${v}`, suit: '♦', val: v, rank: face(v), kind: 'weapon' });
     // Hearts: Potions (2..10)
     for (let v = 2; v <= 10; v++) deck.push({ id: `♥${v}`, suit: '♥', val: v, rank: face(v), kind: 'potion' });
+    const rng = seed !== null ? mulberry32(seed) : Math.random;
     for (let i = deck.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(rng() * (i + 1));
       const tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
     }
     return deck;
   }
 
-  function startScoundrel() {
-    const deck = createScoundrelDeck();
+  function startScoundrel(isDaily = true) {
+    const seed = isDaily ? daySeed(97) : null;
+    const deck = createScoundrelDeck(seed);
     const room = deck.splice(0, 4);
     ui.scoundrel = {
+      isDaily,
+      day: S.todayISO(),
       deck,
       room,
       hp: 20,
@@ -68,7 +118,9 @@
       avoidedPrev: false,
       roomsCleared: 0,
       status: 'playing', // 'playing' | 'won' | 'lost'
-      log: 'A 44-card dungeon opens before you. Clear 3 of the 4 cards in each room!'
+      log: isDaily
+        ? `📅 Today’s Daily Dungeon (${S.prettyDate()})! Clear 3 of the 4 cards in each room.`
+        : 'A fresh random 44-card dungeon opens before you. Clear 3 of the 4 cards in each room!'
     };
   }
 
@@ -81,7 +133,11 @@
     }
     if (sc.deck.length === 0 && sc.room.length === 0) {
       sc.status = 'won';
-      sc.log = `🏆 VICTORY! You survived the entire Scoundrel dungeon with ${sc.hp} HP remaining!`;
+      sc.log = `🏆 VICTORY! You survived the entire ${sc.isDaily ? 'Daily ' : ''}Scoundrel dungeon with ${sc.hp} HP remaining!`;
+      if (sc.isDaily && ui.dailyState) {
+        ui.dailyState.solved.scoundrel = true;
+        saveDailyMiniState();
+      }
       S.mutate(() => { ensureWC().geoScore = (ensureWC().geoScore || 0) + 50; });
       return;
     }
@@ -96,7 +152,8 @@
   }
 
   function renderScoundrelGame(host, wc) {
-    if (!ui.scoundrel) startScoundrel();
+    syncDailyMiniGames();
+    if (!ui.scoundrel || (ui.scoundrel.isDaily && ui.scoundrel.day !== S.todayISO())) startScoundrel(true);
     const sc = ui.scoundrel;
     const canAvoid = sc.status === 'playing' && !sc.actedThisRoom && !sc.avoidedPrev && sc.room.length === 4 && sc.deck.length > 0;
     const canUseWeaponOn = (card) => sc.weapon !== null && (sc.lastSlain === null || card.val < sc.lastSlain);
@@ -105,12 +162,16 @@
       <section class="card" style="border-color:var(--craft);">
         <div class="card-header" style="flex-wrap:wrap;">
           <div>
-            <span class="pill pill-craft">🃏 Scoundrel · 52-Card Solo Dungeon</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <span class="pill pill-craft">${sc.isDaily ? '📅 Daily Scoundrel Dungeon' : '🎲 Random Scoundrel Run'}</span>
+              ${ui.dailyState?.solved?.scoundrel ? '<span class="pill pill-body">✓ Daily Cleared</span>' : ''}
+            </div>
             <h2 class="card-title" style="margin-top:6px;">Room #${sc.roomsCleared + 1} · ${sc.deck.length} Cards Left</h2>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             <button type="button" class="btn btn-xs" id="btn-sc-avoid" ${canAvoid ? '' : 'disabled'} title="Put all 4 cards on the bottom of the deck (cannot avoid two rooms in a row)">🏃 Avoid Room</button>
-            <button type="button" class="btn btn-primary btn-xs" id="btn-sc-reset">🔄 New Run</button>
+            <button type="button" class="btn btn-xs" id="btn-sc-daily" title="Play today's seeded daily 44-card dungeon">📅 Daily Deal</button>
+            <button type="button" class="btn btn-primary btn-xs" id="btn-sc-reset">🎲 Random Deal</button>
           </div>
         </div>
 
@@ -169,7 +230,8 @@
       </section>
     `;
 
-    host.querySelector('#btn-sc-reset').addEventListener('click', () => { startScoundrel(); renderScoundrelGame(host, wc); });
+    host.querySelector('#btn-sc-daily').addEventListener('click', () => { startScoundrel(true); renderScoundrelGame(host, wc); });
+    host.querySelector('#btn-sc-reset').addEventListener('click', () => { startScoundrel(false); renderScoundrelGame(host, wc); });
     const avoidBtn = host.querySelector('#btn-sc-avoid');
     if (avoidBtn && canAvoid) {
       avoidBtn.addEventListener('click', () => {
@@ -267,6 +329,141 @@
         { year: 1989, label: 'Tim Berners-Lee proposes the World Wide Web' },
         { year: 2009, label: 'Minecraft early alpha first released to players' }
       ]
+    },
+    {
+      theme: 'Video Game Milestones',
+      items: [
+        { year: 1984, label: 'Alexey Pajitnov creates Tetris in Moscow' },
+        { year: 1995, label: 'Chrono Trigger debuts on the Super Nintendo' },
+        { year: 2011, label: 'Dark Souls launches and reshapes action RPG design' },
+        { year: 2020, label: 'Supergiant Games launches Hades 1.0' }
+      ]
+    },
+    {
+      theme: 'Football / Soccer History',
+      items: [
+        { year: 1863, label: 'The Football Association codifies modern soccer rules in London' },
+        { year: 1955, label: 'Inaugural European Cup (now UEFA Champions League) kicks off' },
+        { year: 1992, label: 'The English Premier League launches its first season' },
+        { year: 2022, label: 'Argentina defeats France on penalties in Lusail’s World Cup final' }
+      ]
+    },
+    {
+      theme: 'Basketball Eras',
+      items: [
+        { year: 1946, label: 'First NBA season tips off (originally as the BAA)' },
+        { year: 1979, label: 'NBA adopts the 3-point line from the ABA' },
+        { year: 1992, label: 'The Olympic “Dream Team” takes Barcelona by storm' },
+        { year: 2011, label: 'Dirk Nowitzki leads the Dallas Mavericks to an underdog title' }
+      ]
+    },
+    {
+      theme: 'Space Exploration',
+      items: [
+        { year: 1957, label: 'Sputnik 1 becomes humanity’s first artificial satellite' },
+        { year: 1961, label: 'Yuri Gagarin completes the first crewed orbit of Earth' },
+        { year: 1990, label: 'Hubble Space Telescope deploys into low Earth orbit' },
+        { year: 2021, label: 'James Webb Space Telescope launches on Christmas Day' }
+      ]
+    },
+    {
+      theme: 'Music & Vinyl Eras',
+      items: [
+        { year: 1959, label: 'Miles Davis records the modal jazz classic Kind of Blue' },
+        { year: 1979, label: 'Sony introduces the portable TPS-L2 Walkman' },
+        { year: 2001, label: 'Daft Punk releases Discovery' },
+        { year: 2003, label: 'Nujabes releases Metaphorical Music, shaping lo-fi hip-hop' }
+      ]
+    },
+    {
+      theme: 'Ancient Wonders & Empires',
+      items: [
+        { year: -2560, label: 'Great Pyramid of Giza completed in Egypt (~2560 BCE)' },
+        { year: -312,  label: 'Nabataeans establish Petra as a desert trade hub (~312 BCE)' },
+        { year: 80,    label: 'The Roman Colosseum opens in Rome' },
+        { year: 1150,  label: 'Angkor Wat rises in Cambodia (~1150 CE)' }
+      ]
+    },
+    {
+      theme: 'Anime Classics',
+      items: [
+        { year: 1988, label: 'Akira transforms hand-drawn cyberpunk animation' },
+        { year: 1993, label: 'Slam Dunk TV anime ignites a basketball boom across Asia' },
+        { year: 1998, label: 'Cowboy Bebop premieres with Yoko Kanno’s jazz soundtrack' },
+        { year: 2014, label: 'Haikyu!! debuts its first volleyball season' }
+      ]
+    },
+    {
+      theme: 'Food & Coffee Origins',
+      items: [
+        { year: 1555, label: 'First recorded coffeehouses open in Istanbul' },
+        { year: 1696, label: 'Dutch colonists plant the first Java coffee trees near Batavia' },
+        { year: 1958, label: 'Momofuku Ando invents instant ramen (Chikin Ramen) in Japan' },
+        { year: 1971, label: 'First Starbucks coffee bean shop opens at Pike Place Market' }
+      ]
+    },
+    {
+      theme: 'Scientific Breakthroughs',
+      items: [
+        { year: 1687, label: 'Isaac Newton publishes Principia Mathematica' },
+        { year: 1859, label: 'Charles Darwin publishes On the Origin of Species' },
+        { year: 1928, label: 'Alexander Fleming accidentally discovers penicillin' },
+        { year: 1953, label: 'Double-helix structure of DNA is published' }
+      ]
+    },
+    {
+      theme: 'Motorsport Milestones',
+      items: [
+        { year: 1923, label: 'First 24 Hours of Le Mans endurance race runs in France' },
+        { year: 1929, label: 'Inaugural Monaco Grand Prix winds through Monte Carlo streets' },
+        { year: 1976, label: 'James Hunt and Niki Lauda duel in F1’s dramatic title finale' },
+        { year: 1988, label: 'Ayrton Senna wins his first Formula 1 World Championship' }
+      ]
+    },
+    {
+      theme: 'Board Games & TTRPGs',
+      items: [
+        { year: 1935, label: 'Monopoly is published commercially by Parker Brothers' },
+        { year: 1993, label: 'Magic: The Gathering invents the trading card game genre' },
+        { year: 1995, label: 'The Settlers of Catan kicks off modern Eurogame design' },
+        { year: 2017, label: 'Blades in the Dark popularizes Progress Clocks in TTRPGs' }
+      ]
+    },
+    {
+      theme: 'Great Architecture',
+      items: [
+        { year: 537,  label: 'Hagia Sophia’s vast dome opens in Constantinople' },
+        { year: 1436, label: 'Brunelleschi finishes Florence Cathedral’s brick dome' },
+        { year: 1648, label: 'The Taj Mahal mausoleum is completed in Agra' },
+        { year: 1973, label: 'Sydney Opera House officially opens on Bennelong Point' }
+      ]
+    },
+    {
+      theme: 'Combat Sports & Martial Arts',
+      items: [
+        { year: 1882, label: 'Jigoro Kano founds Kodokan Judo in Tokyo' },
+        { year: 1974, label: 'Muhammad Ali wins “The Rumble in the Jungle” in Kinshasa' },
+        { year: 1997, label: 'PRIDE Fighting Championships holds its first event in Tokyo Dome' },
+        { year: 2020, label: 'Khabib Nurmagomedov retires undefeated at 29–0' }
+      ]
+    },
+    {
+      theme: 'Esports History',
+      items: [
+        { year: 1998, label: 'StarCraft launches and sparks South Korea’s pro gaming leagues' },
+        { year: 2011, label: 'Valve hosts the first $1 million Dota 2 International' },
+        { year: 2013, label: 'Faker wins his first League of Legends World Championship' },
+        { year: 2023, label: 'Esports debuts as an official medal event at the Asian Games' }
+      ]
+    },
+    {
+      theme: 'Cinema Revolutions',
+      items: [
+        { year: 1895, label: 'Lumière brothers hold the first paid public movie screening' },
+        { year: 1927, label: 'The Jazz Singer ushers in synchronized-sound “talkies”' },
+        { year: 1995, label: 'Toy Story becomes the first fully computer-animated feature' },
+        { year: 2019, label: 'Parasite becomes the first non-English film to win Best Picture' }
+      ]
     }
   ];
 
@@ -347,6 +544,248 @@
         'Graded from V0 for beginners up to V17, blending gymnastics, balance, and physical puzzle-solving.'
       ],
       reveal: 'Indoor bouldering turns climbing into build-crafting for your own body!'
+    },
+    {
+      category: 'Video Game',
+      answer: 'Hades',
+      choices: ['Hades', 'Dead Cells', 'Bastion', 'Hollow Knight'],
+      clues: [
+        'Dying isn’t a setback—it returns you to a bustling hub where characters react to how you fell and advance the story.',
+        'Olympian gods offer glowing Boons that combine into wild Duo synergies for six infernal weapons.',
+        'Supergiant Games’ roguelike stars Prince Zagreus fighting his way out of the Greek Underworld.'
+      ],
+      reveal: 'With over 20,000 voice lines, Hades turned failure loops into one of gaming’s sharpest storytelling engines.'
+    },
+    {
+      category: 'Video Game',
+      answer: 'Hollow Knight',
+      choices: ['Hollow Knight', 'Ori and the Blind Forest', 'Celeste', 'Blasphemous'],
+      clues: [
+        'Built by a tiny 3-person Australian studio using hand-drawn 2D art and haunting piano-and-strings music.',
+        'You navigate a ruined subterranean insect kingdom with a compass charm, a nail, and a map-maker humming nearby.',
+        'Its melancholic underground world is called Hallownest.'
+      ],
+      reveal: 'Team Cherry’s Metroidvania proved an atmospheric, interconnected world can feel huge without a single quest marker.'
+    },
+    {
+      category: 'Video Game',
+      answer: 'Elden Ring',
+      choices: ['Elden Ring', 'Skyrim', 'The Witcher 3', 'Dragon’s Dogma'],
+      clues: [
+        'Its world lore was co-crafted by Hidetaka Miyazaki and A Song of Ice and Fire author George R. R. Martin.',
+        'A towering luminous golden tree visible from almost everywhere acts as a natural landmark across the map.',
+        'Players ride a spectral steed named Torrent across the Lands Between.'
+      ],
+      reveal: 'FromSoftware translated its tight dungeon combat into a vast open world driven by curiosity rather than map icons.'
+    },
+    {
+      category: 'Video Game',
+      answer: 'Shadow of the Colossus',
+      choices: ['Shadow of the Colossus', 'Ico', 'Journey', 'Zelda: Breath of the Wild'],
+      clues: [
+        'Features almost no regular enemies—only a vast, silent forbidden land, a horse named Agro, and 16 towering encounters.',
+        'You hold your sword aloft so focused beams of sunlight point toward your next target.',
+        'Every boss is a living climbing puzzle of fur, stone, and glowing weak sigils.'
+      ],
+      reveal: 'Fumito Ueda’s 2005 PlayStation 2 masterpiece showed that emptiness and quiet atmosphere can tell an unforgettable tragedy.'
+    },
+    {
+      category: 'Video Game',
+      answer: 'Tetris',
+      choices: ['Tetris', 'Pac-Man', 'Minesweeper', 'Breakout'],
+      clues: [
+        'Named by blending the Greek word for “four” with its inventor’s favorite sport, tennis.',
+        'Created in 1984 on an Electronika 60 computer in Moscow before becoming the Game Boy’s killer pack-in title.',
+        'Seven four-block shapes (tetrominoes) fall faster and faster until you clear horizontal lines.'
+      ],
+      reveal: 'Alexey Pajitnov’s pure geometric puzzle remains one of the best-selling and most psychologically sticky games ever made.'
+    },
+    {
+      category: 'Movie',
+      answer: 'Parasite',
+      choices: ['Parasite', 'Memories of Murder', 'Oldboy', 'Minari'],
+      clues: [
+        'Uses architecture—specifically stairs, rain, and a semi-basement window—as a visual metaphor for class divide.',
+        'Begins as a razor-sharp con-artist comedy before pivoting into a pitch-black basement thriller.',
+        'Bong Joon-ho’s 2019 South Korean masterpiece became the first non-English film to win the Oscar for Best Picture.'
+      ],
+      reveal: 'Every frame of the Park family house was actually built from scratch on a soundstage so the camera could choreograph its vertical storytelling.'
+    },
+    {
+      category: 'Animated Film',
+      answer: 'Spider-Man: Into the Spider-Verse',
+      choices: ['Spider-Man: Into the Spider-Verse', 'Arcane', 'Puss in Boots: The Last Wish', 'The Mitchells vs. the Machines'],
+      clues: [
+        'Animators deliberately animated the rookie hero at 12 frames per second (“on twos”) until he masters his powers and shifts to 24 fps.',
+        'Uses halftone Ben-Day dots, comic speech bubbles, and chromatic aberration to look like a living comic book.',
+        'Follows Brooklyn teenager Miles Morales taking his “leap of faith.”'
+      ],
+      reveal: 'Its painterly frame-rate storytelling broke the glossy CGI mold and reshaped modern animation across film and TV.'
+    },
+    {
+      category: 'Anime',
+      answer: 'Cowboy Bebop',
+      choices: ['Cowboy Bebop', 'Samurai Champloo', 'Trigun', 'Ghost in the Shell'],
+      clues: [
+        'Each episode is called a “Session” and jumps effortlessly between noir, western, horror, and slapstick comedy.',
+        'Anchored by Yoko Kanno and The Seatbelts’ electrifying big-band jazz opening theme, “Tank!”',
+        'Follows bounty hunters Spike Spiegel, Jet Black, Faye Valentine, Ed, and a super-smart corgi named Ein.'
+      ],
+      reveal: 'Shinichirō Watanabe’s 26-episode space western ended with one of anime’s most iconic parting lines: “See you space cowboy...”'
+    },
+    {
+      category: 'Anime',
+      answer: 'Haikyu!!',
+      choices: ['Haikyu!!', 'Slam Dunk', 'Blue Lock', 'Ping Pong the Animation'],
+      clues: [
+        'Treats every opponent squad with empathy and backstory instead of casting them as cartoon villains.',
+        'Centers on an undersized middle blocker nicknamed “The Little Giant’s heir” and a genius setter perfecting a freak quick attack.',
+        'Follows Karasuno High’s “flightless crows” soaring back to the Japanese volleyball nationals.'
+      ],
+      reveal: 'Haruichi Furudate’s obsession with realistic volleyball rotations, receive angles, and tempo makes every rally feel like chess at 100 km/h.'
+    },
+    {
+      category: 'Sports Underdog',
+      answer: '2011 Dallas Mavericks',
+      choices: ['2011 Dallas Mavericks', '2004 Detroit Pistons', '2019 Toronto Raptors', '2014 San Antonio Spurs'],
+      clues: [
+        'Swept the defending back-to-back champion Lakers in the second round before facing a star-studded Miami superteam.',
+        'Deployed clever zone defense schemes and lethal three-point shooting around a 7-foot German power forward.',
+        'Dirk Nowitzki’s unstoppable one-legged fadeaway delivered one of the toughest championship runs in NBA history.'
+      ],
+      reveal: 'With only one active All-Star on the roster, Dallas knocked off Kobe Bryant, Kevin Durant, and LeBron James in a single playoff run.'
+    },
+    {
+      category: 'Esports Legend',
+      answer: 'Faker (Lee Sang-hyeok)',
+      choices: ['Faker (Lee Sang-hyeok)', 's1mple', 'Daigo Umehara', 'Flash (Lee Young-ho)'],
+      clues: [
+        'Nicknamed “The Unkillable Demon King” after a legendary 2013 Zed-vs-Zed mirror outplay.',
+        'Has stayed loyal to a single South Korean organization (SKT T1 / T1) for over a decade.',
+        'Widely considered the greatest League of Legends mid-laner in history with multiple World Championship titles.'
+      ],
+      reveal: 'Even a decade after his rookie debut, Faker’s longevity, shot-calling, and clutch Worlds runs remain unmatched in esports.'
+    },
+    {
+      category: 'MMA Legend',
+      answer: 'Khabib Nurmagomedov',
+      choices: ['Khabib Nurmagomedov', 'Georges St-Pierre', 'Jon Jones', 'Islam Makhachev'],
+      clues: [
+        'Grew up training sambo and wrestling in the mountains of Dagestan under his father Abdulmanap.',
+        'Famously chained cage-side takedowns with relentless top-control pressure that broke opponents round by round.',
+        'Retired as UFC Lightweight Champion with a spotless 29–0 professional MMA record.'
+      ],
+      reveal: 'Over 29 pro fights, “The Eagle” barely ever bled and lost only two official rounds in his entire UFC career.'
+    },
+    {
+      category: 'Sports Miracle',
+      answer: 'Miracle on Ice (1980)',
+      choices: ['Miracle on Ice (1980)', 'Denmark Euro 1992', 'Japan 2015 Rugby World Cup', 'Buster Douglas vs. Tyson'],
+      clues: [
+        'A roster of American college amateurs with an average age of 21 faced a seasoned dynasty that had won four straight Olympic golds.',
+        'Played at Lake Placid during the height of the Cold War, ending in a stunning 4–3 upset.',
+        'Broadcaster Al Michaels famously shouted, “Do you believe in miracles? YES!”'
+      ],
+      reveal: 'Coach Herb Brooks conditioned the young US ice hockey squad relentlessly so they could out-skate the Soviet powerhouse in the third period.'
+    },
+    {
+      category: 'Space Artifact',
+      answer: 'Voyager Golden Record',
+      choices: ['Voyager Golden Record', 'Pioneer Plaque', 'Arecibo Message', 'Rosetta Disk'],
+      clues: [
+        'Curated by a committee chaired by Carl Sagan and mounted on two spacecraft launched in 1977.',
+        'Carries spoken greetings in 55 languages (including Indonesian and Javanese), whale songs, Bach, Chuck Berry, and Javanese gamelan.',
+        'A 12-inch gold-plated copper phonograph disc now drifting in interstellar space beyond our solar system.'
+      ],
+      reveal: 'Its etched cover even includes a pulsar map showing extraterrestrials how to locate Earth—and a cartridge + needle to play it!'
+    },
+    {
+      category: 'History Event',
+      answer: '1815 Mount Tambora Eruption',
+      choices: ['1815 Mount Tambora Eruption', '1883 Krakatoa Eruption', '79 CE Mount Vesuvius', '1991 Mount Pinatubo'],
+      clues: [
+        'Blasted over 1,200 meters off the top of a volcano on Sumbawa Island in Indonesia, heard 2,600 km away.',
+        'Injected so much sulfate aerosol into the stratosphere that 1816 became known as the “Year Without a Summer.”',
+        'Gloomy wet skies in Switzerland that summer trapped Mary Shelley indoors—inspiring her to write Frankenstein.'
+      ],
+      reveal: 'The largest volcanic eruption in recorded human history reshaped global weather, art, and literature from Indonesia to Europe.'
+    },
+    {
+      category: 'Music Duo',
+      answer: 'Daft Punk',
+      choices: ['Daft Punk', 'Justice', 'Disclosure', 'The Chemical Brothers'],
+      clues: [
+        'Started out as a Paris indie-rock trio whose bad review called their music “a daft punky thrash.”',
+        'Famous for hiding behind sleek chrome-and-gold robot helmets and staging a legendary glowing pyramid tour in 2007.',
+        'French electronic duo behind “Around the World,” “One More Time,” and the Tron: Legacy score.'
+      ],
+      reveal: 'Thomas Bangalter and Guy-Manuel de Homem-Christo fused French house, funk sampling, and sci-fi theater across 28 iconic years.'
+    },
+    {
+      category: 'Music Producer',
+      answer: 'Nujabes',
+      choices: ['Nujabes', 'J Dilla', 'Flying Lotus', 'MF DOOM'],
+      clues: [
+        'His stage name is simply his real Japanese name (Jun Seba) spelled backwards.',
+        'Ran independent Shibuya record shops and blended warm jazz flute, piano loops, and boom-bap drums.',
+        'Scored much of Samurai Champloo and became the spiritual godfather of modern lo-fi chillhop.'
+      ],
+      reveal: 'Tracks like “Aruarian Dance” and “Feather” still anchor millions of late-night study, art, and rain-walk playlists worldwide.'
+    },
+    {
+      category: 'Food Icon',
+      answer: 'Rendang',
+      choices: ['Rendang', 'Massaman Curry', 'Rawon', 'Birria'],
+      clues: [
+        'Originates with the Minangkabau people of West Sumatra and was historically slow-cooked so travelers could carry it for weeks without spoiling.',
+        'Not actually a soup or wet curry—coconut milk, lemongrass, galangal, and chilies are caramelized until the spices cling dry and dark to the meat.',
+        'Frequently voted one of the most delicious dishes in the world.'
+      ],
+      reveal: 'True Minang rendang moves through three stages—gulai, kalio, and finally deep, toasted dry rendang—often taking 4+ hours of patient stirring.'
+    },
+    {
+      category: 'Movie',
+      answer: 'Everything Everywhere All at Once',
+      choices: ['Everything Everywhere All at Once', 'The Matrix', 'Inception', 'Eternal Sunshine'],
+      clues: [
+        'Its dazzling multiverse visual effects were built largely by a core VFX team of just five friends using tutorials and off-the-shelf software.',
+        'Characters “verse-jump” by doing something statistically bizarre, from eating lip balm to declaring love to an enemy.',
+        'Follows laundromat owner Evelyn Wang (Michelle Yeoh) auditing taxes while fighting an existential everything bagel.'
+      ],
+      reveal: 'Directed by Daniel Kwan and Daniel Scheinert, it swept 7 Oscars by pairing absurdist kung-fu sci-fi with raw family tenderness.'
+    },
+    {
+      category: 'Ancient Place',
+      answer: 'Library of Alexandria',
+      choices: ['Library of Alexandria', 'House of Wisdom (Baghdad)', 'Library of Pergamum', 'Nalanda University'],
+      clues: [
+        'Ships docking in this Egyptian port reportedly had to surrender any scrolls on board so scribes could copy them before returning the copies.',
+        'Its chief librarian Eratosthenes calculated the circumference of the Earth using shadows in two cities and a stick.',
+        'Built under the Ptolemaic dynasty in the 3rd century BCE to gather all human knowledge under one roof.'
+      ],
+      reveal: 'Rather than vanishing in one single fire, scholars believe the great library gradually declined over centuries of funding cuts and conflicts.'
+    },
+    {
+      category: 'Video Game',
+      answer: 'Chrono Trigger',
+      choices: ['Chrono Trigger', 'Final Fantasy VI', 'EarthBound', 'Secret of Mana'],
+      clues: [
+        'Assembled a “Dream Team” featuring Dragon Quest’s Yuji Horii, Final Fantasy’s Hironobu Sakaguchi, and Dragon Ball’s Akira Toriyama.',
+        'Eliminated random encounters and introduced Combo Techs, New Game+, and over a dozen distinct endings.',
+        'A medieval fair teleportation accident sends a silent spiky-haired hero hopping from 65,000,000 BC to a ruined 2300 AD.'
+      ],
+      reveal: 'Released in 1995, Chrono Trigger’s tight pacing and Yasunori Mitsuda’s melodies remain the gold standard for time-travel RPGs.'
+    },
+    {
+      category: 'Anime & Manga',
+      answer: 'Slam Dunk',
+      choices: ['Slam Dunk', 'Kuroko’s Basketball', 'Hajime no Ippo', 'Ashita no Joe'],
+      clues: [
+        'Starts with a hot-headed red-haired delinquent joining his high school team purely to impress a girl—before genuinely falling in love with rebounds.',
+        'Its creator Takehiko Inoue later founded a real scholarship sending Japanese student players to train in the United States.',
+        'Follows Shohoku High’s underdog run led by Hanamichi Sakuragi and Kaede Rukawa.'
+      ],
+      reveal: 'The 2022 film The First Slam Dunk reimagined its climactic Sannoh game from Ryota Miyagi’s perspective with breathtaking court animation.'
     }
   ];
 
@@ -440,8 +879,340 @@
         'Set on the South Island’s Otago region—surrounded by landscapes famously used as Middle-earth in The Lord of the Rings.'
       ],
       reveal: 'Queenstown sits along Lake Wakatipu, whose 80 km basin actually rises and falls ~20 cm every 27 minutes due to a natural standing wave (seiche).'
+    },
+    {
+      answer: 'Petra, Jordan',
+      choices: ['Petra, Jordan', 'Luxor, Egypt', 'Persepolis, Iran', 'AlUla, Saudi Arabia'],
+      lat: 30.3285, lon: 35.4444, zoom: 13,
+      clues: [
+        'You walk more than a kilometer down a towering, winding sandstone slot canyon that narrows to just a few meters wide.',
+        'Ancient water engineers carved hidden terracotta pipes, dams, and cisterns directly into desert cliffs to supply lush gardens.',
+        'Opens dramatically onto Al-Khazneh (“The Treasury”), a rose-red façade chiseled straight into solid rock by the Nabataeans.'
+      ],
+      reveal: 'Over 2,000 years ago, Petra grew wealthy taxing frankincense and spice caravans crossing the arid desert between Arabia and the Mediterranean.'
+    },
+    {
+      answer: 'Venice, Italy',
+      choices: ['Venice, Italy', 'Bruges, Belgium', 'Amsterdam, Netherlands', 'Dubrovnik, Croatia'],
+      lat: 45.4408, lon: 12.3155, zoom: 12,
+      clues: [
+        'Not a single car drives down its narrow stone alleys; even ambulances, delivery vans, and garbage collectors are boats.',
+        'Built across 118 tiny lagoon islands stitched together by over 400 arched footbridges and rested on millions of submerged alder timber piles.',
+        'Famous for St. Mark’s Square, painted carnival masks, and an S-shaped Grand Canal.'
+      ],
+      reveal: 'Submerged in oxygen-poor lagoon mud, Venice’s centuries-old wooden foundation pilings actually mineralized over time and hardened almost like stone.'
+    },
+    {
+      answer: 'Lisbon, Portugal',
+      choices: ['Lisbon, Portugal', 'San Francisco, USA', 'Valparaíso, Chile', 'Porto, Portugal'],
+      lat: 38.7223, lon: -9.1393, zoom: 12,
+      clues: [
+        'Vintage yellow streetcars screech around hairpin corners on seven steep hills while pastel houses gleam with hand-painted blue-and-white tiles.',
+        'Melancholic acoustic guitar songs called fado drift out of tiny neighborhood taverns alongside warm custard tarts dusted with cinnamon.',
+        'Overlooks the wide Tagus River estuary near Europe’s westernmost edge, linked by a towering red suspension bridge.'
+      ],
+      reveal: 'After the devastating 1755 earthquake, Lisbon pioneered some of Europe’s earliest earthquake-resistant wooden cage (“gaiola”) building frames.'
+    },
+    {
+      answer: 'Prague, Czechia',
+      choices: ['Prague, Czechia', 'Vienna, Austria', 'Kraków, Poland', 'Budapest, Hungary'],
+      lat: 50.0755, lon: 14.4378, zoom: 12,
+      clues: [
+        'Nicknamed the “City of a Hundred Spires,” its cobbled Old Town curves around the wide Vltava River under a massive hilltop castle complex.',
+        'Every hour on the hour, crowds gather beneath a 1410 astronomical clock to watch miniature wooden apostles march past tiny windows.',
+        'Its famous 14th-century pedestrian stone bridge is lined with 30 dark Baroque statues.'
+      ],
+      reveal: 'Prague’s Orloj is the oldest astronomical clock in the world still operating—tracking zodiac positions, sunrise, and medieval Bohemian time.'
+    },
+    {
+      answer: 'Samarkand, Uzbekistan',
+      choices: ['Samarkand, Uzbekistan', 'Bukhara, Uzbekistan', 'Isfahan, Iran', 'Baku, Azerbaijan'],
+      lat: 39.6542, lon: 66.9597, zoom: 12,
+      clues: [
+        'Fluted turquoise domes and intricate cobalt-and-gold tilework shimmer against dry Central Asian sunlight.',
+        'Freshly baked round flatbread stamped with swirling patterns and steaming cauldrons of spiced rice pilaf anchor bustling bazaars.',
+        'A legendary Silk Road jewel centered on Registan Square and the 15th-century observatory of astronomer-king Ulugh Beg.'
+      ],
+      reveal: 'Ulugh Beg’s giant underground marble sextant in Samarkand calculated the length of the year to within less than a single minute—without a telescope.'
+    },
+    {
+      answer: 'Hoi An, Vietnam',
+      choices: ['Hoi An, Vietnam', 'Luang Prabang, Laos', 'George Town, Malaysia', 'Huế, Vietnam'],
+      lat: 15.8801, lon: 108.338, zoom: 13,
+      clues: [
+        'Mustard-yellow shophouses with mossy wooden shutters line a tranquil riverfront where thousands of silk lanterns glow after dusk.',
+        'A 16th-century covered wooden bridge built by Japanese merchants connects old trading quarters; tailor shops stitch custom garments overnight.',
+        'Set on Vietnam’s central coast, famous for chewy cao lầu noodles made with water from an ancient local well.'
+      ],
+      reveal: 'Once Southeast Asia’s busiest spice and ceramics port, Hoi An’s river silted up in the 18th century—freezing its historic town center in time.'
+    },
+    {
+      answer: 'Tana Toraja, Indonesia',
+      choices: ['Tana Toraja, Indonesia', 'Lake Toba, Indonesia', 'Ubud, Indonesia', 'Wae Rebo, Indonesia'],
+      lat: -2.9761, lon: 119.8986, zoom: 11,
+      clues: [
+        'Highland rice terraces and misty bamboo forests surround ancestral wooden houses topped with sweeping, boat-shaped curved roofs called tongkonan.',
+        'Deeply revered cliffside burial caves watch over the valleys while aromatic dark mountain coffee dries along village paths.',
+        'Located in the lush southern highlands of Sulawesi, famed for elaborate community ceremonies honoring ancestors.'
+      ],
+      reveal: 'Toraja’s soaring tongkonan roofs are aligned strictly north–south and built with interlocking timber joinery without a single metal nail.'
+    },
+    {
+      answer: 'Banda Neira, Indonesia',
+      choices: ['Banda Neira, Indonesia', 'Ternate, Indonesia', 'Raja Ampat, Indonesia', 'Komodo, Indonesia'],
+      lat: -4.5256, lon: 129.8998, zoom: 12,
+      clues: [
+        'A near-perfect volcanic cone rises straight out of crystal-clear Maluku coral waters across a narrow harbor from a pentagonal 17th-century stone fort.',
+        'For centuries, this tiny archipelago was the ONLY place on Earth where nutmeg and mace grew natively.',
+        'So prized for its spices that in 1667 the Dutch famously traded Manhattan Island in New York for one tiny neighboring isle here (Run).'
+      ],
+      reveal: 'In the 1600s, a handful of Banda nutmeg could literally buy a house in Europe—making these tiny Indonesian islands the center of world geopolitics.'
+    },
+    {
+      answer: 'Bukittinggi, Indonesia',
+      choices: ['Bukittinggi, Indonesia', 'Bandung, Indonesia', 'Malang, Indonesia', 'Padang, Indonesia'],
+      lat: -0.3056, lon: 100.3692, zoom: 12,
+      clues: [
+        'Cool highland air sweeps across a dramatic steep-walled green canyon (Ngarai Sianok) flanked by two looming Sumatran volcanoes.',
+        'A crisp white clock tower crowned with a horned Minangkabau roof stands proudly at the heart of town—with “IIII” instead of “IV” on its dial.',
+        'Cultural heart of West Sumatra’s Minangkabau highlands and home to fiery nasi kapau street feasts.'
+      ],
+      reveal: 'Jam Gadang’s mechanical clockworks were built by the same German maker as London’s Big Ben, gifted by Queen Wilhelmina in 1926.'
+    },
+    {
+      answer: 'Valparaíso, Chile',
+      choices: ['Valparaíso, Chile', 'Rio de Janeiro, Brazil', 'Medellín, Colombia', 'Lisbon, Portugal'],
+      lat: -33.0472, lon: -71.6127, zoom: 12,
+      clues: [
+        'A natural amphitheater of 42 steep hills overlooks the Pacific Ocean, packed with corrugated-metal houses splashed in murals and primary colors.',
+        'Creaky century-old wooden funicular elevators haul commuters up vertical cliffs past stray dogs and bohemian stairways.',
+        'Chile’s historic port city where poet Pablo Neruda built his ship-inspired hilltop house, La Sebastiana.'
+      ],
+      reveal: 'Before the Panama Canal opened in 1914, Valparaíso was called the “Jewel of the Pacific” because every ship rounding Cape Horn stopped here.'
+    },
+    {
+      answer: 'Oaxaca, Mexico',
+      choices: ['Oaxaca, Mexico', 'San Miguel de Allende, Mexico', 'Antigua, Guatemala', 'Mérida, Mexico'],
+      lat: 17.0732, lon: -96.7266, zoom: 12,
+      clues: [
+        'Warm stone courtyards glow green-tinted from local cantera volcanic rock while bustling markets steam with seven distinct styles of complex mole sauce.',
+        'Wood-carvers paint surreal dreamlike animals (alebrijes) and artisans distill smoky agave mezcal in earthen hillside pits.',
+        'Set in a southern Mexican valley overlooked by the ancient Zapotec hilltop ruins of Monte Albán.'
+      ],
+      reveal: 'Oaxaca is widely considered Mexico’s culinary soul—blending indigenous Zapotec and Mixtec foodways with vibrant street printmaking.'
+    },
+    {
+      answer: 'Stone Town, Zanzibar',
+      choices: ['Stone Town, Zanzibar', 'Lamu, Kenya', 'Muscat, Oman', 'Essaouira, Morocco'],
+      lat: -6.1659, lon: 39.1887, zoom: 13,
+      clues: [
+        'Labyrinthine coral-stone alleys wind past towering teak doors studded with brass spikes, opening onto breezy Indian Ocean dhows at sunset.',
+        'Every evening, seaside food stalls grill spiced seafood, Zanzibar pizza, and sugarcane-ginger juice at Forodhani Gardens.',
+        'Historic heart of Tanzania’s legendary “Spice Island” archipelago—and birthplace of Queen frontman Freddie Mercury.'
+      ],
+      reveal: 'Centuries of monsoon trade fused Swahili, Omani, Indian, and Persian craftsmanship into one of East Africa’s most distinctive coastlines.'
+    },
+    {
+      answer: 'Edinburgh, Scotland',
+      choices: ['Edinburgh, Scotland', 'Dublin, Ireland', 'York, England', 'Bath, England'],
+      lat: 55.9533, lon: -3.1883, zoom: 12,
+      clues: [
+        'A medieval stone fortress perches atop an extinct volcanic plug right in the middle of the city, towering over terraced Georgian avenues.',
+        'Narrow atmospheric stairways called “closes” plunge down from the Royal Mile, and hikers climb an ancient grassy volcano (Arthur’s Seat) for sunset.',
+        'Scotland’s capital—host of the world’s largest arts festival every August and inspiration for countless Gothic novels.'
+      ],
+      reveal: 'Edinburgh’s contrasting medieval Old Town and neoclassical New Town were built literally side by side across a drained loch that is now a green park.'
+    },
+    {
+      answer: 'Bergen, Norway',
+      choices: ['Bergen, Norway', 'Reykjavík, Iceland', 'Ålesund, Norway', 'Tromsø, Norway'],
+      lat: 60.3913, lon: 5.3221, zoom: 12,
+      clues: [
+        'Rows of leaning, ochre-and-crimson wooden merchant warehouses line a deep harbor framed by seven misty green mountains.',
+        'Locals joke that babies are born holding umbrellas here—it rains over 230 days a year, yet cable cars climb into crisp alpine trails in minutes.',
+        'Norway’s historic Hanseatic wharf city (Bryggen) and gateway to the western fjords.'
+      ],
+      reveal: 'Bryggen’s wooden wharf has been rebuilt in the exact same medieval layout after fires for nearly 900 years, keeping its narrow timber alleyways alive.'
+    },
+    {
+      answer: 'Hallstatt, Austria',
+      choices: ['Hallstatt, Austria', 'Interlaken, Switzerland', 'Bled, Slovenia', 'Zermatt, Austria'],
+      lat: 47.5622, lon: 13.6493, zoom: 13,
+      clues: [
+        'Pastel alpine chalets cling to a sheer limestone mountainside with barely enough flat shore for one narrow lakeside lane.',
+        'High above the village lies the world’s oldest known salt mine, worked continuously for over 7,000 years—complete with wooden miners’ slides.',
+        'A storybook Austrian lake village so iconic that a full-scale architectural replica of it was built in Guangdong, China.'
+      ],
+      reveal: 'Salt was so valuable in prehistoric Europe that Hallstatt gave its name to an entire era of early Iron Age Celtic culture.'
+    },
+    {
+      answer: 'Marrakesh, Morocco',
+      choices: ['Marrakesh, Morocco', 'Fez, Morocco', 'Cairo, Egypt', 'Seville, Spain'],
+      lat: 31.6295, lon: -7.9811, zoom: 12,
+      clues: [
+        'Terracotta-pink ramparts glow ember-red at dusk against the distant snow-capped peaks of the High Atlas Mountains.',
+        'Each sunset transforms its massive main square (Jemaa el-Fnaa) into a whirlwind of sizzling grill smoke, Gnawa drummers, and storytellers.',
+        'Known as Morocco’s “Red City,” famous for hidden courtyard riads and the cobalt-blue Majorelle Garden.'
+      ],
+      reveal: 'Founded in 1070, Marrakesh’s name is actually the origin of the English word “Morocco” itself.'
+    },
+    {
+      answer: 'Cape Town, South Africa',
+      choices: ['Cape Town, South Africa', 'Sydney, Australia', 'Rio de Janeiro, Brazil', 'Auckland, New Zealand'],
+      lat: -33.9249, lon: 18.4241, zoom: 11,
+      clues: [
+        'A massive, ruler-flat sandstone mountain rises a full kilometer behind the harbor, often draped in a white waterfall of clouds called the “tablecloth.”',
+        'Wild African penguins waddle along granite boulders at nearby Boulders Beach while colorful Bo-Kaap houses brighten steep cobbled streets.',
+        'Set near the dramatic rocky tip of Africa where the Atlantic and Indian Ocean currents swirl.'
+      ],
+      reveal: 'The Cape Floristic Region around Table Mountain packs more unique plant species into one mountain than the entire United Kingdom.'
+    },
+    {
+      answer: 'Banff, Canada',
+      choices: ['Banff, Canada', 'Queenstown, New Zealand', 'Chamonix, France', 'Jackson Hole, USA'],
+      lat: 51.1784, lon: -115.5708, zoom: 11,
+      clues: [
+        'Sawtooth limestone Rockies tower over glacial lakes tinted impossibly electric turquoise by fine suspended rock flour.',
+        'Elk casually graze along downtown sidewalks, and railway workers discovered natural steaming sulfur hot springs here in 1883.',
+        'Set inside Canada’s oldest national park in Alberta, right near Lake Louise and Moraine Lake.'
+      ],
+      reveal: 'Banff’s wildlife highway overpasses—covered in real forest and grass—have safely guided bears, wolves, and elk over traffic more than 200,000 times.'
+    },
+    {
+      answer: 'New Orleans, USA',
+      choices: ['New Orleans, USA', 'Havana, Cuba', 'Charleston, USA', 'Savannah, USA'],
+      lat: 29.9511, lon: -90.0715, zoom: 12,
+      clues: [
+        'Wrought-iron balconies draped in ferns overlook streets where brass bands lead joyful “second line” parades and streetcars rattle under oak trees.',
+        'Locals dust powdered sugar over hot square beignets, sip chicory coffee, and argue passionately over gumbo roux color.',
+        'Built in a crescent bend of the Mississippi River—the undisputed birthplace of jazz.'
+      ],
+      reveal: 'New Orleans’ unique blend of West African, French, Spanish, Caribbean, and Indigenous cultures forged both jazz music and Creole/Cajun cuisine.'
+    },
+    {
+      answer: 'Seoul, South Korea',
+      choices: ['Seoul, South Korea', 'Tokyo, Japan', 'Taipei, Taiwan', 'Busan, South Korea'],
+      lat: 37.5665, lon: 126.978, zoom: 11,
+      clues: [
+        '600-year-old wooden royal palaces and tiled hanok villages sit minutes away from neon cyberpunk alleys, PC bangs, and forested mountain hikes.',
+        'A restored 11 km sunken urban stream winds right through downtown where an elevated highway once roared overhead.',
+        'Bisexed by the wide Han River and home to 24-hour markets serving sizzling tteokbokki, bibimbap, and fried chicken.'
+      ],
+      reveal: 'You can ride Seoul’s subway straight to the trailhead of Bukhansan National Park—making granite mountain summits part of a weekend afternoon.'
+    },
+    {
+      answer: 'Taipei, Taiwan',
+      choices: ['Taipei, Taiwan', 'Hong Kong', 'Osaka, Japan', 'Singapore'],
+      lat: 25.033, lon: 121.5654, zoom: 12,
+      clues: [
+        'Scooters swarm green traffic lights under lush subtropical mountains while a bamboo-segmented supertall skyscraper pierces the skyline.',
+        'After dark, steamy night markets serve pepper buns baked inside clay ovens, beef noodle soup, stinky tofu, and freshly shaken bubble tea.',
+        'Ringing garbage trucks literally play Beethoven’s “Für Elise” to tell residents it’s time to bring out sorted recycling.'
+      ],
+      reveal: 'Taipei 101’s giant 660-metric-ton golden steel sphere suspended between floors 87 and 92 visibly sways to counter typhoons and earthquakes.'
+    },
+    {
+      answer: 'Ljubljana, Slovenia',
+      choices: ['Ljubljana, Slovenia', 'Zagreb, Croatia', 'Salzburg, Austria', 'Ghent, Belgium'],
+      lat: 46.0569, lon: 14.5058, zoom: 13,
+      clues: [
+        'Four fierce green copper dragons guard a bridge over an emerald river lined with willow trees, riverside cafés, and car-free pastel alleys.',
+        'Architect Jože Plečnik redesigned its triple bridges, colonnaded market, and leafy promenades as one cohesive open-air living room.',
+        'One of Europe’s greenest and coziest capitals, tucked halfway between the Alps and the Adriatic Sea.'
+      ],
+      reveal: 'According to local myth, Jason and the Argonauts slew a dragon in the marshes here—making the dragon Ljubljana’s proud emblem ever since.'
     }
   ];
+
+  function readDailyMiniRaw() {
+    try { return JSON.parse(localStorage.getItem(DAILY_MINI_KEY) || 'null'); } catch { return null; }
+  }
+
+  function saveDailyMiniState() {
+    if (!ui.dailyState) return;
+    try { localStorage.setItem(DAILY_MINI_KEY, JSON.stringify(ui.dailyState)); } catch {}
+  }
+
+  function buildNonRepeatingOrder(len, salt, prevFirstIdx) {
+    const indices = Array.from({ length: len }, (_, i) => i);
+    const order = seededShuffle(indices, daySeed(salt));
+    if (prevFirstIdx !== null && prevFirstIdx !== undefined && order.length > 1 && order[0] === prevFirstIdx) {
+      const swapIdx = 1 + (daySeed(salt + 19) % (order.length - 1));
+      const tmp = order[0]; order[0] = order[swapIdx]; order[swapIdx] = tmp;
+    }
+    return order;
+  }
+
+  function syncDailyMiniGames(forceReset = false) {
+    const today = S.todayISO();
+    if (!forceReset && ui.activeDay === today && ui.dailyState && ui.dailyState.day === today && ui.dailyDecks.geo.length) {
+      return false;
+    }
+    const saved = readDailyMiniRaw();
+    const isSameDay = !forceReset && saved && saved.day === today;
+
+    const prevGeoIdx = isSameDay ? saved.prevGeoIdx : (saved ? saved.todayGeoIdx : null);
+    const prevChronoIdx = isSameDay ? saved.prevChronoIdx : (saved ? saved.todayChronoIdx : null);
+    const prevClueIdx = isSameDay ? saved.prevClueIdx : (saved ? saved.todayClueIdx : null);
+
+    ui.dailyDecks = {
+      geo: buildNonRepeatingOrder(GEO_CASES.length, 31, prevGeoIdx),
+      chrono: buildNonRepeatingOrder(CHRONO_ROUNDS.length, 59, prevChronoIdx),
+      clues: buildNonRepeatingOrder(THREE_CLUE_ROUNDS.length, 83, prevClueIdx)
+    };
+
+    if (isSameDay) {
+      ui.dailyState = saved;
+      if (!ui.dailyState.solved) ui.dailyState.solved = { geo: false, chrono: false, clues: false, scoundrel: false };
+      if (!ui.dailyState.geoDaily) ui.dailyState.geoDaily = { cluesShown: 1, answered: null };
+      if (!ui.dailyState.clueDaily) ui.dailyState.clueDaily = { cluesShown: 1, answered: null };
+      if (!ui.dailyState.chronoDaily) ui.dailyState.chronoDaily = { checked: false, order: null };
+    } else {
+      ui.dailyState = {
+        day: today,
+        prevGeoIdx,
+        prevChronoIdx,
+        prevClueIdx,
+        todayGeoIdx: ui.dailyDecks.geo[0],
+        todayChronoIdx: ui.dailyDecks.chrono[0],
+        todayClueIdx: ui.dailyDecks.clues[0],
+        solved: { geo: false, chrono: false, clues: false, scoundrel: false },
+        geoDaily: { cluesShown: 1, answered: null },
+        clueDaily: { cluesShown: 1, answered: null },
+        chronoDaily: { checked: false, order: null }
+      };
+      saveDailyMiniState();
+      // Reset active session cursors to today's fresh daily challenges!
+      ui.geoPos = 0;
+      ui.geoCluesShown = 1;
+      ui.geoAnswered = null;
+      ui.chronoPos = 0;
+      ui.chronoOrder = null;
+      ui.chronoChecked = false;
+      ui.chronoSel = -1;
+      ui.cluePos = 0;
+      ui.clueShown = 1;
+      ui.clueAnswered = null;
+      ui.scoundrel = null;
+    }
+
+    // Hydrate daily challenge progress when on position 0
+    if (ui.geoPos === 0 && ui.dailyState.geoDaily) {
+      ui.geoCluesShown = ui.dailyState.geoDaily.cluesShown || 1;
+      ui.geoAnswered = ui.dailyState.geoDaily.answered ?? null;
+    }
+    if (ui.cluePos === 0 && ui.dailyState.clueDaily) {
+      ui.clueShown = ui.dailyState.clueDaily.cluesShown || 1;
+      ui.clueAnswered = ui.dailyState.clueDaily.answered ?? null;
+    }
+    if (ui.chronoPos === 0 && ui.dailyState.chronoDaily?.order) {
+      ui.chronoOrder = ui.dailyState.chronoDaily.order;
+      ui.chronoChecked = !!ui.dailyState.chronoDaily.checked;
+    }
+
+    ui.activeDay = today;
+    return !isSameDay;
+  }
 
   function ensureWC() {
     const st = S.getState();
@@ -1120,7 +1891,12 @@
      TAB 2: PLAYABLE GEO-DETECTIVE GAME
      ------------------------------------------------------- */
   function renderGeoTab(host, wc) {
-    const c = GEO_CASES[ui.geoIndex % GEO_CASES.length];
+    syncDailyMiniGames();
+    const deck = ui.dailyDecks.geo;
+    const isDaily = ui.geoPos === 0;
+    const caseIdx = deck[ui.geoPos % deck.length];
+    const c = GEO_CASES[caseIdx];
+    const shuffledChoices = seededShuffle(c.choices, daySeed(131) + caseIdx * 7919);
     const solved = ui.geoAnswered !== null;
     const isRight = ui.geoAnswered === c.answer;
     const potentialPts = ui.geoCluesShown === 1 ? 30 : ui.geoCluesShown === 2 ? 20 : 10;
@@ -1130,7 +1906,11 @@
         <div class="card" style="border-color:var(--body);">
           <div class="card-header" style="flex-wrap:wrap;">
             <div>
-              <span class="pill pill-body">🌍 Case #${(ui.geoIndex % GEO_CASES.length) + 1} of ${GEO_CASES.length}</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <span class="pill pill-body">${isDaily ? `📅 Today’s Geo-Detective` : `🎲 Bonus Case #${ui.geoPos} of ${GEO_CASES.length - 1}`}</span>
+                ${isDaily && ui.dailyState?.solved?.geo ? '<span class="pill pill-craft">✓ Daily Done</span>' : ''}
+                ${!isDaily ? '<button type="button" class="btn btn-ghost btn-xs" id="btn-geo-back-daily">↩ Today’s Daily</button>' : ''}
+              </div>
               <h2 class="card-title" style="margin-top:6px;">Where in the World Are You?</h2>
             </div>
             <div style="display:flex;gap:8px;align-items:center;">
@@ -1153,7 +1933,7 @@
           ` : ''}
 
           <div class="grid-2" style="gap:10px;">
-            ${c.choices.map((ch) => {
+            ${shuffledChoices.map((ch) => {
               let cls = 'trivia-choice';
               if (solved) {
                 if (ch === c.answer) cls += ' is-correct';
@@ -1169,7 +1949,10 @@
                 ${isRight ? `🎯 Nailed it! (+${potentialPts} pts)` : `Almost! It was ${esc(c.answer)}`}
               </div>
               <p class="item-note" style="color:var(--text);margin-top:6px;">${esc(c.reveal)}</p>
-              <button class="btn btn-primary btn-sm" id="btn-next-geo" style="margin-top:10px;">Next Mystery Location →</button>
+              <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap;">
+                <button class="btn btn-primary btn-sm" id="btn-next-geo">${isDaily ? '🎲 Play Bonus Location →' : 'Next Bonus Location →'}</button>
+                <span class="text-muted" style="font-size:12px;">Next daily location: <span data-daily-countdown>${esc(formatMiniResetCountdown())}</span></span>
+              </div>
             </div>
           ` : ''}
         </div>
@@ -1198,8 +1981,27 @@
       </section>
     `;
 
+    const backDaily = host.querySelector('#btn-geo-back-daily');
+    if (backDaily) {
+      backDaily.addEventListener('click', () => {
+        ui.geoPos = 0;
+        ui.geoCluesShown = ui.dailyState?.geoDaily?.cluesShown || 1;
+        ui.geoAnswered = ui.dailyState?.geoDaily?.answered ?? null;
+        renderGeoTab(host, wc);
+      });
+    }
+
     const moreBtn = host.querySelector('#btn-more-clue');
-    if (moreBtn) moreBtn.addEventListener('click', () => { ui.geoCluesShown = Math.min(3, ui.geoCluesShown + 1); renderGeoTab(host, wc); });
+    if (moreBtn) {
+      moreBtn.addEventListener('click', () => {
+        ui.geoCluesShown = Math.min(3, ui.geoCluesShown + 1);
+        if (isDaily && ui.dailyState) {
+          ui.dailyState.geoDaily.cluesShown = ui.geoCluesShown;
+          saveDailyMiniState();
+        }
+        renderGeoTab(host, wc);
+      });
+    }
 
     host.querySelectorAll('[data-geo-guess]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -1207,6 +2009,11 @@
         const guess = b.dataset.geoGuess;
         ui.geoAnswered = guess;
         const ok = guess === c.answer;
+        if (isDaily && ui.dailyState) {
+          ui.dailyState.geoDaily = { cluesShown: ui.geoCluesShown, answered: guess };
+          ui.dailyState.solved.geo = true;
+          saveDailyMiniState();
+        }
         S.mutate(() => {
           const w = ensureWC();
           if (ok) { w.geoScore = (w.geoScore || 0) + potentialPts; w.geoStreak = (w.geoStreak || 0) + 1; }
@@ -1218,7 +2025,8 @@
     const nextBtn = host.querySelector('#btn-next-geo');
     if (nextBtn) {
       nextBtn.addEventListener('click', () => {
-        ui.geoIndex = (ui.geoIndex + 1) % GEO_CASES.length;
+        ui.geoPos = ui.geoPos + 1;
+        if (ui.geoPos >= deck.length) ui.geoPos = 1;
         ui.geoCluesShown = 1;
         ui.geoAnswered = null;
         renderGeoTab(host, wc);
@@ -1489,10 +2297,9 @@
     else renderTimelineTab(host, wc);
   }
 
-  function initChronoOrder(roundIdx) {
+  function initChronoOrder(roundIdx, isDaily = false) {
     const items = CHRONO_ROUNDS[roundIdx % CHRONO_ROUNDS.length].items.map((x, idx) => Object.assign({ origIdx: idx }, x));
-    // Deterministic-feeling shuffle that guarantees it's not already sorted
-    const arr = items.slice().sort(() => Math.random() - 0.5);
+    const arr = seededShuffle(items, isDaily ? (daySeed(173) + roundIdx * 31) : Math.floor(Math.random() * 1e9));
     if (arr.every((it, i) => it.origIdx === i)) {
       const tmp = arr[0]; arr[0] = arr[arr.length - 1]; arr[arr.length - 1] = tmp;
     }
@@ -1502,21 +2309,29 @@
   }
 
   function renderChronoGame(host, wc) {
-    const round = CHRONO_ROUNDS[ui.chronoIdx % CHRONO_ROUNDS.length];
-    if (!ui.chronoOrder) initChronoOrder(ui.chronoIdx);
+    syncDailyMiniGames();
+    const deck = ui.dailyDecks.chrono;
+    const isDaily = ui.chronoPos === 0;
+    const roundIdx = deck[ui.chronoPos % deck.length];
+    const round = CHRONO_ROUNDS[roundIdx];
+    if (!ui.chronoOrder) initChronoOrder(roundIdx, isDaily);
     const list = ui.chronoOrder;
     const correctCount = list.filter((it, idx) => it.origIdx === idx).length;
+    const fmtYear = (y) => y < 0 ? `${Math.abs(y)} BCE` : String(y);
 
     host.innerHTML = `
       <section class="card" style="border-color:var(--craft);">
         <div class="card-header" style="flex-wrap:wrap;">
           <div>
-            <span class="pill pill-craft">📅 Chronology Shuffle · ${esc(round.theme)}</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <span class="pill pill-craft">${isDaily ? `📅 Today’s Timeline · ${esc(round.theme)}` : `🎲 Bonus #${ui.chronoPos} · ${esc(round.theme)}`}</span>
+              ${isDaily && ui.dailyState?.solved?.chrono ? '<span class="pill pill-body">✓ Daily Done</span>' : ''}
+              ${!isDaily ? '<button type="button" class="btn btn-ghost btn-xs" id="btn-chrono-back-daily">↩ Today’s Daily</button>' : ''}
+            </div>
             <h2 class="card-title" style="margin-top:6px;">Order Earliest → Latest</h2>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
             <span class="pill pill-mind">Mini-Game Score: ${wc.geoScore || 0}</span>
-            <span class="text-muted" style="font-size:12px;">Round ${(ui.chronoIdx % CHRONO_ROUNDS.length) + 1}/${CHRONO_ROUNDS.length}</span>
           </div>
         </div>
         <p class="text-muted" style="font-size:13px;margin:0 0 12px;">Click any two cards to swap them (or use ↑ / ↓), putting the <strong>oldest event on top</strong> and the <strong>newest on bottom</strong>.</p>
@@ -1530,7 +2345,7 @@
                 <span class="pill ${isRight ? 'pill-body' : isWrong ? 'pill-culture' : 'pill-craft'}">#${idx + 1}</span>
                 <div style="flex:1;font-weight:700;font-size:14px;">${esc(it.label)}</div>
                 ${ui.chronoChecked
-                  ? `<span class="pill pill-wealth">${it.year}</span>`
+                  ? `<span class="pill pill-wealth">${fmtYear(it.year)}</span>`
                   : `<div style="display:flex;gap:4px;">
                       <button type="button" class="btn btn-ghost btn-xs" data-chrono-up="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
                       <button type="button" class="btn btn-ghost btn-xs" data-chrono-down="${idx}" ${idx === list.length - 1 ? 'disabled' : ''}>↓</button>
@@ -1544,16 +2359,34 @@
             ? `<div style="font-weight:700;color:${correctCount === 4 ? 'var(--body)' : 'var(--craft)'};">
                 ${correctCount === 4 ? '🎯 Perfect timeline! (+25 pts)' : `Got ${correctCount}/4 in the right spot (+${correctCount * 5} pts)`}
                </div>
-               <button class="btn btn-primary btn-sm" id="btn-chrono-next">Next Timeline Round →</button>`
+               <button class="btn btn-primary btn-sm" id="btn-chrono-next">${isDaily ? '🎲 Play Bonus Timeline →' : 'Next Bonus Timeline →'}</button>`
             : `<span class="text-muted" style="font-size:12px;">Tip: Click two rows to swap them quickly!</span>
                <button class="btn btn-primary btn-sm" id="btn-chrono-check">✓ Check Order</button>`}
         </div>
       </section>
     `;
 
+    const backDaily = host.querySelector('#btn-chrono-back-daily');
+    if (backDaily) {
+      backDaily.addEventListener('click', () => {
+        ui.chronoPos = 0;
+        if (ui.dailyState?.chronoDaily?.order) {
+          ui.chronoOrder = ui.dailyState.chronoDaily.order;
+          ui.chronoChecked = !!ui.dailyState.chronoDaily.checked;
+        } else {
+          initChronoOrder(deck[0], true);
+        }
+        renderChronoGame(host, wc);
+      });
+    }
+
     const swap = (a, b) => {
       const t = ui.chronoOrder[a]; ui.chronoOrder[a] = ui.chronoOrder[b]; ui.chronoOrder[b] = t;
       ui.chronoSel = -1;
+      if (isDaily && ui.dailyState) {
+        ui.dailyState.chronoDaily = { checked: ui.chronoChecked, order: ui.chronoOrder };
+        saveDailyMiniState();
+      }
       renderChronoGame(host, wc);
     };
     host.querySelectorAll('[data-chrono-up]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const i = Number(b.dataset.chronoUp); if (i > 0) swap(i, i - 1); }));
@@ -1572,24 +2405,36 @@
     if (checkBtn) {
       checkBtn.addEventListener('click', () => {
         ui.chronoChecked = true;
+        if (isDaily && ui.dailyState) {
+          ui.dailyState.chronoDaily = { checked: true, order: ui.chronoOrder };
+          ui.dailyState.solved.chrono = true;
+          saveDailyMiniState();
+        }
         const hits = ui.chronoOrder.filter((it, idx) => it.origIdx === idx).length;
         const pts = hits === 4 ? 25 : hits * 5;
         if (pts > 0) S.mutate(() => { ensureWC().geoScore = (ensureWC().geoScore || 0) + pts; });
+        else if (isDaily && host.parentElement) renderMiniGamesHub(host.parentElement);
         else renderChronoGame(host, wc);
       });
     }
     const nextBtn = host.querySelector('#btn-chrono-next');
     if (nextBtn) {
       nextBtn.addEventListener('click', () => {
-        ui.chronoIdx = (ui.chronoIdx + 1) % CHRONO_ROUNDS.length;
-        initChronoOrder(ui.chronoIdx);
+        ui.chronoPos = ui.chronoPos + 1;
+        if (ui.chronoPos >= deck.length) ui.chronoPos = 1;
+        initChronoOrder(deck[ui.chronoPos], false);
         renderChronoGame(host, wc);
       });
     }
   }
 
   function renderThreeClueGame(host, wc) {
-    const r = THREE_CLUE_ROUNDS[ui.clueIdx % THREE_CLUE_ROUNDS.length];
+    syncDailyMiniGames();
+    const deck = ui.dailyDecks.clues;
+    const isDaily = ui.cluePos === 0;
+    const roundIdx = deck[ui.cluePos % deck.length];
+    const r = THREE_CLUE_ROUNDS[roundIdx];
+    const shuffledChoices = seededShuffle(r.choices, daySeed(211) + roundIdx * 6151);
     const solved = ui.clueAnswered !== null;
     const isRight = ui.clueAnswered === r.answer;
     const pts = ui.clueShown === 1 ? 30 : ui.clueShown === 2 ? 20 : 10;
@@ -1598,12 +2443,15 @@
       <section class="card" style="border-color:var(--culture);">
         <div class="card-header" style="flex-wrap:wrap;">
           <div>
-            <span class="pill pill-culture">🎭 3-Clue Guess · ${esc(r.category)}</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <span class="pill pill-culture">${isDaily ? `📅 Today’s 3-Clue Guess · ${esc(r.category)}` : `🎲 Bonus #${ui.cluePos} · ${esc(r.category)}`}</span>
+              ${isDaily && ui.dailyState?.solved?.clues ? '<span class="pill pill-body">✓ Daily Done</span>' : ''}
+              ${!isDaily ? '<button type="button" class="btn btn-ghost btn-xs" id="btn-3c-back-daily">↩ Today’s Daily</button>' : ''}
+            </div>
             <h2 class="card-title" style="margin-top:6px;">Who or What Is It?</h2>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
             <span class="pill pill-craft">Score: ${wc.geoScore || 0}</span>
-            <span class="text-muted" style="font-size:12px;">#${(ui.clueIdx % THREE_CLUE_ROUNDS.length) + 1}/${THREE_CLUE_ROUNDS.length}</span>
           </div>
         </div>
         <div class="stack" style="gap:9px;margin-bottom:14px;">
@@ -1616,7 +2464,7 @@
         </div>
         ${!solved && ui.clueShown < 3 ? `<button class="btn btn-sm" id="btn-3c-more" style="margin-bottom:14px;">🔎 Reveal Clue ${ui.clueShown + 1} (${ui.clueShown === 1 ? 20 : 10} pts instead of ${pts})</button>` : ''}
         <div class="grid-2" style="gap:10px;">
-          ${r.choices.map((ch) => {
+          ${shuffledChoices.map((ch) => {
             let cls = 'trivia-choice';
             if (solved) {
               if (ch === r.answer) cls += ' is-correct';
@@ -1631,40 +2479,83 @@
               ${isRight ? `🎯 Nailed it! (+${pts} pts)` : `Close! It was ${esc(r.answer)}`}
             </div>
             <p class="item-note" style="color:var(--text);margin-top:6px;">${esc(r.reveal)}</p>
-            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-              <button class="btn btn-primary btn-sm" id="btn-3c-next">Next Mystery →</button>
+            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
+              <button class="btn btn-primary btn-sm" id="btn-3c-next">${isDaily ? '🎲 Play Bonus Mystery →' : 'Next Bonus Mystery →'}</button>
               <button class="btn btn-xs" id="btn-3c-search">🔍 Look Up "${esc(r.answer)}"</button>
+              <span class="text-muted" style="font-size:12px;">Next daily: <span data-daily-countdown>${esc(formatMiniResetCountdown())}</span></span>
             </div>
           </div>
         ` : ''}
       </section>
     `;
 
+    const backDaily = host.querySelector('#btn-3c-back-daily');
+    if (backDaily) {
+      backDaily.addEventListener('click', () => {
+        ui.cluePos = 0;
+        ui.clueShown = ui.dailyState?.clueDaily?.cluesShown || 1;
+        ui.clueAnswered = ui.dailyState?.clueDaily?.answered ?? null;
+        renderThreeClueGame(host, wc);
+      });
+    }
+
     const more = host.querySelector('#btn-3c-more');
-    if (more) more.addEventListener('click', () => { ui.clueShown = Math.min(3, ui.clueShown + 1); renderThreeClueGame(host, wc); });
+    if (more) {
+      more.addEventListener('click', () => {
+        ui.clueShown = Math.min(3, ui.clueShown + 1);
+        if (isDaily && ui.dailyState) {
+          ui.dailyState.clueDaily.cluesShown = ui.clueShown;
+          saveDailyMiniState();
+        }
+        renderThreeClueGame(host, wc);
+      });
+    }
     host.querySelectorAll('[data-3c-guess]').forEach((b) => {
       b.addEventListener('click', () => {
         if (ui.clueAnswered !== null) return;
         ui.clueAnswered = b.dataset['3cGuess'];
         const ok = ui.clueAnswered === r.answer;
+        if (isDaily && ui.dailyState) {
+          ui.dailyState.clueDaily = { cluesShown: ui.clueShown, answered: ui.clueAnswered };
+          ui.dailyState.solved.clues = true;
+          saveDailyMiniState();
+        }
         if (ok) S.mutate(() => { ensureWC().geoScore = (ensureWC().geoScore || 0) + pts; });
+        else if (isDaily && host.parentElement) renderMiniGamesHub(host.parentElement);
         else renderThreeClueGame(host, wc);
       });
     });
     const next = host.querySelector('#btn-3c-next');
-    if (next) next.addEventListener('click', () => { ui.clueIdx = (ui.clueIdx + 1) % THREE_CLUE_ROUNDS.length; ui.clueShown = 1; ui.clueAnswered = null; renderThreeClueGame(host, wc); });
+    if (next) {
+      next.addEventListener('click', () => {
+        ui.cluePos = ui.cluePos + 1;
+        if (ui.cluePos >= deck.length) ui.cluePos = 1;
+        ui.clueShown = 1;
+        ui.clueAnswered = null;
+        renderThreeClueGame(host, wc);
+      });
+    }
     const srch = host.querySelector('#btn-3c-search');
     if (srch) srch.addEventListener('click', () => { window.AtelierUI.navigate('search'); window.AtelierSearchView?.runSearch(r.answer); });
   }
 
   function renderMiniGamesHub(container) {
+    syncDailyMiniGames();
     const wc = ensureWC();
+    const sol = ui.dailyState?.solved || {};
+    const solvedTodayCount = ['geo', 'chrono', 'clues', 'scoundrel'].filter((k) => sol[k]).length;
+
     container.innerHTML = `
-      <div class="filter-bar" style="margin-bottom:4px;">
-        <button class="filter-chip ${ui.miniTab === 'scoundrel' ? 'active' : ''}" data-mini-tab="scoundrel">🃏 Scoundrel (52-Card)</button>
-        <button class="filter-chip ${ui.miniTab === 'geo' ? 'active' : ''}" data-mini-tab="geo">🌍 Geo-Detective</button>
-        <button class="filter-chip ${ui.miniTab === 'chrono' ? 'active' : ''}" data-mini-tab="chrono">📅 Chronology Shuffle</button>
-        <button class="filter-chip ${ui.miniTab === 'clues' ? 'active' : ''}" data-mini-tab="clues">🎭 3-Clue Guess</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+        <div class="filter-bar">
+          <button class="filter-chip ${ui.miniTab === 'geo' ? 'active' : ''}" data-mini-tab="geo">🌍 Geo-Detective${sol.geo ? ' ✓' : ''}</button>
+          <button class="filter-chip ${ui.miniTab === 'clues' ? 'active' : ''}" data-mini-tab="clues">🎭 3-Clue Guess${sol.clues ? ' ✓' : ''}</button>
+          <button class="filter-chip ${ui.miniTab === 'chrono' ? 'active' : ''}" data-mini-tab="chrono">📅 Chronology${sol.chrono ? ' ✓' : ''}</button>
+          <button class="filter-chip ${ui.miniTab === 'scoundrel' ? 'active' : ''}" data-mini-tab="scoundrel">🃏 Scoundrel${sol.scoundrel ? ' ✓' : ''}</button>
+        </div>
+        <div class="text-muted" style="font-size:12px;">
+          Daily puzzles (${solvedTodayCount}/4) · <span data-daily-countdown>${esc(formatMiniResetCountdown())}</span>
+        </div>
       </div>
       <div id="mini-game-host"></div>
     `;
@@ -1693,6 +2584,7 @@
     renderWorldHub,
     renderMiniGamesHub,
     renderSingleTab,
+    syncDailyMiniGames,
     getTab: () => ui.tab,
     setTab: (t) => { ui.tab = t; },
     setMiniTab: (m) => { ui.miniTab = m; },
