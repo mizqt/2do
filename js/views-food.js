@@ -476,6 +476,7 @@
   window.AtelierFoodView = {
     renderFoodWidget,
     getRandomFoodIdea,
+    getAllFoods: () => ALL_CURATED_FOODS,
     syncDailyFood
   };
 })();

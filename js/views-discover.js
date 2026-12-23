@@ -3323,6 +3323,7 @@
     getRandomVibeCombo,
     applyPersonalTasteToPicks,
     checkDailyRollover,
+    getCatalogs: () => ({ music: MUSIC_RECS, movies: MOVIE_RECS, history: HISTORY_ARTICLES }),
     setNewsSubTab: (t) => { feedState.newsSubTab = t; }
   };
 })();

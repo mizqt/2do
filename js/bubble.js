@@ -1,14 +1,15 @@
 /* =========================================================
-   My Atelier — Deep Discussion Bubble (v3 — Direct Q&A + True Continuation)
-   - Zero-key Grounded Research & Multi-Turn Discussion Engine:
-     1. Full-article plain-text paragraph Q&A (answers specific questions
-        like "why did Fletcher throw a chair?" or "what happened at the end?")
-     2. Persistent multi-turn memory (`disc.meta`) with unseen-section tracking
-        so "lanjut / more / continue" & follow-up chips always move forward
-     3. Real interactive continuations for Brainstorming, Food, TTRPG Co-GM,
-        News/TL;DR, Sports Matchups, Comparisons (X vs Y), and Simpler/ELI5
-     4. Strict Wikipedia relevance gate + two-pass noun search + live web search
-   - Optional Full Gemini AI Chat (`gemini-3.8-flash`) with your own free key
+   My Atelier — Deep Discussion Bubble (v4 — Zero Dead-End Walls)
+   Automatic 3-Tier Engine:
+   1. Optional Free Cloud AI Key in ⚙️ (Gemini 3.8 Flash · Groq Llama 3.3 · OpenRouter Free)
+   2. Zero-Key Chrome Built-in On-Device AI (`window.LanguageModel`) when available
+   3. Smart Built-In Q&A & Discussion Engine:
+      - Accent-free + stem-aware full-article Wikipedia Q&A ("why is the sky blue",
+        "why do people procrastinate", "deja vu", "ending of Whiplash", "offside")
+      - Decision Helper ("Should I X or Y?" / "Mending X atau Y?")
+      - Live In-App Recommender (searches all 80 music, 46 movies/series, 54 foods!)
+      - Multi-turn continuations (Brainstorm, Food, TTRPG Co-GM, Comparisons, ELI5, Lanjut)
+      - Thoughtful multi-angle discussion on subjective/open-ended questions (zero error walls!)
    ========================================================= */
 
 (function () {
@@ -16,18 +17,32 @@
   const esc = S.escapeHTML;
 
   const STARTER_PROMPTS = [
-    'Let’s discuss the themes & ending of Whiplash',
-    'Explain why the Bronze Age Collapse happened',
-    'Help me brainstorm a short story idea',
-    'Bahas sejarah Majapahit & jalur rempah Nusantara dong'
+    'What happened at the ending of Whiplash?',
+    'Why do people procrastinate?',
+    'Should I learn guitar or piano?',
+    'Rekomendasi film sci-fi atau misteri dong'
   ];
 
-  const GEMINI_MODELS = [
-    'gemini-3.8-flash',
-    'gemini-3.7-flash',
-    'gemini-3.6-flash',
-    'gemini-2.5-flash'
-  ];
+  const AI_PROVIDERS = {
+    gemini: {
+      label: 'Google Gemini (Free Key)',
+      keyUrl: 'https://aistudio.google.com/apikey',
+      placeholder: 'AIza...',
+      models: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-2.5-flash']
+    },
+    groq: {
+      label: 'Groq (Free & Instant Llama 3.3)',
+      keyUrl: 'https://console.groq.com/keys',
+      placeholder: 'gsk_...',
+      models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'qwen-qwq-32b']
+    },
+    openrouter: {
+      label: 'OpenRouter (Free Models)',
+      keyUrl: 'https://openrouter.ai/keys',
+      placeholder: 'sk-or-...',
+      models: ['meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-3-27b-it:free', 'deepseek/deepseek-r1:free']
+    }
+  };
 
   const ui = {
     open: false,
@@ -35,14 +50,35 @@
     showSettings: false,
     sending: false,
     replyLang: 'auto', // 'auto' | 'en' | 'id'
-    articleCache: {}   // "host::title" -> { title, desc, url, chunks: [{section, text}], sections: [] }
+    articleCache: {},  // "host::title" -> parsed full article
+    localAiReady: false,
+    localAiSession: null
   };
+
+  // Silently detect Chrome's built-in zero-key on-device AI (`window.LanguageModel`)
+  (async function detectBuiltInBrowserAI() {
+    try {
+      if (typeof window.LanguageModel?.availability === 'function') {
+        const avail = await window.LanguageModel.availability();
+        if (avail === 'available' || avail === 'readily') {
+          ui.localAiReady = true;
+        }
+      }
+    } catch {}
+  })();
+
+  function normalizeText(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  }
 
   function isIndonesianText(str) {
     if (ui.replyLang === 'id') return true;
     if (ui.replyLang === 'en') return false;
-    const low = ` ${String(str || '').toLowerCase()} `;
-    const idWords = /\b(apa|siapa|kenapa|mengapa|bagaimana|gimana|jelasin|jelaskan|bahas|cerita|ceritain|sejarah|berita|dong|yuk|tolong|kasih|bikin|rekomendasi|makanan|yang|dan|atau|dengan|untuk|dari|tentang|menurutmu|menurutku|aku|saya|kamu|bisa|tidak|gak|nggak|ga|banget|hari ini|halo|hai|makasih|terima kasih|terus|lanjut|lagi|simpel|sederhana|singkat|pemeran|sutradara|alur|beda|bedanya|bandingkan|pengen|pedas|hangat|berkuah|misteri|tokoh|karakter|akhir|menang)\b/i;
+    const low = ` ${normalizeText(str)} `;
+    const idWords = /\b(apa|siapa|kenapa|mengapa|bagaimana|gimana|jelasin|jelaskan|bahas|cerita|ceritain|sejarah|berita|dong|yuk|tolong|kasih|bikin|rekomendasi|makanan|yang|dan|atau|dengan|untuk|dari|tentang|menurutmu|menurutku|aku|saya|kamu|bisa|tidak|gak|nggak|ga|banget|hari ini|halo|hai|makasih|terima kasih|terus|lanjut|lagi|simpel|sederhana|singkat|pemeran|sutradara|alur|beda|bedanya|bandingkan|pengen|pedas|hangat|berkuah|misteri|tokoh|karakter|akhir|menang|mending|bagusan|cara|biar|bosen|bosan|bingung|lagu|film)\b/i;
     return idWords.test(low);
   }
 
@@ -53,7 +89,7 @@
       lastSummaryUrl: null,
       shownSections: [],
       shownParas: [],
-      contextKind: null, // 'wiki' | 'article' | 'sports' | 'food' | 'brainstorm' | 'ttrpg'
+      contextKind: null, // 'wiki' | 'article' | 'sports' | 'food' | 'brainstorm' | 'ttrpg' | 'decision' | 'recs' | 'open'
       contextData: null
     };
   }
@@ -65,20 +101,23 @@
         messages: [
           {
             role: 'assistant',
-            text: 'Hey! I’m your Atelier Discussion Bubble. Ask any specific question about a movie, history event, news story, sport, game, or story idea — and keep asking follow-ups to dig deeper (EN / ID).',
+            text: 'Hey! Ask me anything — a movie, history event, everyday why/how question, decision ("A or B"), recommendation, news story, or creative idea. Works in English & Bahasa Indonesia!',
             followups: STARTER_PROMPTS
           }
         ],
+        provider: 'gemini',
         apiKey: '',
         model: 'gemini-3.8-flash',
         meta: defaultMeta()
       };
     }
+    if (!st.discussion.provider || !AI_PROVIDERS[st.discussion.provider]) st.discussion.provider = 'gemini';
     if (!st.discussion.meta) st.discussion.meta = defaultMeta();
     if (!Array.isArray(st.discussion.meta.shownSections)) st.discussion.meta.shownSections = [];
     if (!Array.isArray(st.discussion.meta.shownParas)) st.discussion.meta.shownParas = [];
-    if (!st.discussion.model || st.discussion.model === 'gemini-3.5-flash' || st.discussion.model === 'gemini-2.5-pro') {
-      st.discussion.model = 'gemini-3.8-flash';
+    const validModels = AI_PROVIDERS[st.discussion.provider].models;
+    if (!st.discussion.model || !validModels.includes(st.discussion.model)) {
+      st.discussion.model = validModels[0];
     }
     return st.discussion;
   }
@@ -117,68 +156,115 @@
       .filter((s) => s.length > 18);
   }
 
+  function buildSystemInstruction() {
+    const tasteCtx = window.AtelierTaste ? window.AtelierTaste.getTasteSummaryText() : '';
+    const langHint = ui.replyLang === 'id'
+      ? 'Reply in natural, warm, conversational Bahasa Indonesia.'
+      : ui.replyLang === 'en'
+      ? 'Reply in natural, warm English.'
+      : 'Match whichever language the user writes in (natural conversational Bahasa Indonesia if they write in Indonesian; warm English if they write in English).';
+    return `You are a sharp, warm, direct discussion partner inside My Atelier. ${langHint} Always answer the user's exact question directly first, keep continuity with earlier turns in the conversation, unpack clear angles without fluff, and end with 1 engaging follow-up question.`
+      + (tasteCtx ? `\n\nUser's Taste Profile:\n${tasteCtx}` : '');
+  }
+
   /* -------------------------------------------------------
-     MODE A: Optional Full Gemini API (when user adds a key)
+     TIER 1: Optional Cloud AI (Gemini / Groq / OpenRouter)
      ------------------------------------------------------- */
-  async function askGeminiAPI(messages, apiKey, model) {
-    const chosenModel = (model || 'gemini-3.8-flash').trim();
-    const callModel = async (mName) => {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mName)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
-      const contents = messages
-        .filter((m) => m.role === 'user' || m.role === 'assistant')
-        .slice(-16)
-        .map((m) => ({
-          role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: m.rawPrompt || m.text }]
-        }));
+  async function askCloudAI(messages, provider, apiKey, model) {
+    const sysText = buildSystemInstruction();
+    const history = messages.filter((m) => m.role === 'user' || m.role === 'assistant').slice(-16);
+    const useID = isIndonesianText(history[history.length - 1]?.text || '');
 
-      const tasteCtx = window.AtelierTaste ? window.AtelierTaste.getTasteSummaryText() : '';
-      const langHint = ui.replyLang === 'id'
-        ? 'Reply in natural, warm, conversational Bahasa Indonesia.'
-        : ui.replyLang === 'en'
-        ? 'Reply in natural, warm English.'
-        : 'The user speaks both English and Bahasa Indonesia. Automatically match whichever language the user writes in.';
-
-      const payload = {
-        systemInstruction: {
-          parts: [{
-            text: `You are a sharp, warm, direct discussion partner inside a personal studio app called My Atelier. ${langHint} Always answer the user's exact question directly first, keep continuity with earlier turns in the chat, then unpack context, craft, or counterpoints clearly and end with 1 crisp follow-up angle.`
-              + (tasteCtx ? `\n\nUser's learned Taste Profile:\n${tasteCtx}` : '')
-          }]
-        },
-        contents
+    if (provider === 'groq' || provider === 'openrouter') {
+      const endpoint = provider === 'groq'
+        ? 'https://api.groq.com/openai/v1/chat/completions'
+        : 'https://openrouter.ai/api/v1/chat/completions';
+      const headers = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey.trim()}`
       };
+      if (provider === 'openrouter') headers['X-Title'] = 'My Atelier';
+      const payload = {
+        model: (model || AI_PROVIDERS[provider].models[0]).trim(),
+        messages: [
+          { role: 'system', content: sysText },
+          ...history.map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.rawPrompt || m.text }))
+        ]
+      };
+      const data = await fetchJSON(endpoint, { method: 'POST', headers, body: JSON.stringify(payload) }, 22000);
+      const text = data?.choices?.[0]?.message?.content?.trim() || 'Empty reply—try asking again!';
+      return {
+        text,
+        followups: useID
+          ? ['Jelasin lebih dalam bagian paling pentingnya', 'Kasih sudut pandang berbeda', 'Jelasin lebih singkat & simpel']
+          : ['Go deeper on the key point', 'Play devil’s advocate on this', 'Explain that more simply']
+      };
+    }
 
+    // Default: Google Gemini API (`gemini-3.8-flash` with fallback to `gemini-2.5-flash`)
+    const chosenModel = (model || 'gemini-3.8-flash').trim();
+    const callGemini = async (mName) => {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mName)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+      const contents = history.map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.rawPrompt || m.text }]
+      }));
       return fetchJSON(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      }, 20000);
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: sysText }] }, contents })
+      }, 22000);
     };
 
     let data;
     try {
-      data = await callModel(chosenModel);
+      data = await callGemini(chosenModel);
     } catch (err) {
       if (chosenModel !== 'gemini-2.5-flash' && /404|not found|deprecated|invalid/i.test(String(err.message || ''))) {
-        data = await callModel('gemini-2.5-flash');
+        data = await callGemini('gemini-2.5-flash');
       } else {
         throw err;
       }
     }
-
-    const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('\n') || 'I got an empty reply—try asking again!';
-    const useID = isIndonesianText(messages[messages.length - 1]?.text || '');
+    const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('\n') || 'Empty reply—try asking again!';
     return {
       text,
       followups: useID
-        ? ['Jelasin lebih dalam bagian paling pentingnya', 'Kasih sudut pandang berbeda / kontra', 'Jelasin lebih singkat & simpel']
-        : ['Go deeper on the most important part', 'Play devil’s advocate on this', 'Explain that more simply']
+        ? ['Jelasin lebih dalam bagian paling pentingnya', 'Kasih sudut pandang berbeda', 'Jelasin lebih singkat & simpel']
+        : ['Go deeper on the key point', 'Play devil’s advocate on this', 'Explain that more simply']
     };
   }
 
   /* -------------------------------------------------------
-     MODE B: Full-Article Q&A + Stateful Multi-Turn Companion
+     TIER 2: Zero-Key Chrome Built-In Local AI (`window.LanguageModel`)
+     ------------------------------------------------------- */
+  async function tryLocalBrowserAI(messages) {
+    if (!ui.localAiReady || typeof window.LanguageModel?.create !== 'function') return null;
+    try {
+      const recent = messages.filter((m) => m.role === 'user' || m.role === 'assistant').slice(-8);
+      if (!ui.localAiSession) {
+        ui.localAiSession = await window.LanguageModel.create({
+          initialPrompts: [{ role: 'system', content: buildSystemInstruction() }]
+        });
+      }
+      const lastUser = recent[recent.length - 1];
+      const replyText = await ui.localAiSession.prompt(lastUser.rawPrompt || lastUser.text);
+      if (!replyText || !replyText.trim()) return null;
+      const useID = isIndonesianText(lastUser.text);
+      return {
+        text: replyText.trim(),
+        followups: useID
+          ? ['Jelasin lebih dalam', 'Kasih sudut pandang berbeda', 'Jelasin lebih singkat & simpel']
+          : ['Go deeper on this', 'Play devil’s advocate', 'Explain that more simply']
+      };
+    } catch {
+      ui.localAiSession = null;
+      return null;
+    }
+  }
+
+  /* -------------------------------------------------------
+     TIER 3: Smart Built-In Q&A, Recommender, Decision & Discussion Engine
      ------------------------------------------------------- */
   const STOPWORDS = new Set([
     'a','an','the','is','are','was','were','be','been','being','do','does','did','have','has','had',
@@ -193,6 +279,7 @@
     'need','know','see','look','find','get','take','go','come','say','said','ask','question','answer',
     'news','story','article','summary','context','matters','angles','perspectives','plain','language',
     'crisp','bullet','tldr','break','down','key','background','work','works','working','happen','happened',
+    'people','person','someone','things','thing','way','ways','feel','feels','keep','keeps','stay','stop',
     'apa','siapa','kenapa','mengapa','bagaimana','gimana','kapan','dimana','mana','yang','dan','atau',
     'tapi','tetapi','karena','kalau','jika','bila','dengan','untuk','buat','dari','ke','di','pada',
     'tentang','soal','mengenai','bahas','jelasin','jelaskan','cerita','ceritain','ceritakan','kasih',
@@ -201,30 +288,36 @@
     'tidak','gak','nggak','ga','bukan','bisa','boleh','mau','ingin','perlu','harus','sudah','udah',
     'lagi','masih','baru','banget','sekali','sangat','lebih','paling','juga','sama','cuma','hanya',
     'terus','lalu','kemudian','jadi','menurut','menurutmu','menurutku','kira','sekarang','hari','berita',
-    'lanjut','lanjutin','teruskan','selanjutnya'
+    'lanjut','lanjutin','teruskan','selanjutnya','orang','berwarna','warna','cara','biar','supaya','agar',
+    'gampang','mudah','susah','sulit','cepat','lambat','sering','kadang','selalu','bosen','bosan','bingung'
   ]);
 
-  // Bilingual question-intent synonym expansion so EN & ID questions hit the exact right paragraph!
   const QA_SYNONYMS = [
     [/\b(ending|end|finale|akhir|tamat|closing|last scene)\b/i, ['final', 'ending', 'concludes', 'climax', 'last', 'festival', 'returns', 'finally']],
     [/\b(director|directed|sutradara|creator|created|pencipta|pembuat)\b/i, ['directed', 'director', 'written', 'created', 'filmmaker', 'founded', 'creator']],
     [/\b(cast|actor|actress|played|starring|stars|pemeran|aktor|aktris|main)\b/i, ['starring', 'stars', 'played', 'cast', 'portrayed', 'character']],
     [/\b(oscar|oscars|award|awards|won|win|menang|piala|penghargaan|juara)\b/i, ['won', 'award', 'awards', 'academy', 'oscar', 'nominated', 'champion', 'prize']],
-    [/\b(why|cause|caused|reason|kenapa|mengapa|penyebab|alasan|jatuh|runtuh|collapse|fall)\b/i, ['because', 'caused', 'cause', 'due to', 'led to', 'result', 'collapse', 'decline', 'reason']],
+    [/\b(why|cause|caused|reason|kenapa|mengapa|penyebab|alasan|jatuh|runtuh|collapse|fall)\b/i, ['because', 'caused', 'cause', 'due to', 'led to', 'result', 'collapse', 'decline', 'reason', 'scattering']],
     [/\b(when|year|date|kapan|tahun|berdiri|founded|released|rilis)\b/i, ['founded', 'released', 'established', 'began', 'century', 'born', 'premiered']],
-    [/\b(how|works|rule|rules|cara|aturan|taktik|tactics|strategy|strategi)\b/i, ['rules', 'tactics', 'strategy', 'method', 'system', 'formation', 'played', 'offside', 'works']],
+    [/\b(how|works|rule|rules|cara|aturan|taktik|tactics|strategy|strategi)\b/i, ['rules', 'tactics', 'strategy', 'method', 'system', 'formation', 'played', 'offside', 'mechanism', 'effect']],
     [/\b(theme|themes|meaning|symbol|tema|makna|pesan|filosofi)\b/i, ['theme', 'themes', 'explores', 'symbol', 'meaning', 'obsession', 'critique', 'message']],
-    [/\b(budget|box office|gross|money|biaya|pendapatan|laris)\b/i, ['budget', 'grossed', 'million', 'box office', 'revenue', 'cost']],
-    [/\b(die|died|death|killed|meninggal|mati|wafat|tewas)\b/i, ['died', 'death', 'killed', 'assassinated', 'executed', 'passed away']]
+    [/\b(procrastinat|tunda|menunda|males|malas)\b/i, ['procrastination', 'anxiety', 'avoidance', 'emotion', 'regulation', 'task', 'delay']],
+    [/\b(sky|langit|blue|biru)\b/i, ['rayleigh', 'scattering', 'wavelength', 'atmosphere', 'sunlight', 'blue']]
   ];
 
   function tokenizeKeywords(str) {
-    return String(str || '')
-      .toLowerCase()
+    return normalizeText(str)
       .replace(/['’]s\b/g, '')
-      .replace(/[^a-z0-9\u00c0-\u024f\s-]/g, ' ')
+      .replace(/[^a-z0-9\s-]/g, ' ')
       .split(/\s+/)
       .filter((w) => w.length >= 2 && !STOPWORDS.has(w));
+  }
+
+  function tokenMatchesText(tk, textNorm) {
+    if (textNorm.includes(tk)) return true;
+    // Stem match for longer words (e.g. "procrastinate" <-> "procrastination", "photographs" <-> "photography")
+    if (tk.length >= 6 && textNorm.includes(tk.slice(0, Math.min(8, tk.length - 2)))) return true;
+    return false;
   }
 
   function expandQuestionTokens(rawQ) {
@@ -239,41 +332,44 @@
   function extractCoreTopic(userMsg) {
     const quoted = userMsg.match(/[“"]([^”"]{3,120})[”"]/);
     if (quoted && quoted[1]) return quoted[1].trim();
-    let cleaned = String(userMsg || '')
-      .replace(/^(let['’]?s\s+discuss|discuss|tell me about|tell me more about|explain|what is|what are|what was|what were|what happened to|what happened in|what causes|who is|who was|who directed|who wrote|who won|who founded|who played|when did|when was|where is|where was|why did|why was|why do|why is|how does|how did|how do|how to|what do you think about|can we talk about|unpack|analyze|deep dive into|help me understand|give me a clear,?\s*practical guide and breakdown for:?|teach me|break down|bahas|jelasin|jelaskan|ceritain|ceritakan|apa itu|apa penyebab|apa arti|siapa itu|siapa sutradara|siapa pemeran|siapa pemenang|kapan|dimana|kenapa|mengapa|tolong bahas|tolong jelasin|gimana cara kerja|bagaimana cara kerja|gimana|bagaimana)\s+/i, '')
+    return String(userMsg || '')
+      .replace(/^(let['’]?s\s+discuss|discuss|tell me about|tell me more about|explain|what is|what are|what was|what were|what happened to|what happened in|what causes|who is|who was|who directed|who wrote|who won|who founded|who played|when did|when was|where is|where was|why did|why was|why do|why is|why are|how does|how did|how do|how to|what do you think about|can we talk about|unpack|analyze|deep dive into|help me understand|give me a clear,?\s*practical guide and breakdown for:?|teach me|break down|bahas|jelasin|jelaskan|ceritain|ceritakan|apa itu|apa penyebab|apa arti|siapa itu|siapa sutradara|siapa pemeran|siapa pemenang|kapan|dimana|kenapa|mengapa|tolong bahas|tolong jelasin|gimana cara kerja|bagaimana cara kerja|gimana|bagaimana)\s+/i, '')
       .replace(/\b(the\s+)?(themes?|symbolism|ending|plot|meaning|history|story|cast|director|origin|causes?|legacy|impact|rules?|tactics?|strategy)(\s*(?:&|and)\s*(?:themes?|ending|plot|meaning|history|cast|craft|symbolism|rules?|tactics?))*\s+of\b/gi, '')
       .replace(/\b(work in|works in|working in|happen|happened|founded|released|created|invented|fall|fell|collapse|collapsed|win|won|like a fun friend.*|break down.*|explain the.*|dong|ya|sih|nih|tentang|secara lengkap|dari berbagai sudut pandang)\b/gi, ' ')
       .replace(/[?!."“”'&]/g, ' ')
       .replace(/^(the|of|about|on|in|for|a|an|di|ke|dari|soal|tentang)\s+/i, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
-    return cleaned;
   }
 
-  function scoreWikiHit(hit, rawQuery, queryTokens, intentText = '') {
+  function scoreWikiHit(hit, rawQuery, queryTokens, intentText = '', rankIdx = 0) {
     if (!hit || !hit.title) return 0;
-    const titleLow = hit.title.toLowerCase();
-    const snipLow = stripHTML(hit.snippet || '').toLowerCase();
-    const qLow = rawQuery.toLowerCase().trim();
-    const intentLow = String(intentText || '').toLowerCase();
+    const titleNorm = normalizeText(hit.title);
+    const snipNorm = normalizeText(stripHTML(hit.snippet || ''));
+    const qNorm = normalizeText(rawQuery).trim();
+    const intentLow = normalizeText(intentText);
 
-    if (/\(disambiguation\)/i.test(titleLow) || /may refer to:|topics referred to by the same term/i.test(snipLow)) {
+    if (/\(disambiguation\)/i.test(titleNorm) || /may refer to:|topics referred to by the same term/i.test(snipNorm)) {
       return -50;
     }
 
     let score = 0;
-    if (titleLow === qLow) score = 96;
-    else if (qLow.length >= 4 && (titleLow.includes(qLow) || qLow.includes(titleLow))) score = 82;
+    if (titleNorm === qNorm) score = 96;
+    else if (qNorm.length >= 4 && (titleNorm.includes(qNorm) || qNorm.includes(titleNorm))) score = 82;
     else if (queryTokens.length) {
       let titleHits = 0;
       let snipHits = 0;
       queryTokens.forEach((tk) => {
-        if (titleLow.includes(tk)) titleHits += 1;
-        else if (snipLow.includes(tk)) snipHits += 1;
+        if (tokenMatchesText(tk, titleNorm)) titleHits += 1;
+        else if (tokenMatchesText(tk, snipNorm)) snipHits += 1;
       });
       const titleRatio = titleHits / queryTokens.length;
-      const totalRatio = (titleHits + snipHits * 0.65) / queryTokens.length;
-      score = Math.round(titleRatio * 65 + totalRatio * 35);
+      const bothRatio = (titleHits + snipHits) / queryTokens.length;
+      // Support both direct title hits AND strong Q&A snippet matches (e.g. "why is the sky blue" -> Diffuse sky radiation!)
+      score = Math.round(Math.max(
+        titleRatio * 68 + bothRatio * 32,
+        bothRatio * 74 + (rankIdx === 0 ? 10 : 0)
+      ));
     }
 
     const wantsFilm = /\b(film|movie|ending|plot|themes|director|cast|scene|cinema|series|show|anime|sutradara|pemeran|alur|oscar|fletcher)\b/i.test(intentLow);
@@ -281,26 +377,41 @@
     const wantsSport = /\b(football|soccer|club|fc|league|champions|nba|basketball|ufc|mma|fighter|f1|formula|matchup|tactics|offside|team)\b/i.test(intentLow);
 
     if (wantsFilm) {
-      if (/\(.*film.*\)|\(.*series.*\)|\(.*anime.*\)/i.test(titleLow) || /\b(directed by|is a \d{4}.*film|television series)\b/i.test(snipLow)) score += 22;
-      if (/\(soundtrack\)|\(song\)|\(album\)|\(medicine\)|\(injury\)/i.test(titleLow) || /neck injury|soundtrack album/i.test(snipLow)) score -= 24;
+      if (/\(.*film.*\)|\(.*series.*\)|\(.*anime.*\)/i.test(titleNorm) || /\b(directed by|is a \d{4}.*film|television series)\b/i.test(snipNorm)) score += 22;
+      if (/\(soundtrack\)|\(song\)|\(album\)|\(medicine\)|\(injury\)/i.test(titleNorm) || /neck injury|soundtrack album/i.test(snipNorm)) score -= 24;
     } else if (wantsMusic) {
-      if (/\(.*album.*\)|\(.*song.*\)|\(soundtrack\)|\(band\)/i.test(titleLow)) score += 18;
+      if (/\(.*album.*\)|\(.*song.*\)|\(soundtrack\)|\(band\)/i.test(titleNorm)) score += 18;
     } else if (wantsSport) {
-      if (/\b(f\.?c\.?|c\.?f\.?|a\.?f\.?c\.?|football|soccer|basketball|nba|mixed martial artist|racing driver|association football)\b/i.test(`${titleLow} ${snipLow}`)) score += 24;
-      if (/\b(comune|municipality|province|river|city in|town in)\b/i.test(snipLow)) score -= 35;
+      if (/\b(f\.?c\.?|c\.?f\.?|a\.?f\.?c\.?|football|soccer|basketball|nba|mixed martial artist|racing driver|association football)\b/i.test(`${titleNorm} ${snipNorm}`)) score += 24;
+      if (/\b(comune|municipality|province|river|city in|town in)\b/i.test(snipNorm)) score -= 35;
     }
 
-    if (/^list of /i.test(titleLow)) score -= 20;
-    if (score >= 45 && hit.wordcount) {
+    // Avoid matching a random studio/company/song/movie when the user asked a science/psychology "why/how/what causes" question!
+    if (/^(why|how|what causes|kenapa|mengapa|apa penyebab)\b/i.test(intentLow) && !wantsFilm && !wantsMusic && !wantsSport) {
+      if (/\b(studios?|records|entertainment|company|corp|corporation|inc|airlines|band|song|album|film|character|novel|author)\b/i.test(`${titleNorm} ${snipNorm.slice(0, 120)}`)) {
+        score -= 42;
+      }
+      // Prefer the broad root concept ("Procrastination") over a narrow subtype ("Bedtime procrastination") unless the subtype word was asked!
+      const titleWords = titleNorm.split(/\s+/).filter(Boolean);
+      const unmatchedTitleWords = titleWords.filter((tw) => tw.length >= 3 && !queryTokens.some((qt) => tokenMatchesText(qt, tw)));
+      if (titleWords.length === 1 && queryTokens.some((qt) => tokenMatchesText(qt, titleNorm))) score += 16;
+      else if (unmatchedTitleWords.length > 0 && titleWords.length <= 3) score -= unmatchedTitleWords.length * 6;
+    }
+
+    if (/^(list of|daftar)\s+/i.test(titleNorm)) score -= 50;
+    if (score >= 42 && hit.wordcount) {
       score += Math.min(12, Math.round(Math.log10(hit.wordcount + 1) * 3));
     }
     return score;
   }
 
-  async function searchVerifiedWiki(query, preferID = false, minScore = 46, intentText = '') {
+  async function searchVerifiedWiki(query, preferID = false, minScore = 48, intentText = '', rawForSearch = null) {
     const cleanQ = String(query || '').trim();
     const tokens = tokenizeKeywords(cleanQ);
     if (!cleanQ || !tokens.length) return null;
+    const searchStr = (rawForSearch && /^(why|how|what causes)\b/i.test(rawForSearch.trim()))
+      ? rawForSearch.replace(/[?!]/g, '').trim()
+      : cleanQ;
 
     const tryHost = async (host, qStr, qToks) => {
       const searchRes = await fetchJSON(
@@ -311,7 +422,7 @@
       const hits = searchRes?.query?.search || [];
       if (!hits.length) return null;
       const ranked = hits
-        .map((h) => ({ hit: h, score: scoreWikiHit(h, qStr, qToks, intentText) }))
+        .map((h, idx) => ({ hit: h, score: scoreWikiHit(h, cleanQ, qToks, intentText, idx) }))
         .sort((a, b) => b.score - a.score);
       if (ranked[0].score < minScore) return null;
       return { host, title: ranked[0].hit.title, score: ranked[0].score };
@@ -319,18 +430,17 @@
 
     try {
       if (preferID) {
-        const idHit = await tryHost('id.wikipedia.org', cleanQ, tokens);
+        const idHit = await tryHost('id.wikipedia.org', searchStr, tokens);
         if (idHit) return idHit;
       }
-      const enHit = await tryHost('en.wikipedia.org', cleanQ, tokens);
+      const enHit = await tryHost('en.wikipedia.org', searchStr, tokens);
       if (enHit) return enHit;
 
-      // Second pass for multi-word questions: extract top 2-3 longest/capitalized core nouns
-      if (tokens.length >= 3) {
-        const caps = (cleanQ.match(/\b[A-Z][a-zA-Z0-9]{2,}\b/g) || []).map((w) => w.toLowerCase());
-        const core = (caps.length >= 1 ? caps : tokens.slice().sort((a, b) => b.length - a.length)).slice(0, 3);
+      // Second pass: try the strongest 1-3 content nouns (helps long everyday why/how questions!)
+      if (tokens.length >= 2) {
+        const core = tokens.slice().sort((a, b) => b.length - a.length).slice(0, 2);
         const shortQ = Array.from(new Set(core)).join(' ');
-        if (shortQ && shortQ !== cleanQ.toLowerCase()) {
+        if (shortQ && shortQ !== normalizeText(cleanQ)) {
           const retry = await tryHost(preferID ? 'id.wikipedia.org' : 'en.wikipedia.org', shortQ, core);
           if (retry) return retry;
           if (preferID) return await tryHost('en.wikipedia.org', shortQ, core);
@@ -342,7 +452,6 @@
     }
   }
 
-  // Fetch & cache the ENTIRE plain-text Wikipedia article split into clean { section, text } chunks!
   async function loadFullWikiArticle(host, title) {
     const cacheKey = `${host}::${title}`;
     if (ui.articleCache[cacheKey]) return ui.articleCache[cacheKey];
@@ -367,10 +476,7 @@
       const b = line.trim();
       if (!b) return;
       const m = b.match(/^={2,}\s*(.+?)\s*={2,}$/);
-      if (m) {
-        curSection = m[1].trim();
-        return;
-      }
+      if (m) { curSection = m[1].trim(); return; }
       if (ignoredSections.test(curSection)) return;
       if (b.length >= 45) {
         chunks.push({ idx: chunks.length, section: curSection, text: b });
@@ -392,70 +498,62 @@
     return record;
   }
 
-  // Score every paragraph in the full article against the user's exact question!
   function findBestArticleAnswer(article, questionText, shownParas = [], shownSections = []) {
     if (!article || !article.chunks.length) return null;
-    const lowQ = String(questionText || '').toLowerCase();
+    const lowQ = normalizeText(questionText);
     const { base, expanded } = expandQuestionTokens(questionText);
     const wantsEnding = /\b(ending|end|finale|akhir|tamat|last scene)\b/i.test(lowQ);
     const shownParaSet = new Set(shownParas || []);
-    const shownSecSet = new Set((shownSections || []).map((s) => s.toLowerCase()));
+    const shownSecSet = new Set((shownSections || []).map((s) => normalizeText(s)));
 
-    // Check if the user explicitly named a section heading
-    const exactSec = article.sections.find((sec) => sec.length >= 4 && lowQ.includes(sec.toLowerCase()));
+    const exactSec = article.sections.find((sec) => sec.length >= 4 && lowQ.includes(normalizeText(sec)));
     if (exactSec) {
-      const secChunks = article.chunks.filter((c) => c.section.toLowerCase() === exactSec.toLowerCase());
+      const secChunks = article.chunks.filter((c) => normalizeText(c.section) === normalizeText(exactSec));
       const unseenSecChunks = secChunks.filter((c) => !shownParaSet.has(c.idx));
       const picked = (unseenSecChunks.length ? unseenSecChunks : secChunks).slice(0, 2);
       if (picked.length) return { section: exactSec, chunks: picked, score: 100 };
     }
 
-    // Check if user wants the ending of a film/book/story -> boost the LAST paragraph of Plot/Synopsis!
     const plotChunks = article.chunks.filter((c) => /plot|synopsis|story|alur|sinopsis/i.test(c.section));
     const lastPlotIdx = plotChunks.length ? plotChunks[plotChunks.length - 1].idx : -1;
 
     const scored = article.chunks.map((c) => {
-      const textLow = c.text.toLowerCase();
-      const secLow = c.section.toLowerCase();
+      const textNorm = normalizeText(c.text);
+      const secNorm = normalizeText(c.section);
       let score = 0;
 
-      // Exact question keywords weigh heavily
       base.forEach((tk) => {
-        if (textLow.includes(tk)) score += 3.5;
-        if (secLow.includes(tk)) score += 4.0;
+        if (tokenMatchesText(tk, textNorm)) score += 3.5;
+        if (tokenMatchesText(tk, secNorm)) score += 4.0;
       });
-      // Expanded EN/ID synonyms add targeted precision
       expanded.forEach((syn) => {
         if (!base.includes(syn)) {
-          if (textLow.includes(syn)) score += 1.6;
-          if (secLow.includes(syn)) score += 2.2;
+          if (tokenMatchesText(syn, textNorm)) score += 1.6;
+          if (tokenMatchesText(syn, secNorm)) score += 2.2;
         }
       });
 
       if (wantsEnding && c.idx === lastPlotIdx) score += 8;
       if (wantsEnding && lastPlotIdx >= 1 && c.idx === lastPlotIdx - 1) score += 4;
       if (shownParaSet.has(c.idx)) score -= 6;
-      if (shownSecSet.has(secLow) && !exactSec) score -= 1.5;
+      if (shownSecSet.has(secNorm) && !exactSec) score -= 1.5;
 
       return { chunk: c, score };
     }).sort((a, b) => b.score - a.score);
 
     const top = scored[0];
-    if (!top || top.score < 2.2) return null;
+    if (!top || top.score < 2.0) return null;
 
-    // Grab the winning paragraph + an adjacent paragraph from the same section if concise & unseen
     const picked = [top.chunk];
     const nextInSec = article.chunks.find((c) => c.idx === top.chunk.idx + 1 && c.section === top.chunk.section && !shownParaSet.has(c.idx));
-    if (nextInSec && (top.chunk.text.length + nextInSec.text.length) < 1150) {
-      picked.push(nextInSec);
-    }
+    if (nextInSec && (top.chunk.text.length + nextInSec.text.length) < 1150) picked.push(nextInSec);
     return { section: top.chunk.section, chunks: picked, score: top.score };
   }
 
   function pickNextUnseenSection(article, shownSections = [], shownParas = []) {
-    const shownSecSet = new Set((shownSections || []).map((s) => s.toLowerCase()));
+    const shownSecSet = new Set((shownSections || []).map((s) => normalizeText(s)));
     const shownParaSet = new Set(shownParas || []);
-    const nextSec = article.sections.find((s) => !shownSecSet.has(s.toLowerCase()));
+    const nextSec = article.sections.find((s) => !shownSecSet.has(normalizeText(s)));
     if (nextSec) {
       const chunks = article.chunks.filter((c) => c.section === nextSec && !shownParaSet.has(c.idx)).slice(0, 2);
       if (chunks.length) return { section: nextSec, chunks };
@@ -466,8 +564,8 @@
   }
 
   function buildWikiFollowups(article, shownSections, useID) {
-    const shownSet = new Set((shownSections || []).map((s) => s.toLowerCase()));
-    const unseen = (article.sections || []).filter((s) => !shownSet.has(s.toLowerCase()));
+    const shownSet = new Set((shownSections || []).map((s) => normalizeText(s)));
+    const unseen = (article.sections || []).filter((s) => !shownSet.has(normalizeText(s)));
     const chips = [];
     if (unseen[0]) chips.push(useID ? `Bahas bagian ${unseen[0]}` : `Tell me about ${unseen[0]}`);
     if (unseen[1]) chips.push(useID ? `Lanjut ke ${unseen[1]}` : `What about ${unseen[1]}?`);
@@ -483,9 +581,7 @@
     try {
       if (!S.isStaticHost() && (location.protocol === 'http:' || location.protocol === 'https:')) {
         const res = await fetchJSON(`/api/websearch?q=${encodeURIComponent(q)}&lang=${lang}&limit=${limit}`, { cache: 'no-store' }, 6500);
-        if (Array.isArray(res?.results) && res.results.length) {
-          return res.results.slice(0, limit);
-        }
+        if (Array.isArray(res?.results) && res.results.length) return res.results.slice(0, limit);
       }
       const loc = useID ? 'hl=id&gl=ID&ceid=ID:id' : 'hl=en-US&gl=US&ceid=US:en';
       const gRss = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&${loc}`;
@@ -509,6 +605,122 @@
     const matches = clean.match(/\b[A-Z][a-zA-Z0-9]+(?:\s+[A-Z][a-zA-Z0-9]+){0,2}\b/g) || [];
     const skip = /^(The|This|That|These|Those|Why|How|What|When|Where|Who|New|After|Before|Inside|Watch|Live|Update|Report|Breaking|First|Second|Third|Last|Next|Today|Tomorrow|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December|Christmas|Easter|New Year|Winter|Summer|Spring|Autumn|World|Global|National|International|President|Minister|Police|Court|Senate|House|Government|Official|Officials|Study|Scientists|Researchers)$/i;
     return matches.filter((m) => !skip.test(m.trim()))[0] || '';
+  }
+
+  /* --- NEW: Live In-App Recommender (searches 80 music + 46 watch + 54 foods!) --- */
+  function handleInAppRecommend(userMsg, useID, offset = 0) {
+    const low = normalizeText(userMsg);
+    const cats = window.AtelierDiscoverView?.getCatalogs?.() || { music: [], movies: [], history: [] };
+    const foods = window.AtelierFoodView?.getAllFoods?.() || [];
+    const T = window.AtelierTaste;
+
+    const wantsMusic = /\b(music|song|album|single|listen|playlist|lagu|musik|dengerin|dengar)\b/i.test(low);
+    const wantsFood = /\b(food|eat|dinner|lunch|breakfast|snack|makan|makanan|kuliner|jajan|lapar)\b/i.test(low);
+    const wantsWatch = /\b(movie|film|series|show|anime|watch|nonton|tontonan|serial|doc)\b/i.test(low) || (!wantsMusic && !wantsFood);
+
+    const kws = tokenizeKeywords(userMsg).filter((w) => !/^(recommend|recommendation|rekomendasi|rekomendasiin|suggest|best|good|movie|film|series|show|music|song|album|food|eat|watch|listen|nonton|lagu|makanan)$/.test(w));
+
+    const rankPool = (pool, textFn, tagsFn, keyFn, kind) => {
+      return pool.map((it) => {
+        const hay = normalizeText(textFn(it));
+        let sc = 0;
+        kws.forEach((k) => { if (tokenMatchesText(k, hay)) sc += 4; });
+        if (T?.scoreItem) sc += T.scoreItem(tagsFn(it), keyFn(it), kind, hay) * 0.45;
+        return { it, sc };
+      }).sort((a, b) => b.sc - a.sc);
+    };
+
+    const kind = wantsMusic ? 'music' : wantsFood ? 'food' : 'watch';
+    let ranked = [];
+    if (kind === 'music') {
+      ranked = rankPool(cats.music, (m) => `${m.title} ${m.artist} ${m.vibe} ${m.format} ${m.note}`, (m) => [m.format, m.vibe, m.artist], (m) => 'music:' + m.title, 'Music');
+    } else if (kind === 'food') {
+      ranked = rankPool(foods, (f) => `${f.name} ${f.tag} ${f.why}`, (f) => [f.tag, f.name], (f) => 'food:' + f.name, 'Food');
+    } else {
+      ranked = rankPool(cats.movies, (m) => `${m.title} ${m.genre} ${m.format} ${m.director} ${m.note}`, (m) => [m.format, m.genre, m.director], (m) => 'movie:' + m.title, null);
+    }
+
+    const slice = ranked.slice(offset, offset + 3);
+    if (!slice.length) return null;
+
+    updateMeta({
+      lastTopicTitle: kind === 'music' ? slice[0].it.title : kind === 'food' ? slice[0].it.name : slice[0].it.title,
+      contextKind: 'recs',
+      contextData: { originalPrompt: userMsg, kind, offset: offset + 3 }
+    });
+
+    const lines = slice.map(({ it }, idx) => {
+      if (kind === 'music') return `${idx + 1}. **${it.title}** — *${it.artist}* (${it.format} · ${it.vibe})\n   ${it.note}`;
+      if (kind === 'food') return `${idx + 1}. **${it.name}** *(${it.tag})*\n   ${it.why}`;
+      return `${idx + 1}. **${it.title} (${it.year})** — *${it.format} · ${it.genre}*\n   ${it.note}`;
+    });
+
+    const hdr = kind === 'music'
+      ? (useID ? '🎵 **3 Rekomendasi Musik Untukmu:**' : '🎵 **3 Music Picks for You:**')
+      : kind === 'food'
+      ? (useID ? '🍜 **3 Ide Makanan Untukmu:**' : '🍜 **3 Food Picks for You:**')
+      : (useID ? '🎬 **3 Rekomendasi Tontonan Untukmu:**' : '🎬 **3 Watch Picks for You:**');
+
+    const topTitle = kind === 'food' ? slice[0].it.name : slice[0].it.title;
+    return {
+      text: `${hdr}\n\n${lines.join('\n\n')}\n\n${useID ? 'Ada yang bikin penasaran — atau mau lihat 3 pilihan lain?' : 'Do any of these catch your eye — or want 3 more picks?'}`,
+      followups: useID
+        ? ['Kasih 3 rekomendasi lagi', `Bahas lebih dalam soal ${topTitle}`, 'Rekomendasi vibe yang berbeda']
+        : ['Show 3 more picks', `Tell me more about ${topTitle}`, 'Recommend a different vibe']
+    };
+  }
+
+  /* --- NEW: Decision Helper ("Should I X or Y?" / "Mending X atau Y?") --- */
+  async function handleDecision(optA, optB, fullPrompt, useID) {
+    const cleanA = optA.replace(/[?!."“”']/g, '').trim();
+    const cleanB = optB.replace(/[?!."“”']/g, '').trim();
+    if (!cleanA || !cleanB) return null;
+
+    const [hA, hB] = await Promise.all([
+      searchVerifiedWiki(cleanA, useID, 52, cleanA),
+      searchVerifiedWiki(cleanB, useID, 52, cleanB)
+    ]);
+    const [artA, artB] = await Promise.all([
+      hA ? loadFullWikiArticle(hA.host, hA.title) : null,
+      hB ? loadFullWikiArticle(hB.host, hB.title) : null
+    ]);
+
+    const descA = artA?.extract ? splitIntoSentences(artA.extract)[0] : '';
+    const descB = artB?.extract ? splitIntoSentences(artB.extract)[0] : '';
+
+    updateMeta({
+      lastTopicTitle: `${cleanA} vs ${cleanB}`,
+      contextKind: 'decision',
+      contextData: { a: cleanA, b: cleanB, artA: artA?.title, artB: artB?.title }
+    });
+
+    if (useID) {
+      return {
+        text: [
+          `**⚖️ Memilih: ${cleanA} vs. ${cleanB}**`,
+          '',
+          `• **Pilih ${cleanA} kalau:** kamu cari kelebihan khasnya${descA ? ` — *${descA}*` : ' dan paling nyambung dengan rutinitas atau budget kamu sekarang.'}`,
+          `• **Pilih ${cleanB} kalau:** kamu lebih memprioritaskan karakter yang berbeda${descB ? ` — *${descB}*` : ' dan ingin opsi yang paling cepat bikin kamu konsisten memakainya.'}`,
+          '',
+          `**Pertanyaan Penentu:** Dari **${cleanA}** dan **${cleanB}**, mana yang masih bakal kamu nikmati 3 bulan dari sekarang — bukan cuma minggu pertama? Ceritain situasimu biar kita kerucutkan!`
+        ].join('\n'),
+        link: artA?.url || artB?.url || null,
+        followups: [`Bahas lebih dalam soal ${cleanA}`, `Bahas lebih dalam soal ${cleanB}`, `Bandingkan ${cleanA} dan ${cleanB}`]
+      };
+    }
+
+    return {
+      text: [
+        `**⚖️ Deciding: ${cleanA} vs. ${cleanB}**`,
+        '',
+        `• **Pick ${cleanA} if:** its core strengths fit your real routine best${descA ? ` — *${descA}*` : '.'}`,
+        `• **Pick ${cleanB} if:** you want what it uniquely unlocks${descB ? ` — *${descB}*` : ' and lower friction to stick with weekly.'}`,
+        '',
+        `**The Tie-Breaker Question:** Which one — **${cleanA}** or **${cleanB}** — will you still be excited to use three months from now, not just on day one? Tell me your goal or budget and we’ll narrow it down!`
+      ].join('\n'),
+      link: artA?.url || artB?.url || null,
+      followups: [`Tell me more about ${cleanA}`, `Tell me more about ${cleanB}`, `Compare ${cleanA} vs ${cleanB}`]
+    };
   }
 
   /* --- Structured Handlers (Article, News, Matchup, Food, TTRPG, Brainstorm, Compare, Simpler) --- */
@@ -581,8 +793,8 @@
     if (body) parts.push('', `${useID ? '**Inti Ceritanya:**' : '**Core Takeaway:**'}\n${sentences.slice(0, 3).join(' ') || body}`);
     if (bgNote) parts.push('', `${useID ? `**Konteks Tambahan (${entity}):**` : `**Useful Context (${entity}):**`}\n${bgNote}`);
     parts.push('', useID
-      ? 'Mau lanjut gali latar belakangnya, cari update berita terbaru, atau bahas sudut pandang berbeda?'
-      : 'Want to dig into the backstory, pull follow-up headlines, or test a counter-argument?');
+      ? 'Mau lanjut gali latar belakangnya, cari update terbaru, atau bahas sudut pandang berbeda?'
+      : 'Want to dig into the backstory, pull follow-up coverage, or test a counter-argument?');
 
     return {
       text: parts.join('\n'),
@@ -598,11 +810,11 @@
     const userQ = qMatch ? qMatch[1].trim() : userMsg;
     const headlineLines = userMsg.split('\n').filter((l) => l.trim().startsWith('•')).map((l) => l.replace(/^•\s*/, '').trim());
     const qTokens = tokenizeKeywords(userQ);
-    const matchedHeadlines = headlineLines.filter((h) => qTokens.some((t) => h.toLowerCase().includes(t)));
+    const matchedHeadlines = headlineLines.filter((h) => qTokens.some((t) => tokenMatchesText(t, normalizeText(h))));
 
     const [webRes, wikiHit] = await Promise.all([
       fetchLiveWebSnippets(userQ, useID, 3),
-      searchVerifiedWiki(extractCoreTopic(userQ), useID, 56, userQ)
+      searchVerifiedWiki(extractCoreTopic(userQ), useID, 52, userQ)
     ]);
 
     let wikiText = '';
@@ -623,7 +835,7 @@
       });
     }
 
-    const parts = [`**${useID ? 'Jawaban soal berita hari ini' : 'Breaking down your news question'}:** *${userQ}*`];
+    const parts = [`**${useID ? 'Menjawab soal berita hari ini' : 'Breaking down your news question'}:** *${userQ}*`];
     if (matchedHeadlines.length) {
       parts.push('', `**${useID ? 'Headline Terkait Hari Ini:' : 'Matching Headlines Today:'}**`);
       matchedHeadlines.slice(0, 3).forEach((h) => parts.push(`• ${h}`));
@@ -635,8 +847,8 @@
     }
     if (!matchedHeadlines.length && !wikiText && !webRes.length) {
       parts.push('', useID
-        ? 'Belum ada laporan yang persis cocok di feed sekarang. Sebutkan nama tokoh, klub, negara, atau peristiwa spesifiknya biar aku carikan langsung.'
-        : 'Couldn’t match a live report to that exact phrasing. Name the specific person, team, country, or event and I’ll pull the details.');
+        ? 'Belum ada laporan persis untuk frasa itu di feed hari ini — sebutkan nama tokoh, negara, atau topiknya biar langsung aku telusuri.'
+        : 'No headline matched that exact phrasing today — name the specific person, team, or country and I’ll pull it right up.');
     }
 
     return {
@@ -676,11 +888,7 @@
         }
       }
 
-      updateMeta({
-        lastTopicTitle: rawMatch,
-        contextKind: 'sports',
-        contextData: { rawMatch, vsParts, sportHint }
-      });
+      updateMeta({ lastTopicTitle: rawMatch, contextKind: 'sports', contextData: { rawMatch, vsParts, sportHint } });
 
       const parts = [`**🏟️ ${rawMatch}**`];
       if (teamNotes.length) parts.push('', `**${useID ? 'Profil Singkat:' : 'Matchup Snapshot:'}**\n${teamNotes.join('\n')}`);
@@ -722,17 +930,13 @@
       const parts = [`**⚽ ${art.title}**`];
       if (art.extract) parts.push('', art.extract);
       if (ans && ans.section !== 'Overview') parts.push('', `**${ans.section}:**\n${ans.chunks.map((c) => c.text).join('\n\n')}`);
-      return {
-        text: parts.join('\n'),
-        link: art.url,
-        followups: buildWikiFollowups(art, shownSec, useID)
-      };
+      return { text: parts.join('\n'), link: art.url, followups: buildWikiFollowups(art, shownSec, useID) };
     }
     return null;
   }
 
   function handleFoodContinuation(userMsg, useID) {
-    const low = userMsg.toLowerCase();
+    const low = normalizeText(userMsg);
     const isWarm = /warm|broth|soup|hangat|berkuah|kuah|ramen|soto|pho/.test(low);
     const isSpicy = /spicy|bold|crispy|pedas|gurih|sambal|geprek|mala/.test(low);
     const isChill = /coffee|pastry|sweet|snack|kopi|camilan|santai|ringan|light|cafe/.test(low);
@@ -775,7 +979,7 @@
   }
 
   function handleBrainstormContinuation(userMsg, useID, step = 0) {
-    const low = userMsg.toLowerCase();
+    const low = normalizeText(userMsg);
     const meta = getBubbleState().meta;
     const prev = meta.contextData || { stage: 0, vibe: '', hero: '' };
 
@@ -791,7 +995,6 @@
       };
     }
 
-    // Stage 1 -> Turn their chosen vibe/setting into a concrete premise + character!
     if (prev.stage === 1 || /vibe|misteri|mystery|city|kota|karakter|character|cozy|noir|sci-fi|fantasy|fantasi|nusantara/.test(low)) {
       const wantsChar = /karakter|character|tokoh|protagonist/.test(low);
       const vibeLabel = userMsg.trim();
@@ -819,12 +1022,11 @@
       };
     }
 
-    // Stage 2+ -> Opening scene, rival/ally, or twist!
     if (/twist|kejutan|tak terduga/.test(low)) {
       return {
         text: useID
-          ? '**⚡ 3 Opsi Plot Twist:**\n\n1. **Cermin Terbalik:** Orang yang selama ini membantu tokoh utama ternyata adalah versi masa depan / pihak yang awalnya menyembunyikan petunjuk itu.\n2. **Bukan Pencurian, Tapi Penyelamatan:** Benda atau orang yang dicari ternyata sengaja disembunyikan untuk melindungi kota dari bahaya lebih besar.\n3. **Pesan Kedua:** Petunjuk yang diikuti ternyata baru setengah — separuh lainnya dipegang oleh rival yang juga sedang mencari jawaban yang sama.\n\nPilih nomor 1, 2, atau 3 — atau langsung kirim ke **Creative Studio** pakai tombol **→ Spark** di atas!'
-          : '**⚡ 3 Plot Twist Options:**\n\n1. **The Mirror Turn:** The quiet ally helping your hero is the very person who hid the clue in the first place — to stop a worse outcome.\n2. **The Rescue Reversal:** The “stolen” artifact wasn’t stolen at all; it was smuggled out to protect someone powerless.\n3. **The Split Key:** Your hero only has half the trail — and the rival chasing them holds the missing half.\n\nPick 1, 2, or 3 (or tap **→ Spark** above to save this straight to your Creative Studio!).',
+          ? '**⚡ 3 Opsi Plot Twist:**\n\n1. **Cermin Terbalik:** Orang yang selama ini membantu tokoh utama ternyata adalah pihak yang awalnya menyembunyikan petunjuk itu — demi mencegah bahaya lebih besar.\n2. **Bukan Pencurian, Tapi Penyelamatan:** Benda atau orang yang dicari ternyata sengaja disembunyikan untuk melindunginya.\n3. **Pesan Kedua:** Petunjuk yang diikuti ternyata baru setengah — separuh lainnya dipegang oleh rival.\n\nPilih nomor 1, 2, atau 3 — atau tap **→ Spark** di atas untuk simpan ke Creative Studio!'
+          : '**⚡ 3 Plot Twist Options:**\n\n1. **The Mirror Turn:** The quiet ally helping your hero is the one who hid the clue in the first place — to stop a worse outcome.\n2. **The Rescue Reversal:** The “stolen” artifact wasn’t stolen at all; it was smuggled out to protect someone powerless.\n3. **The Split Key:** Your hero only has half the trail — and the rival chasing them holds the missing half.\n\nPick 1, 2, or 3 (or tap **→ Spark** above to save this straight to your Creative Studio!).',
         followups: useID
           ? ['Tulis adegan pembuka ceritanya', 'Bikin karakter sekutu atau rival', 'Mulai ide cerita baru']
           : ['Write the opening scene beat', 'Invent a rival or unexpected ally', 'Start a fresh story idea']
@@ -833,8 +1035,8 @@
 
     return {
       text: useID
-        ? `**🎬 Draf Adegan Pembuka (${prev.vibe || 'Ceritamu'}):**\n\n*Hujan tipis turun sejak tengah malam, membuat lampu jalan memantul panjang di trotoar. Di sudut ruangan yang hampir kosong, hanya terdengar bunyi detak jam dan suara cangkir diletakkan perlahan. Tepat sebelum pintu menutup, seseorang menyelipkan amplop kecil berdebu di dekat tanganmu — tanpa menoleh sedikit pun.*\n\nKalimat pertama apa yang tertulis di dalam amplop itu menurutmu? Tulis bebas, nanti kita kembangkan!`
-        : `**🎬 Opening Scene Draft (${prev.vibe || 'Your Story'}):**\n\n*Fine rain has been falling since midnight, stretching streetlamp reflections across the wet pavement. Inside the almost-empty room, the only sounds are a ticking wall clock and the soft clink of a ceramic mug. Just before the door swings shut, a stranger slides a worn envelope across the table — never once looking back.*\n\nWhat’s the very first line written inside? Drop your idea and we’ll build from it!`,
+        ? `**🎬 Draf Adegan Pembuka (${prev.vibe || 'Ceritamu'}):**\n\n*Hujan tipis turun sejak tengah malam, membuat lampu jalan memantul panjang di trotoar. Di sudut ruangan yang hampir kosong, hanya terdengar bunyi detak jam dan suara cangkir diletakkan perlahan. Tepat sebelum pintu menutup, seseorang menyelipkan amplop kecil berdebu di dekat tanganmu — tanpa menoleh sedikit pun.*\n\nKalimat pertama apa yang tertulis di dalam amplop itu menurutmu?`
+        : `**🎬 Opening Scene Draft (${prev.vibe || 'Your Story'}):**\n\n*Fine rain has been falling since midnight, stretching streetlamp reflections across the wet pavement. Inside the almost-empty room, the only sounds are a ticking wall clock and the soft clink of a ceramic mug. Just before the door swings shut, a stranger slides a worn envelope across the table — never once looking back.*\n\nWhat’s the very first line written inside?`,
       followups: useID
         ? ['Kasih plot twist yang tak terduga', 'Bikin karakter sekutu atau rival', 'Mulai ide cerita baru']
         : ['Give me an unexpected plot twist', 'Invent a rival or unexpected ally', 'Start a fresh story idea']
@@ -842,7 +1044,7 @@
   }
 
   function handleTtrpgCoGm(userMsg, useID) {
-    const low = userMsg.toLowerCase();
+    const low = normalizeText(userMsg);
     const meta = getBubbleState().meta;
     const prev = meta.contextData || {};
     const titleM = userMsg.match(/for\s+"([^"]+)"\s*\(([^)]+)\)/i);
@@ -855,7 +1057,7 @@
     if (/twist|kejutan/.test(low) && !titleM) {
       return {
         text: useID
-          ? `**⚡ Twist Baru untuk "${title}":**\n\n• Ternyata NPC yang baru saja memberi petunjuk sedang diawasi oleh faksi lain dari seberang ruangan.\n• Jalur keluar utama mendadak tertutup (hujan badai / penjaga berpatroli), memaksa ${hero} memilih rute rahasia yang belum pernah dipetakan.\n• Barang yang dicari ternyata cuma umpan — petunjuk aslinya tersembunyi di detail kecil yang sempat terlewat.`
+          ? `**⚡ Twist Baru untuk "${title}":**\n\n• Ternyata NPC yang baru memberi petunjuk sedang diawasi faksi lain dari seberang ruangan.\n• Jalur keluar utama mendadak tertutup, memaksa ${hero} memilih rute rahasia yang belum pernah dipetakan.\n• Barang yang dicari ternyata cuma umpan — petunjuk aslinya ada di detail kecil yang sempat terlewat.`
           : `**⚡ Fresh Twist for "${title}":**\n\n• The ally who just shared a lead is quietly being watched from across the room.\n• The main exit is suddenly blocked — forcing ${hero} onto an unmapped side route with a ticking clock.\n• The target object is a decoy; the real clue is hidden in a small detail from the last scene.`,
         followups: useID
           ? ['Bikin NPC misterius untuk adegan ini', 'Kasih 3 pilihan aksi selanjutnya']
@@ -866,8 +1068,8 @@
     if (/npc|karakter misterius/.test(low) && !titleM) {
       return {
         text: useID
-          ? `**👤 NPC Baru untuk "${title}":**\n\n• **Nama & Ciri:** *Kaelen / Sari*, selalu membawa lentera tembaga redup dan berbicara tenang seolah sudah tahu akhir ceritanya.\n• **Yang Mereka Inginkan:** Mencari seseorang yang hilang bertahun-tahun lalu di lokasi yang sama dengan tujuan ${hero}.\n• **Rahasia:** Mereka memegang satu kunci atau sandi yang bisa membuka jalur rahasia — tapi hanya mau berbagi jika ${hero} menepati janji kecil.`
-          : `**👤 New NPC for "${title}":**\n\n• **Profile:** *Vesper*, a sharp-eyed local fixer carrying a tarnished brass compass and speaking as if they’re always two steps ahead.\n• **What They Want:** Quietly tracking a missing person connected to ${hero}’s current lead.\n• **Secret Leverage:** Holds a key, map, or password that shortcuts the next obstacle — in exchange for one risky favor.`,
+          ? `**👤 NPC Baru untuk "${title}":**\n\n• **Nama & Ciri:** *Kaelen / Sari*, membawa lentera tembaga redup dan berbicara tenang seolah sudah tahu akhir ceritanya.\n• **Tujuan:** Mencari seseorang yang hilang bertahun-tahun lalu di lokasi tujuan ${hero}.\n• **Rahasia:** Memegang kunci atau sandi jalur rahasia — tapi hanya mau berbagi jika ${hero} menepati janji kecil.`
+          : `**👤 New NPC for "${title}":**\n\n• **Profile:** *Vesper*, a sharp-eyed local fixer carrying a tarnished brass compass and speaking as if they’re always two steps ahead.\n• **What They Want:** Quietly tracking a missing person connected to ${hero}’s current lead.\n• **Secret Leverage:** Holds a key, map, or password that shortcuts the next obstacle — for one risky favor.`,
         followups: useID
           ? ['Kasih twist tak terduga buat adegan ini', 'Kasih 3 pilihan aksi selanjutnya']
           : ['Give me a shocking plot twist', 'Give me 3 next action options']
@@ -890,8 +1092,8 @@
     if (!aClean || !bClean) return null;
 
     const [hA, hB] = await Promise.all([
-      searchVerifiedWiki(aClean, useID, 48, aClean),
-      searchVerifiedWiki(bClean, useID, 48, bClean)
+      searchVerifiedWiki(aClean, useID, 48, `${aClean} ${bClean}`),
+      searchVerifiedWiki(bClean, useID, 48, `${aClean} ${bClean}`)
     ]);
     if (!hA && !hB) return null;
 
@@ -900,8 +1102,8 @@
       hB ? loadFullWikiArticle(hB.host, hB.title) : null
     ]);
 
-    const sumA = artA ? splitIntoSentences(artA.extract).slice(0, 2).join(' ') : (useID ? 'Belum ada ringkasan terverifikasi.' : 'No verified overview found.');
-    const sumB = artB ? splitIntoSentences(artB.extract).slice(0, 2).join(' ') : (useID ? 'Belum ada ringkasan terverifikasi.' : 'No verified overview found.');
+    const sumA = artA ? splitIntoSentences(artA.extract).slice(0, 2).join(' ') : (useID ? 'Belum ada ringkasan terverifikasi.' : 'No overview found.');
+    const sumB = artB ? splitIntoSentences(artB.extract).slice(0, 2).join(' ') : (useID ? 'Belum ada ringkasan terverifikasi.' : 'No overview found.');
     const titleA = artA?.title || aClean;
     const titleB = artB?.title || bClean;
 
@@ -918,7 +1120,7 @@
     }
 
     return {
-      text: `**⚖️ ${titleA} vs. ${titleB}**\n\n• **${titleA}:** ${sumA}\n\n• **${titleB}:** ${sumB}\n\n${useID ? 'Mau bedah lebih dalam salah satunya atau lihat sejarah di baliknya?' : 'Want to go deeper into either one, or check the history behind them?'}`,
+      text: `**⚖️ ${titleA} vs. ${titleB}**\n\n• **${titleA}:** ${sumA}\n\n• **${titleB}:** ${sumB}\n\n${useID ? 'Mau bedah lebih dalam salah satunya?' : 'Want to go deeper into either one?'}`,
       link: artA?.url || artB?.url || null,
       followups: useID
         ? [`Bahas lebih dalam soal ${titleA}`, `Bahas lebih dalam soal ${titleB}`, 'Jelasin lebih singkat & simpel']
@@ -931,7 +1133,7 @@
     const lastBot = [...(disc.messages || [])].reverse().find((m) => m.role === 'assistant');
     if (!lastBot || !lastBot.text) return null;
     const plain = lastBot.text.replace(/\*\*/g, '').replace(/\*/g, '').replace(/•\s*/g, '');
-    const sents = splitIntoSentences(plain).filter((s) => !/^(Overview|Gambaran|Next Angles|Bisa Lanjut|Want to|Mau )/i.test(s));
+    const sents = splitIntoSentences(plain).filter((s) => !/^(Overview|Gambaran|Next Angles|Continue Exploring|Lanjut Bedah|Want to|Mau )/i.test(s));
     if (!sents.length) return null;
     const shortBullets = sents.slice(0, 3).map((s) => `• ${s.length > 155 ? s.slice(0, 152).trim() + '…' : s}`);
     const topic = disc.meta?.lastTopicTitle || (useID ? 'Topik Tadi' : 'That Topic');
@@ -943,18 +1145,86 @@
     };
   }
 
+  // Constructive, non-deflecting synthesis for purely subjective / philosophical / personal prompts
+  function buildOpenDiscussionReply(raw, useID, meta) {
+    const clean = raw.replace(/[?!]+$/, '').trim();
+    const isAdvice = /\b(how do i|how to|tips|advice|bored|stuck|focus|consistent|habit|cara|tips|saran|bosen|bosan|bingung|fokus|konsisten|malas|males)\b/i.test(raw);
+    const active = meta.lastTopicTitle;
+
+    updateMeta({ contextKind: 'open', contextData: { prompt: clean } });
+
+    if (isAdvice) {
+      if (useID) {
+        return {
+          text: [
+            `**💡 Cara Praktis Soal “${clean}”:**`,
+            '',
+            '1. **Kecilkan Langkah Pertama:** Turunkan target awal jadi versi 5 menit — biasanya yang bikin macet itu mulai, bukan mengerjakannya.',
+            '2. **Ubah Lingkungan, Bukan Niat:** Ganti tempat duduk, nyalakan audio ambient di **🎧 Vibes**, atau jauhkan hal yang paling sering bikin terdistraksi.',
+            '3. **Pilih 1 Hal yang Seru Dulu:** Jangan langsung yang paling berat — mulai dari bagian kecil yang bikin kamu penasaran.',
+            '',
+            'Di kasusmu sekarang, bagian mana yang paling terasa menghambat — bingung mulai dari mana, cepat bosan, atau terlalu banyak pilihan?'
+          ].join('\n'),
+          followups: ['Bingung mulai dari mana', 'Cepat bosan di tengah jalan', 'Rekomendasi tontonan atau musik buat reset mood']
+        };
+      }
+      return {
+        text: [
+          `**💡 Practical Ways Into “${clean}”:**`,
+          '',
+          '1. **Shrink the starting line:** Cut the first step down to a 5-minute version — starting is almost always harder than continuing.',
+          '2. **Change the room, not your willpower:** Switch spots, put on background sound in **🎧 Vibes**, and remove the biggest friction.',
+          '3. **Follow curiosity first:** Pick the smallest piece that actually feels interesting right now to build momentum.',
+          '',
+          'What’s tripping you up most right now — starting, staying interested halfway through, or too many options at once?'
+        ].join('\n'),
+        followups: ['Hard to get started', 'Getting bored halfway through', 'Recommend something to watch or listen to']
+      };
+    }
+
+    if (useID) {
+      return {
+        text: [
+          `**💭 Menanggapi “${clean}”${active ? ` *(${active})*` : ''}:**`,
+          '',
+          '• **Sudut Pandang Pertama (Inti):** Biasanya hal seperti ini terasa kuat karena menyentuh kontras antara apa yang kita harapkan vs kenyataan yang terjadi.',
+          '• **Sudut Pandang Kedua (Lebih Dalam):** Kalau ditarik mundur, konteks, kebiasaan, dan waktu sering bikin jawabannya tidak hitam-putih.',
+          '',
+          'Menurutmu sendiri, kamu lebih condong ke sisi mana — atau ada contoh nyata yang lagi kamu pikirkan?'
+        ].join('\n'),
+        followups: active
+          ? ['Lanjut bahas bagian berikutnya', `Kasih sudut pandang kontra soal ${active}`, 'Jelasin lebih singkat & simpel']
+          : ['Kasih contoh konkretnya', 'Rekomendasi film atau musik terkait', 'Bantu brainstorm ide cerita']
+      };
+    }
+
+    return {
+      text: [
+        `**💭 Unpacking “${clean}”${active ? ` *(${active})*` : ''}:**`,
+        '',
+        '• **First Angle (The Tension):** Questions like this stick with us because there’s a real pull between the obvious answer and what actually feels true in practice.',
+        '• **Second Angle (Zooming Out):** Context and timing usually flip the answer — what works in one season or mood can backfire in another.',
+        '',
+        'Which side do you lean toward right now — or do you have a specific example in mind we can dissect?'
+      ].join('\n'),
+      followups: active
+        ? ['Continue to the next angle', `Play devil’s advocate on ${active}`, 'Explain that more simply']
+        : ['Give me a concrete example', 'Recommend something to watch or listen to', 'Help me brainstorm a story idea']
+    };
+  }
+
   async function askBuiltInCompanion(userMsg) {
     const raw = String(userMsg || '').trim();
-    const low = raw.toLowerCase();
+    const low = normalizeText(raw);
     const useID = isIndonesianText(raw);
     const meta = getBubbleState().meta;
 
-    // 1. Casual greetings & short acknowledgements
+    // 1. Casual greetings & short reactions
     if (/^(hi|hey|hello|yo|sup|halo|hai|pagi|siang|sore|malam|good morning|good evening|thanks|thank you|thx|makasih|terima kasih|ok|okay|oke|sip|mantap|nice|cool|keren|wkwk+|haha+|test|testing)[!?. ]*$/i.test(low)) {
       return {
         text: useID
-          ? 'Halo! Mau bahas apa nih? Tanya langsung soal film, sejarah, taktik olahraga, berita hari ini, atau brainstorm ide cerita — aku bisa jawab spesifik & lanjut ngobrol bertahap.'
-          : 'Hey! What do you want to unpack? Ask a specific question about a movie, history event, sports matchup, news story, or story idea — and keep asking follow-ups.',
+          ? 'Halo! Mau bahas apa nih? Bisa tanya soal film, sejarah, pertanyaan sehari-hari, pilihan A vs B, rekomendasi tontonan/lagu/makanan, atau brainstorm ide cerita!'
+          : 'Hey! What’s on your mind? Ask about a movie, history event, why/how question, A-vs-B decision, watch/music/food picks, or a story idea!',
         followups: STARTER_PROMPTS.slice(0, 3)
       };
     }
@@ -971,26 +1241,27 @@
     if (/^Help me decide what to order at |comfort meal right now/i.test(raw)) {
       return handleFoodContinuation(raw, useID);
     }
-    if (/^Act as my Solo TTRPG Co-GM/i.test(raw)) {
-      return handleTtrpgCoGm(raw, useID);
-    }
-    if (/^Based on my Taste Profile below/i.test(raw)) {
-      const tasteSummary = window.AtelierTaste?.getTasteSummaryText ? window.AtelierTaste.getTasteSummaryText() : '';
-      return {
-        text: (useID
-          ? `**⭐ Profil Seleramu:**\n${tasteSummary || 'Belum banyak rating — beri bintang dulu di Today → Picks!'}\n\nTekan **🌐 Live** di Listen & Watch pada Today → Picks untuk menarik lagu, film, & serial real-time yang cocok dengan seleramu.`
-          : `**⭐ Your Taste Profile:**\n${tasteSummary || 'Not enough ratings yet — star a few picks on Today → Picks first!'}\n\nTap **🌐 Live** on Listen & Watch in Today → Picks for live iTunes & TVMaze picks scored against these exact preferences.`),
-        followups: STARTER_PROMPTS.slice(0, 3)
-      };
-    }
+    if (/^Act as my Solo TTRPG Co-GM/i.test(raw)) return handleTtrpgCoGm(raw, useID);
+    if (/^Based on my Taste Profile below/i.test(raw)) return handleInAppRecommend('recommend movie', useID, 0);
 
-    // 3. "Explain simpler / ELI5" continuation on last answer
+    // 3. "Explain simpler / ELI5"
     if (/explain.*simpl|eli5|in plain|shorter|jelasin.*simpel|lebih singkat|singkat.*simpel|maksudnya apa|gak ngerti/i.test(low)) {
       const simple = handleSimplerRecap(useID);
       if (simple) return simple;
     }
 
-    // 4. Active mode continuations (Brainstorm / Food / TTRPG — so clicking follow-ups NEVER jumps to random Wikipedia!)
+    // 4. Live In-App Recommendations & "Show 3 more picks" continuation
+    if (meta.contextKind === 'recs' && /more picks|3 rekomendasi lagi|pilihan lain|lagi|different vibe|vibe yang berbeda/i.test(low)) {
+      const prev = meta.contextData || {};
+      const nextRec = handleInAppRecommend(prev.originalPrompt || raw, useID, prev.offset || 3);
+      if (nextRec) return nextRec;
+    }
+    if (/\b(recommend|recommendation|rekomendasi|rekomendasiin|what should i watch|what should i listen|what should i eat|mau nonton apa|mau makan apa|dengerin lagu apa)\b/i.test(low)) {
+      const rec = handleInAppRecommend(raw, useID, 0);
+      if (rec) return rec;
+    }
+
+    // 5. Active mode continuations (Brainstorm / Food / TTRPG)
     if (/brainstorm|story idea|writing idea|creative idea|ide cerita|bikin cerita|ide kreatif|mulai ide cerita baru|start a fresh story idea/i.test(low) && !/about |tentang /.test(low)) {
       updateMeta({ contextKind: 'brainstorm', contextData: { stage: 0 } });
       return handleBrainstormContinuation(raw, useID, 0);
@@ -1005,7 +1276,19 @@
       return handleTtrpgCoGm(raw, useID);
     }
 
-    // 5. Counterpoint / Devil's advocate on active topic
+    // 6. Decision queries ("Should I X or Y?", "Mending X atau Y?", "Bagusan X atau Y?")
+    const decMatch = raw.match(/(?:should i(?:\s+(?:learn|buy|play|watch|pick|choose|try|get|eat|drink))?|mending(?:\s+(?:beli|belajar|main|nonton|pilih|makan|minum))?|bagusan|pilih mana|choose between)\s+(.+?)\s+(?:or|atau|vs\.?)\s+(.+)/i);
+    if (decMatch) {
+      const dec = await handleDecision(decMatch[1], decMatch[2], raw, useID);
+      if (dec) return dec;
+    }
+
+    // 6B. Personal advice / motivation / boredom prompts — answer constructively BEFORE Wikipedia!
+    if (/\b(biar gak|supaya gak|biar tidak|supaya tidak|gampang bosen|cepat bosan|lagi bosan|lagi bosen|lagi bingung|tips biar|cara biar|how do i stop feeling|i feel bored|i'm bored|im bored|feel stuck|stay consistent|stay focused|stay motivated)\b/i.test(low)) {
+      return buildOpenDiscussionReply(raw, useID, meta);
+    }
+
+    // 7. Counterpoint / Devil's advocate on active topic
     if (/devil'?s advocate|counterpoint|other side|debate|sudut pandang berbeda|sudut pandang kontra|sisi lain|kontra/i.test(low) && meta.lastTopicTitle) {
       const topic = meta.lastTopicTitle;
       return {
@@ -1018,7 +1301,7 @@
       };
     }
 
-    // 6. Comparison queries ("Compare X vs Y", "difference between X and Y", "beda X dan Y")
+    // 8. Comparison queries ("Compare X vs Y", "difference between X and Y", "beda X dan Y")
     const compMatch = raw.match(/(?:compare|difference between|beda(?:nya)?|bandingkan)\s+(.+?)\s+(?:vs\.?|and|with|or|dan|dengan|sama)\s+(.+)/i)
       || raw.match(/^([A-Za-z0-9\s-]{2,35})\s+vs\.?\s+([A-Za-z0-9\s-]{2,35})$/i);
     if (compMatch) {
@@ -1026,15 +1309,13 @@
       if (cmp) return cmp;
     }
 
-    // 7. TRUE MULTI-TURN CONTINUATION on the active Wikipedia topic!
-    // Triggers when user asks a specific follow-up question, names a section, OR says "continue / more / lanjut / terus"!
+    // 9. TRUE MULTI-TURN CONTINUATION on the active Wikipedia topic
     const isContinueCmd = /^(continue|more|next|go on|keep going|what else|tell me more|continue to the next angle|lanjut|lanjutin|teruskan|terus|apa lagi|selanjutnya|lanjut bahas bagian berikutnya)[!?. ]*$/i.test(low);
     const hasActiveWiki = Boolean(meta.lastTopicTitle && (meta.contextKind === 'wiki' || meta.contextKind === 'article'));
 
     if (hasActiveWiki) {
       const art = await loadFullWikiArticle(meta.lastWikiHost || 'en.wikipedia.org', meta.lastTopicTitle).catch(() => null);
       if (art && art.chunks.length) {
-        // 7a. Explicit "continue / more / lanjut" -> automatically serve the next unseen section!
         if (isContinueCmd) {
           const next = pickNextUnseenSection(art, meta.shownSections, meta.shownParas);
           if (next) {
@@ -1049,18 +1330,20 @@
           }
         }
 
-        // 7b. Specific question or section click about the current topic!
-        // First check if user is clearly switching to a brand-new unrelated topic (explicit "tell me about X" where X != current topic)
-        const mentionsCurrent = low.includes(art.title.toLowerCase().replace(/\s*\([^)]+\)/, '').trim());
-        const explicitSectionMatch = art.sections.some((s) => s.length >= 4 && low.includes(s.toLowerCase()));
-        const soundsLikeFollowup = mentionsCurrent || explicitSectionMatch
-          || /\b(it|he|she|they|him|her|them|that|this|the movie|the film|the ending|the scene|nya|dia|mereka|filmnya|ceritanya|akhirnya|bagian)\b/i.test(low)
-          || /^(why|how|who|when|where|what|did|does|was|were|is|are|tell me about|bahas bagian|lanjut ke|siapa|kenapa|kapan|gimana|apa|apakah|berapa)\b/i.test(low);
+        const mentionsCurrent = low.includes(normalizeText(art.title).replace(/\s*\([^)]+\)/, '').trim());
+        const explicitSectionMatch = art.sections.some((s) => s.length >= 4 && low.includes(normalizeText(s)));
+        const hasPronounRef = /\b(it|he|she|they|him|her|them|that|this|the movie|the film|the ending|the scene|nya|dia|mereka|filmnya|ceritanya|akhirnya|bagian)\b/i.test(low);
+        const qBaseTokens = tokenizeKeywords(raw);
+        const artTextNorm = normalizeText(art.chunks.map((c) => c.text).join(' '));
+        const hasTopicBaseOverlap = qBaseTokens.length > 0 && qBaseTokens.some((tk) => tokenMatchesText(tk, artTextNorm));
+        const soundsLikeFollowup = mentionsCurrent || explicitSectionMatch || hasPronounRef
+          || (hasTopicBaseOverlap && /^(why|how|who|when|where|what|did|does|was|were|is|are|tell me about|bahas bagian|lanjut ke|siapa|kenapa|kapan|gimana|apa|apakah|berapa)\b/i.test(low));
 
         if (soundsLikeFollowup) {
           const best = findBestArticleAnswer(art, raw, meta.shownParas, meta.shownSections);
-          // Only answer from current article if it actually matches well (or user explicitly named a section / current topic!)
-          if (best && (best.score >= 5.0 || explicitSectionMatch || (mentionsCurrent && best.score >= 2.5))) {
+          // Require actual base-keyword match (unless explicit section or pronoun reference!) so a brand-new question ("Why is the sky blue?") never gets trapped in the previous article!
+          const matchedBaseInBest = best && qBaseTokens.some((tk) => tokenMatchesText(tk, normalizeText(best.chunks.map((c) => c.text).join(' '))));
+          if (best && (explicitSectionMatch || (hasPronounRef && best.score >= 4.0) || (mentionsCurrent && best.score >= 2.5) || (matchedBaseInBest && best.score >= 6.5))) {
             const newSecs = Array.from(new Set([...(meta.shownSections || []), best.section]));
             const newParas = Array.from(new Set([...(meta.shownParas || []), ...best.chunks.map((c) => c.idx)]));
             updateMeta({ shownSections: newSecs, shownParas: newParas });
@@ -1074,15 +1357,14 @@
       }
     }
 
-    // 8. Live Verified Wikipedia Full-Article Lookup + Direct Question-Targeted Answer!
-    let topicQuery = extractCoreTopic(raw);
+    // 10. Live Verified Wikipedia Full-Article Lookup + Direct Question-Targeted Answer
+    const topicQuery = extractCoreTopic(raw);
     const tokens = tokenizeKeywords(topicQuery);
 
     if (tokens.length >= 1) {
-      const minScore = tokens.length >= 5 ? 62 : tokens.length >= 3 ? 52 : 46;
-      let wHit = await searchVerifiedWiki(topicQuery, useID, minScore, raw);
+      const minScore = tokens.length >= 5 ? 56 : tokens.length >= 3 ? 50 : 46;
+      let wHit = await searchVerifiedWiki(topicQuery, useID, minScore, raw, raw);
 
-      // If standalone lookup missed while a topic is active, try bridging `lastTopicTitle + userQuestion`!
       if (!wHit && meta.lastTopicTitle && tokens.length <= 4) {
         const bridged = `${meta.lastTopicTitle.replace(/\s*\([^)]+\)/, '')} ${topicQuery}`;
         wHit = await searchVerifiedWiki(bridged, useID, 52, `${meta.lastTopicTitle} ${raw}`);
@@ -1091,7 +1373,6 @@
       if (wHit) {
         const art = await loadFullWikiArticle(wHit.host, wHit.title);
         if (art.type !== 'disambiguation' && art.chunks.length) {
-          // Did the user ask a SPECIFIC question (who/why/when/how/ending/awards/cast/rules)? Pull the exact answering paragraph!
           const isSpecificQ = /\?|^(who|what|why|when|where|how|did|does|was|is|are|siapa|apa|kenapa|kapan|dimana|gimana|bagaimana|apakah)\b|\b(ending|oscar|award|director|cast|rules|tactics|cause|collapse|pemeran|sutradara|akhir|penyebab)\b/i.test(raw);
           const targeted = isSpecificQ ? findBestArticleAnswer(art, raw, [], []) : null;
           const fallbackNext = !targeted ? pickNextUnseenSection(art, ['Overview'], [0]) : null;
@@ -1111,7 +1392,6 @@
 
           const parts = [`**${art.title}**${art.desc ? ` — ${art.desc}` : ''}`];
           if (targeted && targeted.section !== 'Overview') {
-            // Put the DIRECT ANSWER first so the user gets their question answered immediately!
             parts.push('', `**${targeted.section}:**\n${targeted.chunks.map((c) => c.text).join('\n\n')}`);
             if (art.extract) parts.push('', `**${useID ? 'Ringkasan Umum:' : 'Quick Context:'}**\n${splitIntoSentences(art.extract).slice(0, 2).join(' ')}`);
           } else {
@@ -1126,20 +1406,16 @@
             parts.push('', `**${useID ? 'Lanjut Bedah:' : 'Continue Exploring:'}** ${unseenAngles.join(' · ')}`);
           }
 
-          return {
-            text: parts.join('\n'),
-            link: art.url,
-            followups: buildWikiFollowups(art, shownSecs, useID)
-          };
+          return { text: parts.join('\n'), link: art.url, followups: buildWikiFollowups(art, shownSecs, useID) };
         }
       }
 
-      // 9. Context-enriched Live Web/News Lookup (great for breaking events, recent sports, or niche guides!)
+      // 11. Context-enriched Live Web/News Lookup
       const webQuery = (meta.lastTopicTitle && tokens.length <= 3) ? `${meta.lastTopicTitle.replace(/\s*\([^)]+\)/, '')} ${topicQuery}` : topicQuery;
       const webSnips = await fetchLiveWebSnippets(webQuery, useID, 4);
       const relevantWeb = webSnips.filter((it) => {
-        const hay = `${it.title || ''} ${it.snippet || ''}`.toLowerCase();
-        const hitCount = tokens.filter((tk) => hay.includes(tk)).length;
+        const hay = normalizeText(`${it.title || ''} ${it.snippet || ''}`);
+        const hitCount = tokens.filter((tk) => tokenMatchesText(tk, hay)).length;
         return hitCount >= Math.min(2, tokens.length);
       }).slice(0, 3);
 
@@ -1152,7 +1428,7 @@
         const lines = relevantWeb.map((it) => `• **${it.title}**${it.host ? ` *(${it.host})*` : ''}${it.snippet ? ` — ${it.snippet}` : ''}`);
         return {
           text: (useID
-            ? `**🔎 Jawaban & Laporan Terbaru untuk “${topicQuery}”:**\n\n${lines.join('\n')}`
+            ? `**🔎 Hasil Live untuk “${topicQuery}”:**\n\n${lines.join('\n')}`
             : `**🔎 Live Results for “${topicQuery}”:**\n\n${lines.join('\n')}`),
           link: relevantWeb[0].url || null,
           followups: useID
@@ -1162,37 +1438,8 @@
       }
     }
 
-    // 10. Honest continuation fallback (never returns random Wikipedia pages, still keeps the conversation moving!)
-    const activeHint = meta.lastTopicTitle;
-    if (useID) {
-      return {
-        text: [
-          `Aku menangkap pertanyaanmu soal **"${raw}"**${activeHint ? ` (konteks: *${activeHint}*)` : ''}.`,
-          'Mode built-in (tanpa API key) mencari jawaban langsung di isi artikel Wikipedia & berita live, jadi untuk pertanyaan opini bebas atau percakapan terbuka, pasang **Gemini API key gratis** di **⚙️** biar bisa ngobrol penuh dengan AI.',
-          '',
-          activeHint
-            ? `Atau coba klik salah satu lanjutan soal **${activeHint}** di bawah, atau sebutkan nama topik/tokoh spesifik yang mau dibedah.`
-            : 'Coba tulis nama topik, film, tokoh, atau perbandingan (misal: *"bandingkan Arsenal dan Liverpool"*, *"kapan Majapahit berdiri?"*, *"cara kerja offside"*).'
-        ].join('\n'),
-        followups: activeHint
-          ? ['Lanjut bahas bagian berikutnya', `Kasih sudut pandang kontra soal ${activeHint}`, 'Jelasin lebih singkat & simpel']
-          : STARTER_PROMPTS.slice(0, 3)
-      };
-    }
-
-    return {
-      text: [
-        `Got your question about **"${raw}"**${activeHint ? ` (while discussing *${activeHint}*)` : ''}.`,
-        'Built-in mode searches real Wikipedia sections & live web articles rather than guessing — for open-ended back-and-forth AI reasoning, paste a free **Gemini API key** in **⚙️** above.',
-        '',
-        activeHint
-          ? `Or tap a continuation below for **${activeHint}**, or ask a specific factual/comparison question (e.g. *"compare X vs Y"*).`
-          : 'Try asking a specific question or comparison (e.g. *"How does offside work in football?"*, *"Compare Dune vs Arrival"*, *"What happened at the ending of Whiplash?"*).'
-      ].join('\n'),
-      followups: activeHint
-        ? ['Continue to the next angle', `Play devil’s advocate on ${activeHint}`, 'Explain that more simply']
-        : STARTER_PROMPTS.slice(0, 3)
-    };
+    // 12. Constructive open-ended discussion reply (NEVER dumps an API-key excuse wall!)
+    return buildOpenDiscussionReply(raw, useID, meta);
   }
 
   function cleanDisplayLabel(rawPrompt) {
@@ -1220,19 +1467,26 @@
     renderBubble();
 
     try {
-      let reply;
+      let reply = null;
+      // Tier 1: Saved Free Cloud API Key (Gemini / Groq / OpenRouter)
       if (disc.apiKey && disc.apiKey.trim()) {
         try {
-          reply = await askGeminiAPI(disc.messages, disc.apiKey, disc.model);
+          reply = await askCloudAI(disc.messages, disc.provider || 'gemini', disc.apiKey, disc.model);
         } catch (err) {
           const fallback = await askBuiltInCompanion(text);
           reply = {
-            text: `⚠️ Gemini API error (${err.message}). Using grounded built-in mode:\n\n` + fallback.text,
+            text: `⚠️ AI key error (${err.message}). Answered with built-in engine:\n\n` + fallback.text,
             link: fallback.link || null,
-            followups: fallback.followups || ['Check my API key in ⚙️ settings']
+            followups: fallback.followups || []
           };
         }
-      } else {
+      }
+      // Tier 2: Zero-Key Chrome Built-in On-Device AI (if browser supports it)
+      if (!reply && ui.localAiReady) {
+        reply = await tryLocalBrowserAI(disc.messages);
+      }
+      // Tier 3: Smart Built-in Q&A, Recommender, Decision & Multi-Turn Engine
+      if (!reply) {
         reply = await askBuiltInCompanion(text);
       }
 
@@ -1278,6 +1532,8 @@
     const root = ensureBubbleRoot();
     const disc = getBubbleState();
     const hasKey = Boolean(disc.apiKey && disc.apiKey.trim());
+    const provKey = AI_PROVIDERS[disc.provider] ? disc.provider : 'gemini';
+    const provCfg = AI_PROVIDERS[provKey];
 
     const topBtn = document.getElementById('btn-top-discuss');
     if (topBtn) {
@@ -1312,22 +1568,24 @@
       `;
     }).join('');
 
+    const statusLine = hasKey
+      ? `${provCfg.label.split(' (')[0]} (${esc(disc.model)})`
+      : ui.localAiReady
+      ? 'On-Device Chrome AI Active (Zero Key)'
+      : (disc.meta?.lastTopicTitle ? `Thread: ${esc(disc.meta.lastTopicTitle)}` : 'Smart Q&A · Free AI keys supported in ⚙️');
+
     root.innerHTML = `
       <div class="bubble-panel ${ui.expanded ? 'expanded' : ''}" role="dialog" aria-label="Discussion Bubble">
         <div class="bubble-header">
           <div>
             <div style="font-weight:700;font-size:15.5px;">💬 Deep Discussion Bubble</div>
-            <div style="font-size:11px;color:var(--text-muted);">
-              ${hasKey
-                ? `Gemini AI (${esc(disc.model || 'gemini-3.8-flash')})`
-                : (disc.meta?.lastTopicTitle ? `Thread: ${esc(disc.meta.lastTopicTitle)} · Add AI key in ⚙️` : 'Grounded Q&A Mode · Add free Gemini AI key in ⚙️')}
-            </div>
+            <div style="font-size:11px;color:var(--text-muted);">${statusLine}</div>
           </div>
           <div style="display:flex;gap:5px;align-items:center;">
             <button class="btn btn-ghost btn-xs" id="bubble-lang-btn" title="Switch Bubble Language (Auto / EN / ID)">${ui.replyLang === 'id' ? '🇮🇩 ID' : ui.replyLang === 'en' ? '🇬🇧 EN' : '🌐 Auto'}</button>
             <button class="btn btn-ghost btn-xs" id="bubble-save-spark" title="Save this discussion to Creative Studio">→ Spark</button>
             <button class="btn btn-ghost btn-xs" id="bubble-new" title="Start fresh discussion">New</button>
-            <button class="btn btn-ghost btn-xs" id="bubble-settings-btn" title="AI Settings">⚙️</button>
+            <button class="btn btn-ghost btn-xs" id="bubble-settings-btn" title="AI Provider Settings">⚙️</button>
             <button class="btn btn-ghost btn-xs" id="bubble-expand" title="Expand / Compact">${ui.expanded ? '↙' : '⤢'}</button>
             <button class="btn btn-ghost btn-xs" id="bubble-close" title="Minimize">✕</button>
           </div>
@@ -1335,14 +1593,19 @@
 
         ${ui.showSettings ? `
           <form id="bubble-settings-form" class="bubble-settings">
-            <div style="font-size:12.5px;font-weight:700;">Unlock Full Gemini AI Chat (Free Tier)</div>
+            <div style="font-size:12.5px;font-weight:700;">Optional: Connect a Free AI Key (Unlimited Chat)</div>
             <div class="text-muted" style="font-size:11.5px;">
-              Built-in mode answers directly from full Wikipedia articles &amp; live web sources. Paste a free <a class="ext-link-sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio key ↗</a> for unrestricted conversational AI (stored only on your device).
+              Get a free key from <a class="ext-link-sm" href="${esc(provCfg.keyUrl)}" target="_blank" rel="noopener noreferrer">${esc(provCfg.label)} ↗</a> — stored only in your browser.
             </div>
-            <input class="input" type="password" name="apiKey" value="${esc(disc.apiKey || '')}" placeholder="AIza... (leave empty for built-in Q&A)" />
+            <div class="inline-form">
+              <select class="select" name="provider" id="bubble-provider-sel" style="flex:1;">
+                ${Object.entries(AI_PROVIDERS).map(([k, v]) => `<option value="${k}" ${provKey === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}
+              </select>
+            </div>
+            <input class="input" type="password" name="apiKey" value="${esc(disc.apiKey || '')}" placeholder="${esc(provCfg.placeholder)} (leave empty for built-in mode)" />
             <div class="inline-form">
               <select class="select" name="model" style="flex:1;">
-                ${GEMINI_MODELS.map((m) => `<option value="${m}" ${(disc.model || 'gemini-3.8-flash') === m ? 'selected' : ''}>${m}</option>`).join('')}
+                ${provCfg.models.map((m) => `<option value="${esc(m)}" ${disc.model === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
               </select>
               <button class="btn btn-primary btn-xs" type="submit">Save</button>
             </div>
@@ -1351,11 +1614,11 @@
 
         <div class="bubble-messages" id="bubble-messages">
           ${msgsHTML}
-          ${ui.sending ? `<div class="bubble-msg msg-bot"><div class="bubble-msg-text">Finding exact answer &amp; context…</div></div>` : ''}
+          ${ui.sending ? `<div class="bubble-msg msg-bot"><div class="bubble-msg-text">Thinking…</div></div>` : ''}
         </div>
 
         <form id="bubble-input-form" class="bubble-input-bar">
-          <textarea class="input bubble-textarea" id="bubble-input" rows="2" placeholder="Ask a specific question, compare two things, or type 'lanjut / more' to continue..." ${ui.sending ? 'disabled' : ''}></textarea>
+          <textarea class="input bubble-textarea" id="bubble-input" rows="2" placeholder="Ask any question, compare A vs B, ask for recs, or say 'more / lanjut'..." ${ui.sending ? 'disabled' : ''}></textarea>
           <button class="btn btn-primary btn-sm" type="submit" ${ui.sending ? 'disabled' : ''}>Send</button>
         </form>
       </div>
@@ -1371,11 +1634,12 @@
     root.querySelector('#bubble-settings-btn').addEventListener('click', () => { ui.showSettings = !ui.showSettings; renderBubble(); });
 
     root.querySelector('#bubble-new').addEventListener('click', () => {
+      ui.localAiSession = null;
       S.mutate((s) => {
         s.discussion.meta = defaultMeta();
         s.discussion.messages = [{
           role: 'assistant',
-          text: 'Fresh page! Ask any specific question about a movie, history event, news story, sport, game, or story idea — and keep asking follow-ups to dig deeper.',
+          text: 'Fresh page! Ask any question — a movie, history event, everyday why/how, decision ("A or B"), or recommendation.',
           followups: STARTER_PROMPTS
         }];
       });
@@ -1398,16 +1662,26 @@
     });
 
     if (ui.showSettings) {
+      root.querySelector('#bubble-provider-sel')?.addEventListener('change', (e) => {
+        const nextProv = e.target.value;
+        S.mutate((s) => {
+          s.discussion.provider = nextProv;
+          s.discussion.model = AI_PROVIDERS[nextProv].models[0];
+        });
+        renderBubble();
+      });
       root.querySelector('#bubble-settings-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
+        const prov = fd.get('provider') || 'gemini';
         S.mutate((s) => {
+          s.discussion.provider = prov;
           s.discussion.apiKey = fd.get('apiKey').trim();
           s.discussion.model = fd.get('model');
         });
         ui.showSettings = false;
         renderBubble();
-        if (window.AtelierUI) window.AtelierUI.toast(disc.apiKey ? 'Gemini AI mode enabled!' : 'Switched to grounded Q&A mode.');
+        if (window.AtelierUI) window.AtelierUI.toast(disc.apiKey ? `${AI_PROVIDERS[prov].label.split(' (')[0]} AI enabled!` : 'Switched to built-in Q&A mode.');
       });
     }
 
