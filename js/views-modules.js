@@ -1,6 +1,6 @@
 /* =========================================================
-   Atelier OS — The 5 Life Pillar Modules
-   Studio (Craft) · Body & Outdoors · Mind & Culture Vault · Finance
+   Atelier OS — Core Modules
+   Creative Studio · Sports Hub · Books, Film & Games Vault
    ========================================================= */
 
 (function () {
@@ -9,15 +9,21 @@
 
   // Local UI filter state (remembers active tabs per device!)
   const filters = {
+    studioTool: S.getNavPref('studioTool', 'projects'), // 'projects' | 'sketch' | 'beat'
     studioMedium: 'All',
+    showAddProject: false,
+    showAddSpark: false,
     bodyTab: ['sports', 'tactics', 'learn'].includes(S.getNavPref('bodyTab', 'sports')) ? S.getNavPref('bodyTab', 'sports') : 'sports', // 'sports' | 'tactics' | 'learn'
     sportFeedCat: 'Soccer',
     scoreLeague: S.getNavPref('scoreLeague', 'epl'),
+    sportsTrackerOpen: false,
     learnSportIdx: 0,
     vaultTab: S.getNavPref('vaultTab', 'library'), // 'library' | 'guides'
     vaultType: 'All',
     vaultStatus: 'All',
     vaultQuery: '',
+    showAddVault: false,
+    showAddDeck: false,
     vaultRoulettePick: null,
     vaultReviewId: null,
     vaultReviewStars: 0,
@@ -584,152 +590,190 @@
       </div>
     `).join('') || '<div class="empty-state">No creative sparks captured yet.</div>';
 
-    container.innerHTML = `
-      <!-- Filter & New Project -->
-      <section class="card">
-        <div class="card-header" style="flex-wrap:wrap;">
-          <h2 class="card-title">Creative Projects Board</h2>
-          <div class="filter-bar">
-            ${mediums.map((m) => `<button class="filter-chip ${filters.studioMedium === m ? 'active' : ''}" data-medium-filter="${m}">${m}</button>`).join('')}
-            <button type="button" class="btn btn-primary btn-xs" id="studio-compile-zine">📘 Compile Zine</button>
-          </div>
+    const tool = filters.studioTool || 'projects';
+    const studioSwitcherHTML = `
+      <div class="filter-bar" style="justify-content:space-between;">
+        <div class="filter-bar">
+          <button type="button" class="filter-chip ${tool === 'projects' ? 'active' : ''}" data-studio-tool="projects">✦ Projects &amp; Sparks (${st.projects.length})</button>
+          <button type="button" class="filter-chip ${tool === 'sketch' ? 'active' : ''}" data-studio-tool="sketch">🖌️ Sketchpad${sketches.length ? ` (${sketches.length})` : ''}</button>
+          <button type="button" class="filter-chip ${tool === 'beat' ? 'active' : ''}" data-studio-tool="beat">🎛️ Beat Toy${beatUI.playing ? ' ●' : ''}</button>
         </div>
-        <div class="grid-2">${projectCards}</div>
-      </section>
+        <button type="button" class="btn btn-xs" id="studio-compile-zine">📘 Compile Zine</button>
+      </div>
+    `;
 
-      <section class="grid-2">
-        <!-- Add Project -->
-        <div class="card">
-          <div class="card-header"><h2 class="card-title">Start a New Project</h2></div>
-          <form id="form-add-project" class="stack" style="gap:10px;">
-            <div class="field-group">
-              <label class="field-label">Project Title</label>
-              <input class="input" name="title" placeholder="e.g., Midnight Rain Short Film / 5-Track Beat Tape" required />
+    container.innerHTML = `
+      ${studioSwitcherHTML}
+
+      ${tool === 'projects' ? `
+        <section class="card">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <h2 class="card-title">Creative Projects</h2>
+            <div class="filter-bar">
+              ${mediums.map((m) => `<button class="filter-chip ${filters.studioMedium === m ? 'active' : ''}" data-medium-filter="${m}">${m}</button>`).join('')}
+              <button type="button" class="btn btn-primary btn-xs" id="btn-toggle-add-proj">${filters.showAddProject ? '✕ Close' : '+ New Project'}</button>
             </div>
-            <div class="form-grid">
+          </div>
+          ${filters.showAddProject ? `
+            <form id="form-add-project" class="oracle-answer-box stack" style="gap:10px;margin-bottom:14px;border-color:var(--craft);">
+              <div class="form-grid">
+                <div class="field-group" style="grid-column:span 2;">
+                  <label class="field-label">Project Title</label>
+                  <input class="input" name="title" placeholder="e.g., Midnight Rain Short Film / 5-Track Beat Tape" required autofocus />
+                </div>
+                <div class="field-group">
+                  <label class="field-label">Medium</label>
+                  <select class="select" name="medium">${mediums.slice(1).map((m) => `<option>${m}</option>`).join('')}</select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label">Status</label>
+                  <select class="select" name="status">
+                    <option>Idea</option>
+                    <option selected>In Progress</option>
+                    <option>Polishing</option>
+                    <option>Shipped</option>
+                  </select>
+                </div>
+              </div>
               <div class="field-group">
-                <label class="field-label">Medium</label>
-                <select class="select" name="medium">
+                <label class="field-label">Concept / Notes</label>
+                <textarea class="textarea" name="notes" rows="2" placeholder="Mood, references, next milestone..."></textarea>
+              </div>
+              <div style="display:flex;justify-content:flex-end;gap:6px;">
+                <button type="button" class="btn btn-ghost btn-xs" id="btn-cancel-add-proj">Cancel</button>
+                <button class="btn btn-primary btn-xs" type="submit">+ Create Project</button>
+              </div>
+            </form>
+          ` : ''}
+          <div class="grid-2">${projectCards}</div>
+        </section>
+
+        <section class="card">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div style="display:flex;gap:8px;align-items:center;">
+              <h2 class="card-title">Idea Scratchpad &amp; Sparks</h2>
+              <span class="pill pill-craft">${st.sparks.length}</span>
+            </div>
+            <button type="button" class="btn btn-xs" id="btn-toggle-add-spark">${filters.showAddSpark ? '✕ Close' : '+ Add Spark'}</button>
+          </div>
+          ${filters.showAddSpark ? `
+            <form id="form-add-spark" class="stack" style="gap:8px;margin-bottom:14px;">
+              <textarea class="textarea" name="text" rows="2" placeholder="Capture a lyric, photo idea, plot hook, or design inspiration..." required autofocus></textarea>
+              <div class="inline-form">
+                <select class="select" name="medium" style="width:130px;">
                   ${mediums.slice(1).map((m) => `<option>${m}</option>`).join('')}
                 </select>
+                <input class="input" name="source" placeholder="Inspired by (e.g., Photo-walk, Book, Anime)" style="flex:1;" />
+                <button class="btn btn-primary btn-sm" type="submit">Save Spark</button>
               </div>
-              <div class="field-group">
-                <label class="field-label">Status</label>
-                <select class="select" name="status">
-                  <option>Idea</option>
-                  <option selected>In Progress</option>
-                  <option>Polishing</option>
-                  <option>Shipped</option>
-                </select>
-              </div>
-            </div>
-            <div class="field-group">
-              <label class="field-label">Concept / Notes</label>
-              <textarea class="textarea" name="notes" placeholder="Mood, references, next milestone..."></textarea>
-            </div>
-            <button class="btn btn-primary" type="submit">+ Create Project (+15 Craft XP)</button>
-          </form>
-        </div>
+            </form>
+          ` : ''}
+          <div class="stack" style="gap:8px;max-height:360px;overflow-y:auto;">${sparksList}</div>
+        </section>
+      ` : ''}
 
-        <!-- Creative Sparks & Inspiration Feed -->
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">Idea Scratchpad &amp; Sparks</h2>
-            <span class="pill pill-craft">${st.sparks.length} sparks</span>
-          </div>
-          <form id="form-add-spark" class="stack" style="gap:8px;margin-bottom:14px;">
-            <textarea class="textarea" name="text" placeholder="Capture a lyric, photo idea, plot hook, or design inspiration..." required></textarea>
-            <div class="inline-form">
-              <select class="select" name="medium" style="width:130px;">
-                ${mediums.slice(1).map((m) => `<option>${m}</option>`).join('')}
-              </select>
-              <input class="input" name="source" placeholder="Inspired by (e.g., Photo-walk, Book, Anime)" style="flex:1;" />
-              <button class="btn btn-primary" type="submit">Save Spark</button>
+      ${tool === 'sketch' ? `
+        <section class="card" style="border-color:var(--culture);">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <h2 class="card-title">🖌️ Cozy Chalk &amp; Ink Sketchpad</h2>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-xs" id="sk-undo">↩ Undo</button>
+              <button type="button" class="btn btn-ghost btn-xs text-danger" id="sk-clear">Clear</button>
+              <button type="button" class="btn btn-xs" id="sk-png">⬇ PNG</button>
+              <button type="button" class="btn btn-primary btn-xs" id="sk-save">💾 Save to Gallery</button>
             </div>
-          </form>
-          <div class="stack" style="gap:8px;max-height:330px;overflow-y:auto;">${sparksList}</div>
-        </div>
-      </section>
-
-      <!-- Cozy Chalk & Ink Sketchpad -->
-      <section class="card" style="border-color:var(--culture);">
-        <div class="card-header" style="flex-wrap:wrap;">
-          <h2 class="card-title">🖌️ Cozy Chalk &amp; Ink Sketchpad</h2>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="btn btn-xs" id="sk-undo">↩ Undo</button>
-            <button type="button" class="btn btn-ghost btn-xs text-danger" id="sk-clear">Clear</button>
-            <button type="button" class="btn btn-xs" id="sk-png">⬇ PNG</button>
-            <button type="button" class="btn btn-primary btn-xs" id="sk-save">💾 Save to Gallery</button>
           </div>
-        </div>
-        <div class="filter-bar" style="margin-bottom:10px;">
-          ${CHALK_COLORS.map((c) => `
-            <button type="button" class="swatch-btn ${!sketchUI.erasing && sketchUI.color === c.hex ? 'active' : ''}" data-sk-color="${c.hex}" title="${c.name}" style="background:${c.hex};"></button>
-          `).join('')}
-          <button type="button" class="filter-chip ${sketchUI.erasing ? 'active' : ''}" id="sk-eraser" style="padding:3px 10px;">Eraser</button>
-          <span class="text-muted" style="margin:0 4px;">|</span>
-          ${[[2, 'Fine'], [5, 'Marker'], [11, 'Chalk']].map(([sz, lbl]) => `
-            <button type="button" class="filter-chip ${sketchUI.size === sz ? 'active' : ''}" data-sk-size="${sz}" style="padding:3px 10px;">${lbl}</button>
-          `).join('')}
-        </div>
-        <div class="map-canvas-wrap" style="border-color:var(--culture);">
-          <canvas id="studio-sketch-canvas" width="760" height="340" class="sketch-canvas"></canvas>
-        </div>
-        ${sketches.length ? `
-          <div style="margin-top:14px;">
-            <div class="field-label" style="margin-bottom:8px;">Saved Sketches (${sketches.length})</div>
-            <div class="grid-2">
-              ${sketches.map((sk) => `
-                <div class="item-card" style="padding:10px;gap:6px;transform:none;">
-                  <img src="${esc(sk.dataUrl)}" alt="${esc(sk.title)}" class="zine-photo" style="height:130px;" />
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                    <span class="text-muted" style="font-size:11.5px;">${esc(sk.title)} · ${esc(sk.date)}</span>
-                    <button class="btn btn-ghost btn-xs text-danger" data-del-sketch="${sk.id}">✕</button>
+          <div class="filter-bar" style="margin-bottom:10px;">
+            ${CHALK_COLORS.map((c) => `
+              <button type="button" class="swatch-btn ${!sketchUI.erasing && sketchUI.color === c.hex ? 'active' : ''}" data-sk-color="${c.hex}" title="${c.name}" style="background:${c.hex};"></button>
+            `).join('')}
+            <button type="button" class="filter-chip ${sketchUI.erasing ? 'active' : ''}" id="sk-eraser" style="padding:3px 10px;">Eraser</button>
+            <span class="text-muted" style="margin:0 4px;">|</span>
+            ${[[2, 'Fine'], [5, 'Marker'], [11, 'Chalk']].map(([sz, lbl]) => `
+              <button type="button" class="filter-chip ${sketchUI.size === sz ? 'active' : ''}" data-sk-size="${sz}" style="padding:3px 10px;">${lbl}</button>
+            `).join('')}
+          </div>
+          <div class="map-canvas-wrap" style="border-color:var(--culture);">
+            <canvas id="studio-sketch-canvas" width="760" height="340" class="sketch-canvas"></canvas>
+          </div>
+          ${sketches.length ? `
+            <div style="margin-top:14px;">
+              <div class="field-label" style="margin-bottom:8px;">Saved Sketches (${sketches.length})</div>
+              <div class="grid-2">
+                ${sketches.map((sk) => `
+                  <div class="item-card" style="padding:10px;gap:6px;transform:none;">
+                    <img src="${esc(sk.dataUrl)}" alt="${esc(sk.title)}" class="zine-photo" style="height:130px;" />
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                      <span class="text-muted" style="font-size:11.5px;">${esc(sk.title)} · ${esc(sk.date)}</span>
+                      <button class="btn btn-ghost btn-xs text-danger" data-del-sketch="${sk.id}">✕</button>
+                    </div>
                   </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
-      </section>
-
-      <!-- Cozy 8-Step Lo-Fi Beat Toy -->
-      <section class="card" style="border-color:var(--mind);">
-        <div class="card-header" style="flex-wrap:wrap;">
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <h2 class="card-title">🎛️ Cozy Lo-Fi Beat Toy</h2>
-            <span class="pill pill-mind">${beatUI.bpm} BPM</span>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="btn btn-primary btn-xs" id="beat-toggle">${beatUI.playing ? '⏹ Stop' : '▶ Play Loop'}</button>
-            <button type="button" class="btn btn-ghost btn-xs" data-beat-preset="lofi">🌧️ Lo-Fi</button>
-            <button type="button" class="btn btn-ghost btn-xs" data-beat-preset="jazz">🎷 Boom-Bap</button>
-            <button type="button" class="btn btn-ghost btn-xs" data-beat-preset="drift">🌙 Drift</button>
-            <button type="button" class="btn btn-ghost btn-xs text-danger" id="beat-clear">Clear</button>
-          </div>
-        </div>
-        <div class="beat-grid">
-          ${BEAT_ROWS.map((row, rIdx) => `
-            <div class="beat-row">
-              <span class="beat-label">${row.name}</span>
-              <div class="beat-steps">
-                ${beatUI.grid[rIdx].map((on, cIdx) => `
-                  <button type="button" class="beat-pad ${on ? 'is-on' : ''} ${beatUI.step === cIdx ? 'is-playhead' : ''}" data-beat-row="${rIdx}" data-beat-col="${cIdx}" style="--pad-color:${row.color};" aria-label="${row.name} step ${cIdx + 1}"></button>
                 `).join('')}
               </div>
             </div>
-          `).join('')}
-        </div>
-        <div style="display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap;">
-          <span class="text-muted" style="font-size:12px;">Tempo:</span>
-          <input type="range" id="beat-bpm" min="60" max="124" step="2" value="${beatUI.bpm}" style="width:150px;" />
-          <span class="text-muted" style="font-size:11.5px;">Tap glowing pads to build a chill beat while sketching or writing (100% offline!).</span>
-        </div>
-      </section>
+          ` : ''}
+        </section>
+      ` : ''}
+
+      ${tool === 'beat' ? `
+        <section class="card" style="border-color:var(--mind);">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <h2 class="card-title">🎛️ Cozy Lo-Fi Beat Toy</h2>
+              <span class="pill pill-mind">${beatUI.bpm} BPM</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-primary btn-xs" id="beat-toggle">${beatUI.playing ? '⏹ Stop' : '▶ Play Loop'}</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-beat-preset="lofi">🌧️ Lo-Fi</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-beat-preset="jazz">🎷 Boom-Bap</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-beat-preset="drift">🌙 Drift</button>
+              <button type="button" class="btn btn-ghost btn-xs text-danger" id="beat-clear">Clear</button>
+            </div>
+          </div>
+          <div class="beat-grid">
+            ${BEAT_ROWS.map((row, rIdx) => `
+              <div class="beat-row">
+                <span class="beat-label">${row.name}</span>
+                <div class="beat-steps">
+                  ${beatUI.grid[rIdx].map((on, cIdx) => `
+                    <button type="button" class="beat-pad ${on ? 'is-on' : ''} ${beatUI.step === cIdx ? 'is-playhead' : ''}" data-beat-row="${rIdx}" data-beat-col="${cIdx}" style="--pad-color:${row.color};" aria-label="${row.name} step ${cIdx + 1}"></button>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap;">
+            <span class="text-muted" style="font-size:12px;">Tempo:</span>
+            <input type="range" id="beat-bpm" min="60" max="124" step="2" value="${beatUI.bpm}" style="width:150px;" />
+            <span class="text-muted" style="font-size:11.5px;">Tap pads to build a chill beat while sketching or writing (100% offline).</span>
+          </div>
+        </section>
+      ` : ''}
     `;
+
+    container.querySelectorAll('[data-studio-tool]').forEach((b) => {
+      b.addEventListener('click', () => {
+        filters.studioTool = b.dataset.studioTool;
+        S.saveNavPref('studioTool', filters.studioTool);
+        renderStudio(container);
+      });
+    });
 
     const compBtn = container.querySelector('#studio-compile-zine');
     if (compBtn) compBtn.addEventListener('click', () => window.AtelierZine?.openPrintableZine());
+
+    container.querySelector('#btn-toggle-add-proj')?.addEventListener('click', () => {
+      filters.showAddProject = !filters.showAddProject;
+      renderStudio(container);
+    });
+    container.querySelector('#btn-cancel-add-proj')?.addEventListener('click', () => {
+      filters.showAddProject = false;
+      renderStudio(container);
+    });
+    container.querySelector('#btn-toggle-add-spark')?.addEventListener('click', () => {
+      filters.showAddSpark = !filters.showAddSpark;
+      renderStudio(container);
+    });
 
     container.querySelectorAll('[data-medium-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -790,9 +834,10 @@
       });
     });
 
-    container.querySelector('#form-add-project').addEventListener('submit', (e) => {
+    container.querySelector('#form-add-project')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
+      filters.showAddProject = false;
       S.mutate((s) => {
         s.projects.unshift({
           id: S.uid('prj'),
@@ -808,9 +853,10 @@
       window.AtelierUI.toast('+15 Craft XP — New project added!');
     });
 
-    container.querySelector('#form-add-spark').addEventListener('submit', (e) => {
+    container.querySelector('#form-add-spark')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
+      filters.showAddSpark = false;
       S.mutate((s) => {
         s.sparks.unshift({
           id: S.uid('spk'),
@@ -1102,63 +1148,75 @@
           <div class="grid-2" style="gap:10px;">${feedHTML}</div>
         </section>
 
-        <section class="grid-2">
-          <div class="card" style="border-color:var(--craft);">
-            <div class="card-header"><h2 class="card-title">⭐ Teams, Fighters &amp; Players</h2></div>
-            <div class="stack" style="gap:8px;margin-bottom:12px;">
-              ${(sp.following || []).map((f) => `
-                <div class="log-row" style="padding:8px 11px;">
-                  <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
-                    <span class="pill pill-craft">${esc(f.sport)}</span>
-                    <strong>${esc(f.name)}</strong>
-                  </div>
-                  <div style="display:flex;gap:5px;">
-                    <button class="btn btn-xs" data-sp-search="${esc(f.name + ' ' + f.sport + ' news')}">🔍 Latest</button>
-                    <button class="btn btn-ghost btn-xs text-danger" data-del-follow="${f.id}">✕</button>
-                  </div>
-                </div>
-              `).join('') || '<div class="text-muted" style="font-size:12.5px;">Pin your favorite soccer club, NBA team, UFC fighter, or esports roster!</div>'}
-            </div>
-            <form id="form-add-follow" class="inline-form">
-              <select class="select" name="sport" style="width:125px;">
-                <option>Soccer</option><option>Basketball</option><option>MMA</option><option>Esports</option><option>F1</option><option>Badminton</option><option>Other</option>
-              </select>
-              <input class="input" name="name" placeholder="Team / Fighter / Player..." style="flex:1;" required />
-              <button class="btn btn-primary btn-xs" type="submit">+ Follow</button>
-            </form>
-          </div>
-
-          <div class="card" style="border-color:var(--mind);">
-            <div class="card-header"><h2 class="card-title">📈 Matchday Notes</h2></div>
-            <div class="stack" style="gap:8px;margin-bottom:12px;max-height:240px;overflow-y:auto;">
-              ${(sp.matchLog || []).map((m) => `
-                <div class="log-row" style="align-items:flex-start;">
-                  <div class="log-left">
-                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                      <span class="pill pill-mind">${esc(m.sport)}</span>
-                      <strong>${esc(m.title)}</strong>
+        <details class="atelier-drawer-card" id="sports-tracker-drawer" ${filters.sportsTrackerOpen ? 'open' : ''}>
+          <summary>
+            <span>⭐ My Teams &amp; Matchday Notes</span>
+            <span class="drawer-meta">${(sp.following || []).length} followed · ${(sp.matchLog || []).length} notes</span>
+          </summary>
+          <div class="drawer-card-body">
+            <section class="grid-2">
+              <div class="stack" style="gap:10px;">
+                <div class="field-label">⭐ Teams, Fighters &amp; Players</div>
+                <div class="stack" style="gap:8px;">
+                  ${(sp.following || []).map((f) => `
+                    <div class="log-row" style="padding:8px 11px;">
+                      <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+                        <span class="pill pill-craft">${esc(f.sport)}</span>
+                        <strong>${esc(f.name)}</strong>
+                      </div>
+                      <div style="display:flex;gap:5px;">
+                        <button class="btn btn-xs" data-sp-search="${esc(f.name + ' ' + f.sport + ' news')}">🔍 Latest</button>
+                        <button class="btn btn-ghost btn-xs text-danger" data-del-follow="${f.id}">✕</button>
+                      </div>
                     </div>
-                    ${m.note ? `<div class="text-muted" style="font-size:12px;">${esc(m.note)}</div>` : ''}
-                  </div>
-                  <button class="btn btn-ghost btn-xs text-danger" data-del-match="${m.id}">✕</button>
+                  `).join('') || '<div class="text-muted" style="font-size:12.5px;">Pin your favorite soccer club, NBA team, UFC fighter, or esports roster!</div>'}
                 </div>
-              `).join('') || '<div class="text-muted" style="font-size:12.5px;">Log a wild match, fight, or tournament takeaway!</div>'}
-            </div>
-            <form id="form-add-match" class="stack" style="gap:8px;">
-              <div class="inline-form">
-                <select class="select" name="sport" style="width:125px;">
-                  <option>Soccer</option><option>Basketball</option><option>MMA</option><option>Esports</option><option>Other</option>
-                </select>
-                <input class="input" name="title" placeholder="Match or fight (e.g., Arsenal 2-1)" style="flex:1;" required />
+                <form id="form-add-follow" class="inline-form">
+                  <select class="select" name="sport" style="width:125px;">
+                    <option>Soccer</option><option>Basketball</option><option>MMA</option><option>Esports</option><option>F1</option><option>Badminton</option><option>Other</option>
+                  </select>
+                  <input class="input" name="name" placeholder="Team / Fighter / Player..." style="flex:1;" required />
+                  <button class="btn btn-primary btn-xs" type="submit">+ Follow</button>
+                </form>
               </div>
-              <div class="inline-form">
-                <input class="input" name="note" placeholder="Tactical takeaway or favorite moment..." style="flex:1;" />
-                <button class="btn btn-primary btn-xs" type="submit">+ Log</button>
+
+              <div class="stack" style="gap:10px;">
+                <div class="field-label">📈 Matchday Notes</div>
+                <div class="stack" style="gap:8px;max-height:240px;overflow-y:auto;">
+                  ${(sp.matchLog || []).map((m) => `
+                    <div class="log-row" style="align-items:flex-start;">
+                      <div class="log-left">
+                        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                          <span class="pill pill-mind">${esc(m.sport)}</span>
+                          <strong>${esc(m.title)}</strong>
+                        </div>
+                        ${m.note ? `<div class="text-muted" style="font-size:12px;">${esc(m.note)}</div>` : ''}
+                      </div>
+                      <button class="btn btn-ghost btn-xs text-danger" data-del-match="${m.id}">✕</button>
+                    </div>
+                  `).join('') || '<div class="text-muted" style="font-size:12.5px;">Log a wild match, fight, or tournament takeaway!</div>'}
+                </div>
+                <form id="form-add-match" class="stack" style="gap:8px;">
+                  <div class="inline-form">
+                    <select class="select" name="sport" style="width:125px;">
+                      <option>Soccer</option><option>Basketball</option><option>MMA</option><option>Esports</option><option>Other</option>
+                    </select>
+                    <input class="input" name="title" placeholder="Match or fight (e.g., Arsenal 2-1)" style="flex:1;" required />
+                  </div>
+                  <div class="inline-form">
+                    <input class="input" name="note" placeholder="Tactical takeaway or favorite moment..." style="flex:1;" />
+                    <button class="btn btn-primary btn-xs" type="submit">+ Log</button>
+                  </div>
+                </form>
               </div>
-            </form>
+            </section>
           </div>
-        </section>
+        </details>
       `;
+
+      container.querySelector('#sports-tracker-drawer')?.addEventListener('toggle', (e) => {
+        filters.sportsTrackerOpen = e.target.open;
+      });
 
       container.querySelectorAll('[data-body-tab]').forEach((b) => b.addEventListener('click', () => { filters.bodyTab = b.dataset.bodyTab; S.saveNavPref('bodyTab', filters.bodyTab); renderBody(container); }));
       container.querySelectorAll('[data-score-lg]').forEach((b) => b.addEventListener('click', () => {
@@ -1474,25 +1532,36 @@
       ];
 
       container.innerHTML = `
-        ${tabsBarHTML}
-        <section class="card" style="padding:14px 18px;border-color:var(--mind);">
-          <div class="filter-bar">
-            <span class="pill pill-mind">🎮 1-Click Game Companion Templates:</span>
+        <div class="filter-bar" style="justify-content:space-between;">
+          ${tabsBarHTML}
+          <button type="button" class="btn btn-primary btn-xs" id="btn-toggle-add-deck">${filters.showAddDeck ? '✕ Close' : '+ New Build Sheet'}</button>
+        </div>
+        ${filters.showAddDeck ? `
+          <section class="card" style="border-color:var(--craft);">
+            <div class="card-header"><h2 class="card-title">Pin a Game Build, Tactics or Career Sheet</h2></div>
+            <form id="form-add-deck" class="form-grid">
+              <div class="field-group"><label class="field-label">Game</label><input class="input" name="game" placeholder="e.g., Football Manager, Elden Ring, Balatro, CS2..." required autofocus /></div>
+              <div class="field-group"><label class="field-label">Build / Career / Guide Title</label><input class="input" name="buildTitle" placeholder="e.g., Underdog 4-3-3 Press / Dex Bleed Build" required /></div>
+              <div class="field-group"><label class="field-label">Class / Team / Role</label><input class="input" name="classInfo" placeholder="e.g., Club, Hero, Class, or Playstyle" /></div>
+              <div class="field-group"><label class="field-label">Guide / Wiki Link (optional)</label><input class="input" type="url" name="buildUrl" placeholder="https://..." /></div>
+              <div class="field-group" style="grid-column:1 / -1;flex-direction:row;justify-content:flex-end;gap:6px;">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-add-deck">Cancel</button>
+                <button class="btn btn-primary btn-sm" type="submit">+ Create Game Sheet</button>
+              </div>
+            </form>
+          </section>
+        ` : ''}
+        <details class="atelier-drawer" ${decks.length === 0 ? 'open' : ''}>
+          <summary>🎮 1-Click Starter Templates (${QUICK_TEMPLATES.length})</summary>
+          <div class="filter-bar" style="margin-top:10px;">
             ${QUICK_TEMPLATES.map((t, idx) => `<button type="button" class="btn btn-xs" data-quick-deck="${idx}">+ ${esc(t.game)}</button>`).join('')}
           </div>
-        </section>
+        </details>
         <section class="stack">${decksHTML}</section>
-        <section class="card">
-          <div class="card-header"><h2 class="card-title">+ Pin Any Game Build, Tactics or Career Sheet</h2></div>
-          <form id="form-add-deck" class="form-grid">
-            <div class="field-group"><label class="field-label">Game</label><input class="input" name="game" placeholder="e.g., Football Manager, Elden Ring, Balatro, CS2, Stardew..." required /></div>
-            <div class="field-group"><label class="field-label">Build / Career / Guide Title</label><input class="input" name="buildTitle" placeholder="e.g., Underdog 4-3-3 Press / Dex Bleed Build" required /></div>
-            <div class="field-group"><label class="field-label">Class / Team / Role</label><input class="input" name="classInfo" placeholder="e.g., Club, Hero, Class, or Playstyle" /></div>
-            <div class="field-group"><label class="field-label">Guide / Wiki Link (optional)</label><input class="input" type="url" name="buildUrl" placeholder="https://..." /></div>
-            <div class="field-group" style="grid-column:1 / -1;"><button class="btn btn-primary" type="submit">+ Create Game Sheet</button></div>
-          </form>
-        </section>
       `;
+
+      container.querySelector('#btn-toggle-add-deck')?.addEventListener('click', () => { filters.showAddDeck = !filters.showAddDeck; renderVault(container); });
+      container.querySelector('#btn-cancel-add-deck')?.addEventListener('click', () => { filters.showAddDeck = false; renderVault(container); });
 
       container.querySelectorAll('[data-vault-tab]').forEach((b) => b.addEventListener('click', () => { filters.vaultTab = b.dataset.vaultTab; S.saveNavPref('vaultTab', filters.vaultTab); renderVault(container); }));
       container.querySelectorAll('[data-quick-deck]').forEach((b) => {
@@ -1551,10 +1620,11 @@
       container.querySelectorAll('[data-del-deck]').forEach((b) => {
         b.addEventListener('click', () => S.mutate((s) => { s.gameDecks = (s.gameDecks || []).filter((x) => x.id !== b.dataset.delDeck); }));
       });
-      container.querySelector('#form-add-deck').addEventListener('submit', (e) => {
+      container.querySelector('#form-add-deck')?.addEventListener('submit', (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
         const gameName = fd.get('game').trim();
+        filters.showAddDeck = false;
         S.mutate((s) => {
           if (!s.gameDecks) s.gameDecks = [];
           s.gameDecks.unshift({
@@ -1670,7 +1740,11 @@
           </div>
         </div>
       `;
-    }).join('') || '<div class="empty-state">No library items match your filters. Add a book, course, game, movie, series, or anime below!</div>';
+    }).join('') || `
+      <div class="empty-state" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+        <span>No library items match your filters yet.</span>
+        <button type="button" class="btn btn-primary btn-xs" id="btn-empty-add-vault">+ Add Book, Film, Series or Game</button>
+      </div>`;
 
     const rouletteItem = filters.vaultRoulettePick
       ? st.vault.find((v) => v.id === filters.vaultRoulettePick) || null
@@ -1682,10 +1756,50 @@
         <div class="card-header" style="flex-wrap:wrap;">
           <h2 class="card-title">Books, Film &amp; Games (${filtered.length})</h2>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-xs" id="btn-vault-pick" ${roulettePool.length || filtered.length ? '' : 'disabled'}>${rouletteLabel}</button>
-            <input class="input" id="vault-search" placeholder="Search titles or reviews..." value="${esc(filters.vaultQuery)}" style="max-width:220px;" />
+            <button type="button" class="btn btn-primary btn-xs" id="btn-toggle-add-vault">${filters.showAddVault ? '✕ Close' : '+ Add Item'}</button>
+            <button type="button" class="btn btn-xs" id="btn-vault-pick" ${roulettePool.length || filtered.length ? '' : 'disabled'}>${rouletteLabel}</button>
+            <input class="input" id="vault-search" placeholder="Search titles or reviews..." value="${esc(filters.vaultQuery)}" style="max-width:200px;" />
           </div>
         </div>
+        ${filters.showAddVault ? `
+          <form id="form-add-vault" class="oracle-answer-box form-grid" style="margin-bottom:14px;border-color:var(--craft);">
+            <div class="field-group">
+              <label class="field-label">Type</label>
+              <select class="select" name="type">
+                <option>Book</option>
+                <option>Course</option>
+                <option>Game</option>
+                <option>Movie</option>
+                <option>Series</option>
+                <option>Anime</option>
+              </select>
+            </div>
+            <div class="field-group" style="grid-column: span 2;">
+              <label class="field-label">Title</label>
+              <input class="input" name="title" placeholder="e.g., Atomic Habits, Elden Ring, Spirited Away..." required autofocus />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Status</label>
+              <select class="select" name="status">
+                <option>Active</option>
+                <option selected>Backlog</option>
+                <option>Completed</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Progress</label>
+              <input class="input" name="progress" placeholder="e.g., Ch. 3 / Ep. 12 / 15 hrs" />
+            </div>
+            <div class="field-group" style="grid-column: span 2;">
+              <label class="field-label">Short Note / Takeaway</label>
+              <input class="input" name="takeaway" placeholder="Why it caught your eye, or what stood out..." />
+            </div>
+            <div class="field-group" style="flex-direction:row;justify-content:flex-end;align-items:flex-end;gap:6px;">
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-cancel-add-vault">Cancel</button>
+              <button class="btn btn-primary btn-xs" type="submit">+ Save to Library</button>
+            </div>
+          </form>
+        ` : ''}
         ${rouletteItem ? `
           <div class="oracle-answer-box" style="margin-bottom:12px;border-color:var(--culture);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
             <div style="min-width:0;flex:1;">
@@ -1712,50 +1826,11 @@
         </div>
         <div class="grid-2">${vaultCards}</div>
       </section>
-
-      <!-- Add Vault Item -->
-      <section class="card">
-        <div class="card-header">
-          <h2 class="card-title">Add to Mind &amp; Culture Vault</h2>
-        </div>
-        <form id="form-add-vault" class="form-grid">
-          <div class="field-group">
-            <label class="field-label">Type</label>
-            <select class="select" name="type">
-              <option>Book</option>
-              <option>Course</option>
-              <option>Game</option>
-              <option>Movie</option>
-              <option>Series</option>
-              <option>Anime</option>
-            </select>
-          </div>
-          <div class="field-group" style="grid-column: span 2;">
-            <label class="field-label">Title</label>
-            <input class="input" name="title" placeholder="e.g., Atomic Habits, Elden Ring, Spirited Away..." required />
-          </div>
-          <div class="field-group">
-            <label class="field-label">Status</label>
-            <select class="select" name="status">
-              <option>Active</option>
-              <option>Backlog</option>
-              <option>Completed</option>
-            </select>
-          </div>
-          <div class="field-group">
-            <label class="field-label">Progress</label>
-            <input class="input" name="progress" placeholder="e.g., Ch. 3 / Ep. 12 / 15 hrs" />
-          </div>
-          <div class="field-group" style="grid-column: span 3;">
-            <label class="field-label">Takeaway / Creative Inspiration Note</label>
-            <input class="input" name="takeaway" placeholder="What stood out? Story, visuals, music, or a lesson you want to remember?" />
-          </div>
-          <div class="field-group" style="justify-content:flex-end;">
-            <button class="btn btn-primary" type="submit">+ Add to Vault</button>
-          </div>
-        </form>
-      </section>
     `;
+
+    container.querySelector('#btn-toggle-add-vault')?.addEventListener('click', () => { filters.showAddVault = !filters.showAddVault; renderVault(container); });
+    container.querySelector('#btn-cancel-add-vault')?.addEventListener('click', () => { filters.showAddVault = false; renderVault(container); });
+    container.querySelector('#btn-empty-add-vault')?.addEventListener('click', () => { filters.showAddVault = true; renderVault(container); });
 
     container.querySelectorAll('[data-vault-tab]').forEach((b) => b.addEventListener('click', () => { filters.vaultTab = b.dataset.vaultTab; S.saveNavPref('vaultTab', filters.vaultTab); renderVault(container); }));
 
@@ -1940,7 +2015,7 @@
       });
     });
 
-    container.querySelector('#form-add-vault').addEventListener('submit', (e) => {
+    container.querySelector('#form-add-vault')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const type = fd.get('type');
@@ -1949,6 +2024,7 @@
       const takeaway = fd.get('takeaway').trim();
       const pillar = (type === 'Book' || type === 'Course') ? 'mind' : 'culture';
       const newId = S.uid('vlt');
+      filters.showAddVault = false;
       if (status === 'Completed') {
         filters.vaultReviewId = newId;
         filters.vaultReviewStars = 0;
@@ -1978,241 +2054,10 @@
     });
   }
 
-  /* -------------------------------------------------------
-     6. FINANCE & LIFE ADMIN (WEALTH)
-     ------------------------------------------------------- */
-  function renderFinance(container) {
-    const st = S.getState();
-    const cur = st.currency || '$';
-    const fmt = (n) => `${cur}${Number(n || 0).toLocaleString()}`;
-
-    const totalIncome = st.transactions.filter((t) => t.type === 'income').reduce((a, t) => a + Number(t.amount), 0);
-    const totalExpense = st.transactions.filter((t) => t.type === 'expense').reduce((a, t) => a + Number(t.amount), 0);
-    const netBalance = totalIncome - totalExpense;
-    const savingsRate = totalIncome > 0 ? Math.round((netBalance / totalIncome) * 100) : 0;
-
-    // Budget progress bars
-    const budgetHTML = st.budgets.map((b) => {
-      const spent = st.transactions
-        .filter((t) => t.type === 'expense' && t.category === b.category)
-        .reduce((sum, t) => sum + Number(t.amount), 0);
-      const pct = b.limit > 0 ? Math.min(100, Math.round((spent / b.limit) * 100)) : 0;
-      const over = spent > b.limit;
-      return `
-        <div class="item-card" style="gap:6px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>${esc(b.category)}</strong>
-            <span class="mono ${over ? 'text-danger' : ''}">${fmt(spent)} / ${fmt(b.limit)}</span>
-          </div>
-          <div class="xp-bar"><div class="xp-fill" style="width:${pct}%;background:${over ? 'var(--danger)' : 'var(--wealth)'};"></div></div>
-        </div>
-      `;
-    }).join('');
-
-    // Hobby Savings Goals
-    const goalsHTML = st.savingsGoals.map((g) => {
-      const pct = g.target > 0 ? Math.min(100, Math.round((g.saved / g.target) * 100)) : 0;
-      return `
-        <div class="item-card" style="gap:8px;">
-          <div class="item-top">
-            <strong>${esc(g.title)}</strong>
-            <button class="btn btn-ghost btn-xs text-danger" data-del-goal="${g.id}">✕</button>
-          </div>
-          <div class="mono text-muted" style="font-size:12px;">${fmt(g.saved)} saved of ${fmt(g.target)} (${pct}%)</div>
-          <div class="xp-bar"><div class="xp-fill" style="width:${pct}%;background:var(--craft);"></div></div>
-          <div class="inline-form">
-            <button class="btn btn-xs btn-primary" data-add-goal="${g.id}" data-amt="25">+${fmt(25)}</button>
-            <button class="btn btn-xs" data-add-goal="${g.id}" data-amt="50">+${fmt(50)}</button>
-            <button class="btn btn-xs" data-add-goal="${g.id}" data-amt="100">+${fmt(100)}</button>
-          </div>
-        </div>
-      `;
-    }).join('') || '<div class="empty-state">No savings goals yet. Add one below!</div>';
-
-    // Transactions
-    const txRows = st.transactions.map((t) => `
-      <div class="log-row">
-        <div class="log-left">
-          <div style="font-weight:600;">${esc(t.title)}</div>
-          <div class="text-muted" style="font-size:11.5px;">${esc(t.category)} · ${esc(t.date)}</div>
-        </div>
-        <div class="log-right">
-          <span class="mono" style="font-weight:700;color:${t.type === 'income' ? 'var(--body)' : 'var(--text)'};">
-            ${t.type === 'income' ? '+' : '-'}${fmt(t.amount)}
-          </span>
-          <button class="btn btn-ghost btn-xs text-danger" data-del-tx="${t.id}">✕</button>
-        </div>
-      </div>
-    `).join('') || '<div class="empty-state">No transactions logged yet.</div>';
-
-    // Sunday Reset Checklist
-    const resetHTML = st.weeklyReset.map((w) => `
-      <div class="routine-item ${w.done ? 'done' : ''}">
-        <button class="check-box ${w.done ? 'checked' : ''}" data-toggle-wr="${w.id}">${w.done ? '✓' : ''}</button>
-        <div class="routine-body"><div class="routine-title">${esc(w.title)}</div></div>
-      </div>
-    `).join('');
-
-    container.innerHTML = `
-      <!-- Top Summary + Currency Picker -->
-      <section style="display:flex;justify-content:flex-end;align-items:center;gap:8px;">
-        <span class="text-muted" style="font-size:12px;">Currency:</span>
-        <select class="select" id="currency-select" style="width:95px;padding:4px 8px;">
-          ${['$', 'Rp ', '€', '£', '¥'].map((c) => `<option value="${c}" ${cur === c ? 'selected' : ''}>${c.trim()}</option>`).join('')}
-        </select>
-      </section>
-
-      <section class="vitals-row">
-        <div class="stat-card">
-          <div class="stat-label">Total Income</div>
-          <div class="stat-value" style="color:var(--body)">${fmt(totalIncome)}</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Total Expenses</div>
-          <div class="stat-value">${fmt(totalExpense)}</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Net Balance (${savingsRate}% saved)</div>
-          <div class="stat-value" style="color:${netBalance >= 0 ? 'var(--wealth)' : 'var(--danger)'}">${fmt(netBalance)}</div>
-        </div>
-      </section>
-
-      <section class="grid-2">
-        <!-- Budget Categories & Savings Goals -->
-        <div class="stack">
-          <div class="card">
-            <div class="card-header"><h2 class="card-title">Monthly Budget Envelopes</h2></div>
-            <div class="stack" style="gap:10px;">${budgetHTML}</div>
-          </div>
-
-          <div class="card">
-            <div class="card-header"><h2 class="card-title">Hobby &amp; Project Savings Goals</h2></div>
-            <div class="stack" style="gap:10px;margin-bottom:12px;">${goalsHTML}</div>
-            <form id="form-add-goal" class="inline-form">
-              <input class="input" name="title" placeholder="New goal (e.g., Synth, Bike, Trip)" required style="flex:1;" />
-              <input class="input" type="number" name="target" placeholder="Target" min="1" required style="width:110px;" />
-              <button class="btn btn-primary" type="submit">Add Goal</button>
-            </form>
-          </div>
-        </div>
-
-        <!-- Transactions & Sunday Reset -->
-        <div class="stack">
-          <div class="card">
-            <div class="card-header"><h2 class="card-title">Log Transaction</h2></div>
-            <form id="form-add-tx" class="form-grid" style="margin-bottom:14px;">
-              <select class="select" name="type">
-                <option value="expense">Expense</option>
-                <option value="income">Income</option>
-              </select>
-              <select class="select" name="category">
-                ${st.budgets.map((b) => `<option>${esc(b.category)}</option>`).join('')}
-                <option>Income</option>
-                <option>Other</option>
-              </select>
-              <input class="input" name="title" placeholder="Description" required />
-              <input class="input" type="number" step="0.01" name="amount" placeholder="Amount" min="0.01" required />
-              <button class="btn btn-primary" type="submit" style="grid-column: 1 / -1;">+ Log Transaction (+10 Wealth XP)</button>
-            </form>
-            <div class="stack" style="gap:8px;max-height:280px;overflow-y:auto;">${txRows}</div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <h2 class="card-title">Sunday Producer Reset</h2>
-              <button class="btn btn-ghost btn-xs" id="btn-reset-wr">Reset Week ↻</button>
-            </div>
-            <div class="routine-list">${resetHTML}</div>
-          </div>
-        </div>
-      </section>
-    `;
-
-    container.querySelector('#currency-select').addEventListener('change', (e) => {
-      S.mutate((s) => { s.currency = e.target.value; });
-    });
-
-    container.querySelector('#form-add-tx').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      S.mutate((s) => {
-        s.transactions.unshift({
-          id: S.uid('tx'),
-          date: S.todayISO(),
-          type: fd.get('type'),
-          category: fd.get('category'),
-          title: fd.get('title').trim(),
-          amount: Number(fd.get('amount'))
-        });
-        s.xp.wealth += 10;
-      });
-      window.AtelierUI.toast('+10 Wealth XP — Transaction logged!');
-    });
-
-    container.querySelectorAll('[data-del-tx]').forEach((b) => {
-      b.addEventListener('click', () => {
-        S.mutate((s) => { s.transactions = s.transactions.filter((x) => x.id !== b.dataset.delTx); });
-      });
-    });
-
-    container.querySelectorAll('[data-add-goal]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const id = b.dataset.addGoal;
-        const amt = Number(b.dataset.amt);
-        S.mutate((s) => {
-          const g = s.savingsGoals.find((x) => x.id === id);
-          if (g) g.saved += amt;
-          s.xp.wealth += 15;
-        });
-        window.AtelierUI.toast(`+${fmt(amt)} saved! +15 Wealth XP`);
-      });
-    });
-
-    container.querySelectorAll('[data-del-goal]').forEach((b) => {
-      b.addEventListener('click', () => {
-        S.mutate((s) => { s.savingsGoals = s.savingsGoals.filter((x) => x.id !== b.dataset.delGoal); });
-      });
-    });
-
-    container.querySelector('#form-add-goal').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      S.mutate((s) => {
-        s.savingsGoals.push({
-          id: S.uid('sav'),
-          title: fd.get('title').trim(),
-          target: Number(fd.get('target')),
-          saved: 0
-        });
-      });
-      window.AtelierUI.toast('New savings goal added!');
-    });
-
-    container.querySelectorAll('[data-toggle-wr]').forEach((b) => {
-      b.addEventListener('click', () => {
-        S.mutate((s) => {
-          const item = s.weeklyReset.find((x) => x.id === b.dataset.toggleWr);
-          if (!item) return;
-          item.done = !item.done;
-          if (item.done) {
-            s.xp.wealth += 15;
-            window.AtelierUI.toast('+15 Wealth XP — Weekly reset step complete!');
-          }
-        });
-      });
-    });
-
-    container.querySelector('#btn-reset-wr').addEventListener('click', () => {
-      S.mutate((s) => { s.weeklyReset.forEach((w) => { w.done = false; }); });
-      window.AtelierUI.toast('Sunday reset checklist refreshed for a new week!');
-    });
-  }
-
   window.AtelierModuleViews = {
     renderStudio,
     renderBody,
     renderVault,
-    renderFinance,
     openVaultTab: (tab) => { filters.vaultTab = tab; },
     openBodyTab: (tab) => { filters.bodyTab = ['sports', 'tactics', 'learn'].includes(tab) ? tab : 'sports'; },
     resetSportsScoreCache

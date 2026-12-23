@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=54" />
+  <link rel="stylesheet" href="styles.css?v=55" />
 </head>
 <body>
   <div class="ambient-wash" aria-hidden="true"></div>
@@ -65,20 +65,7 @@
 
       <div class="sidebar-footer">
         <button id="btn-install-pwa" class="btn btn-primary btn-sm hidden" style="width:100%;" title="Install My Atelier as a standalone app">⬇ Install App</button>
-        <details class="sidebar-details">
-          <summary>⚙ Backup &amp; Data</summary>
-          <div class="sidebar-details-body">
-            <div id="disk-sync-badge" class="disk-badge" title="Automatic local save to atelier-data.json">💾 Local save ready</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button id="btn-export" class="btn btn-ghost btn-xs" title="Download a JSON backup">Save Backup</button>
-              <label class="btn btn-ghost btn-xs import-label" title="Restore from a JSON backup">
-                Restore
-                <input type="file" id="input-import" accept="application/json" hidden />
-              </label>
-              <button id="btn-reset" class="btn btn-ghost btn-xs text-danger" title="Reset starter data">Reset</button>
-            </div>
-          </div>
-        </details>
+        <div id="disk-sync-badge" class="disk-badge" title="Automatic local save to atelier-data.json">💾 Local save ready</div>
       </div>
     </aside>
 
@@ -102,15 +89,31 @@
           <div class="topbar-menu-wrap">
             <button id="btn-topbar-menu" class="icon-btn" title="Settings & Quick Jump" aria-label="Studio settings">⚙</button>
             <div id="topbar-menu-pop" class="topbar-popover hidden">
+              <div class="popover-section-label">Look &amp; Taste</div>
               <button id="btn-cmd-palette" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">⚡ Quick Jump (Ctrl+K)</button>
-              <button id="btn-lang" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">🌐 EN</button>
+              <div class="popover-row">
+                <button id="btn-lang" class="btn btn-ghost btn-xs" style="flex:1;">🌐 EN</button>
+                <button id="btn-theme" class="btn btn-ghost btn-xs" style="flex:1;">◐ Theme</button>
+              </div>
               <button id="btn-palette" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">🎨 Sketchbook</button>
-              <button id="btn-theme" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">◐ Dark / Light</button>
               <button id="btn-my-interests" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">⭐ My Interests</button>
+
+              <div class="popover-divider"></div>
+              <div class="popover-section-label">Phone &amp; Sync</div>
               <button id="btn-sync-devices" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">🔄 Sync PC ↔ Phone</button>
               <button id="btn-phone-connect" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">📱 Open on Phone</button>
+
+              <div class="popover-divider"></div>
+              <div class="popover-section-label">Data &amp; Lock</div>
               <button id="btn-passcode-lock" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">🔒 Passcode Lock</button>
-              <button id="btn-quick-backup" class="btn btn-ghost btn-sm" style="width:100%;justify-content:flex-start;">📦 Save Backup (.json)</button>
+              <div class="popover-row">
+                <button id="btn-export" class="btn btn-ghost btn-xs" style="flex:1;" title="Download a JSON backup">📦 Backup</button>
+                <label class="btn btn-ghost btn-xs import-label" style="flex:1;justify-content:center;" title="Restore from a JSON backup">
+                  ⬆ Restore
+                  <input type="file" id="input-import" accept="application/json" hidden />
+                </label>
+              </div>
+              <button id="btn-reset" class="btn btn-ghost btn-xs text-danger" style="width:100%;justify-content:flex-start;" title="Reset starter data">↺ Reset Starter Data</button>
             </div>
           </div>
         </div>
@@ -140,22 +143,22 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="js/store.js?v=54"></script>
-  <script src="js/lock.js?v=54"></script>
-  <script src="js/taste.js?v=54"></script>
-  <script src="js/views-core.js?v=54"></script>
-  <script src="js/views-modules.js?v=54"></script>
-  <script src="js/views-discover.js?v=54"></script>
-  <script src="js/views-search.js?v=54"></script>
-  <script src="js/views-food.js?v=54"></script>
-  <script src="js/views-ttrpg.js?v=54"></script>
-  <script src="js/views-worldcraft.js?v=54"></script>
-  <script src="js/reader.js?v=54"></script>
-  <script src="js/palette.js?v=54"></script>
-  <script src="js/weather.js?v=54"></script>
-  <script src="js/zine-export.js?v=54"></script>
-  <script src="js/soundboard.js?v=54"></script>
-  <script src="js/bubble.js?v=54"></script>
-  <script src="js/app.js?v=54"></script>
+  <script src="js/store.js?v=55"></script>
+  <script src="js/lock.js?v=55"></script>
+  <script src="js/taste.js?v=55"></script>
+  <script src="js/views-core.js?v=55"></script>
+  <script src="js/views-modules.js?v=55"></script>
+  <script src="js/views-discover.js?v=55"></script>
+  <script src="js/views-search.js?v=55"></script>
+  <script src="js/views-food.js?v=55"></script>
+  <script src="js/views-ttrpg.js?v=55"></script>
+  <script src="js/views-worldcraft.js?v=55"></script>
+  <script src="js/reader.js?v=55"></script>
+  <script src="js/palette.js?v=55"></script>
+  <script src="js/weather.js?v=55"></script>
+  <script src="js/zine-export.js?v=55"></script>
+  <script src="js/soundboard.js?v=55"></script>
+  <script src="js/bubble.js?v=55"></script>
+  <script src="js/app.js?v=55"></script>
 </body>
 </html>

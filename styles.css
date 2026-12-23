@@ -2574,7 +2574,7 @@ input[type="range"] { accent-color: var(--craft); cursor: pointer; }
   position: absolute;
   right: 0;
   top: calc(100% + 8px);
-  width: 215px;
+  width: 234px;
   background: var(--bg-card);
   border: 2px solid var(--border-strong);
   border-radius: 16px;
@@ -3449,4 +3449,111 @@ body.is-locked .app-shell {
   .warmup-choices {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- Editorial Progressive-Disclosure Drawers & Settings Groups (v55) ---------- */
+.popover-section-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 4px 8px 2px;
+}
+
+.popover-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 2px;
+}
+
+.popover-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.atelier-drawer {
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--bg-elevated);
+}
+
+.atelier-drawer > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  list-style: none;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.atelier-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.atelier-drawer > summary::after {
+  content: '▾';
+  font-size: 11px;
+  opacity: 0.7;
+  transition: transform 0.14s ease;
+}
+
+.atelier-drawer[open] > summary {
+  color: var(--text);
+}
+
+.atelier-drawer[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.atelier-drawer-card {
+  border-top: 1.5px solid var(--border);
+  padding: 14px 0 6px;
+}
+
+.atelier-drawer-card > summary {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+  padding: 4px 0;
+}
+
+.atelier-drawer-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.atelier-drawer-card > summary::after {
+  content: '▾';
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-left: auto;
+  transition: transform 0.14s ease;
+}
+
+.atelier-drawer-card[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.drawer-meta {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-left: 6px;
+}
+
+.drawer-card-body {
+  padding-top: 12px;
 }

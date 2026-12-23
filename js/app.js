@@ -399,9 +399,6 @@
   const cmdBtn = document.getElementById('btn-cmd-palette');
   if (cmdBtn) cmdBtn.addEventListener('click', () => { closeTopMenu(); window.AtelierPalette?.open(); });
 
-  const quickBkBtn = document.getElementById('btn-quick-backup');
-  if (quickBkBtn) quickBkBtn.addEventListener('click', () => { closeTopMenu(); document.getElementById('btn-export')?.click(); });
-
   /* -------------------------------------------------------
      📱 Open on Phone (LAN QR + Live Sync Modal)
      ------------------------------------------------------- */
@@ -635,7 +632,8 @@
   });
 
   // Export / Import / Reset Backup
-  document.getElementById('btn-export').addEventListener('click', () => {
+  document.getElementById('btn-export')?.addEventListener('click', () => {
+    closeTopMenu();
     const blob = new Blob([JSON.stringify(S.getState(), null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -646,7 +644,8 @@
     toast('Backup JSON downloaded!');
   });
 
-  document.getElementById('input-import').addEventListener('change', (e) => {
+  document.getElementById('input-import')?.addEventListener('change', (e) => {
+    closeTopMenu();
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
@@ -662,7 +661,8 @@
     e.target.value = '';
   });
 
-  document.getElementById('btn-reset').addEventListener('click', () => {
+  document.getElementById('btn-reset')?.addEventListener('click', () => {
+    closeTopMenu();
     if (confirm('Reset My Atelier back to fresh starter data?')) {
       S.resetState();
       toast('Fresh data restored.');

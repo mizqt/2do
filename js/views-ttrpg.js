@@ -159,7 +159,8 @@
     lastDraw: null,
     lastGen: null,
     draftScene: '',
-    autoLogRolls: true
+    autoLogRolls: true,
+    drawers: { tarot: false, clocks: false, gen: false, combat: false }
   };
 
   /* -------------------------------------------------------
@@ -1754,52 +1755,57 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
           </div>
 
           <!-- 2B. Visual 3-Card Story Oracle -->
-          <div class="card" style="border-color:var(--culture);">
-            <div class="card-header">
-              <h2 class="card-title">🃏 3-Card Story Oracle</h2>
-              <div style="display:flex;gap:6px;">
+          <details class="atelier-drawer-card" data-ttrpg-drawer="tarot" ${tableUI.drawers?.tarot || tableUI.lastDraw ? 'open' : ''}>
+            <summary>
+              <span>🃏 3-Card Story Oracle</span>
+              <span class="drawer-meta">${tableUI.lastDraw ? 'Spread drawn' : 'Situation · Obstacle · Twist'}</span>
+            </summary>
+            <div class="drawer-card-body">
+              <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
                 <button class="btn btn-primary btn-xs" id="btn-draw-tarot">Draw 3 Cards</button>
                 ${tableUI.lastDraw ? '<button class="btn btn-ghost btn-xs" id="btn-log-tarot">+ Journal</button>' : ''}
               </div>
+              ${tableUI.lastDraw ? `
+                <div class="tarot-spread">
+                  ${tableUI.lastDraw.map((c) => `
+                    <div class="tarot-card ${c.reversed ? 'is-reversed' : ''}">
+                      <div class="tarot-slot">${esc(c.slot)}</div>
+                      <svg class="tarot-svg" viewBox="0 0 48 48" width="52" height="52" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${c.svg}</svg>
+                      <div class="tarot-name">${esc(c.name)}${c.reversed ? ' (Rev.)' : ''}</div>
+                      <div class="tarot-meaning">${esc(c.meaning)}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : '<p class="text-muted" style="margin:0;font-size:13px;">Draw 3 illustrated cards for Situation, Obstacle &amp; Twist.</p>'}
             </div>
-            ${tableUI.lastDraw ? `
-              <div class="tarot-spread">
-                ${tableUI.lastDraw.map((c) => `
-                  <div class="tarot-card ${c.reversed ? 'is-reversed' : ''}">
-                    <div class="tarot-slot">${esc(c.slot)}</div>
-                    <svg class="tarot-svg" viewBox="0 0 48 48" width="52" height="52" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${c.svg}</svg>
-                    <div class="tarot-name">${esc(c.name)}${c.reversed ? ' (Rev.)' : ''}</div>
-                    <div class="tarot-meaning">${esc(c.meaning)}</div>
-                  </div>
-                `).join('')}
-              </div>
-            ` : '<p class="text-muted" style="margin:0;font-size:13px;">Situation · Obstacle · Twist</p>'}
-          </div>
+          </details>
 
           <!-- 3. Progress Clocks (Blades / Ironsworn Style) -->
-          <div class="card" style="border-color:var(--wealth);">
-            <div class="card-header">
-              <h2 class="card-title">⏱ Progress Clocks</h2>
-              <span class="text-muted" style="font-size:12px;">Click a clock to tick +1</span>
+          <details class="atelier-drawer-card" data-ttrpg-drawer="clocks" ${tableUI.drawers?.clocks || (camp.clocks || []).length ? 'open' : ''}>
+            <summary>
+              <span>⏱ Progress Clocks</span>
+              <span class="drawer-meta">${(camp.clocks || []).length} active</span>
+            </summary>
+            <div class="drawer-card-body">
+              <div class="grid-2" style="gap:12px;margin-bottom:12px;">${clocksHTML}</div>
+              <form id="form-add-clock" class="inline-form">
+                <input class="input" name="label" placeholder="New clock (e.g., Guard Alert, Boss Stagger)..." style="flex:1;min-width:160px;padding:7px 10px;" required />
+                <select class="select" name="segments" style="width:95px;padding:7px 8px;">
+                  <option value="4">4 seg</option>
+                  <option value="6" selected>6 seg</option>
+                  <option value="8">8 seg</option>
+                  <option value="12">12 seg</option>
+                </select>
+                <select class="select" name="tone" style="width:105px;padding:7px 8px;">
+                  <option value="mind">Quest</option>
+                  <option value="culture">Danger</option>
+                  <option value="craft">Craft</option>
+                  <option value="body">Ally</option>
+                </select>
+                <button class="btn btn-sm" type="submit">+ Clock</button>
+              </form>
             </div>
-            <div class="grid-2" style="gap:12px;margin-bottom:12px;">${clocksHTML}</div>
-            <form id="form-add-clock" class="inline-form">
-              <input class="input" name="label" placeholder="New clock (e.g., Guard Alert, Boss Stagger)..." style="flex:1;min-width:160px;padding:7px 10px;" required />
-              <select class="select" name="segments" style="width:95px;padding:7px 8px;">
-                <option value="4">4 seg</option>
-                <option value="6" selected>6 seg</option>
-                <option value="8">8 seg</option>
-                <option value="12">12 seg</option>
-              </select>
-              <select class="select" name="tone" style="width:105px;padding:7px 8px;">
-                <option value="mind">Quest</option>
-                <option value="culture">Danger</option>
-                <option value="craft">Craft</option>
-                <option value="body">Ally</option>
-              </select>
-              <button class="btn btn-sm" type="submit">+ Clock</button>
-            </form>
-          </div>
+          </details>
 
           <!-- 4. Adventure Story Journal -->
           <div class="card">
@@ -1820,45 +1826,55 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
         <!-- Right Column: Generators, Initiative/Combat & Character Sheet -->
         <div class="stack">
           <!-- Generators -->
-          <div class="card" style="border-color:var(--culture);">
-            <div class="card-header"><h2 class="card-title">⚡ ${esc(camp.genre)} Generators</h2></div>
-            <div class="filter-bar">
-              <button class="btn btn-xs" data-gen="npc">👤 NPC</button>
-              <button class="btn btn-xs" data-gen="location">🗺 Location</button>
-              <button class="btn btn-xs" data-gen="twist">🌪 Twist</button>
-              <button class="btn btn-xs" data-gen="loot">🗝 Loot / Clue</button>
-            </div>
-            ${tableUI.lastGen ? `
-              <div class="oracle-answer-box" style="margin-top:12px;border-color:var(--culture);">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                  <span class="pill pill-culture">${esc(tableUI.lastGen.label)}</span>
-                  <div style="display:flex;gap:6px;">
-                    <button class="btn btn-ghost btn-xs" id="btn-log-gen">+ Journal</button>
-                    ${tableUI.lastGen.type === 'loot' ? '<button class="btn btn-ghost btn-xs" id="btn-add-gen-inv">+ Bag</button>' : ''}
-                    ${tableUI.lastGen.type === 'npc' ? '<button class="btn btn-ghost btn-xs" id="btn-add-gen-npc">+ NPCs</button>' : ''}
-                  </div>
-                </div>
-                <div style="font-size:13.5px;line-height:1.55;">${esc(tableUI.lastGen.text)}</div>
+          <details class="atelier-drawer-card" data-ttrpg-drawer="gen" ${tableUI.drawers?.gen || tableUI.lastGen ? 'open' : ''}>
+            <summary>
+              <span>⚡ ${esc(camp.genre)} Generators</span>
+              <span class="drawer-meta">NPC · Location · Twist · Loot</span>
+            </summary>
+            <div class="drawer-card-body">
+              <div class="filter-bar">
+                <button class="btn btn-xs" data-gen="npc">👤 NPC</button>
+                <button class="btn btn-xs" data-gen="location">🗺 Location</button>
+                <button class="btn btn-xs" data-gen="twist">🌪 Twist</button>
+                <button class="btn btn-xs" data-gen="loot">🗝 Loot / Clue</button>
               </div>
-            ` : ''}
-          </div>
+              ${tableUI.lastGen ? `
+                <div class="oracle-answer-box" style="margin-top:12px;border-color:var(--culture);">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                    <span class="pill pill-culture">${esc(tableUI.lastGen.label)}</span>
+                    <div style="display:flex;gap:6px;">
+                      <button class="btn btn-ghost btn-xs" id="btn-log-gen">+ Journal</button>
+                      ${tableUI.lastGen.type === 'loot' ? '<button class="btn btn-ghost btn-xs" id="btn-add-gen-inv">+ Bag</button>' : ''}
+                      ${tableUI.lastGen.type === 'npc' ? '<button class="btn btn-ghost btn-xs" id="btn-add-gen-npc">+ NPCs</button>' : ''}
+                    </div>
+                  </div>
+                  <div style="font-size:13.5px;line-height:1.55;">${esc(tableUI.lastGen.text)}</div>
+                </div>
+              ` : ''}
+            </div>
+          </details>
 
           <!-- Initiative & Combat Tracker -->
-          <div class="card" style="border-color:var(--craft);">
-            <div class="card-header">
-              <h2 class="card-title">⚔️ Combat &amp; Initiative</h2>
-              <div style="display:flex;gap:6px;align-items:center;">
-                ${combatants.length ? `<span class="pill pill-craft">Round ${camp.combat.round}</span><button class="btn btn-primary btn-xs" id="btn-next-turn">Next Turn →</button>` : ''}
-              </div>
+          <details class="atelier-drawer-card" data-ttrpg-drawer="combat" ${tableUI.drawers?.combat || combatants.length ? 'open' : ''}>
+            <summary>
+              <span>⚔️ Combat &amp; Initiative</span>
+              <span class="drawer-meta">${combatants.length ? `Round ${camp.combat.round} · ${combatants.length} active` : 'Idle'}</span>
+            </summary>
+            <div class="drawer-card-body">
+              ${combatants.length ? `
+                <div style="display:flex;justify-content:flex-end;gap:6px;margin-bottom:10px;">
+                  <button class="btn btn-primary btn-xs" id="btn-next-turn">Next Turn →</button>
+                </div>
+              ` : ''}
+              <div class="stack" style="gap:7px;margin-bottom:10px;">${combatHTML}</div>
+              <form id="form-add-combatant" class="inline-form">
+                <input class="input" name="name" placeholder="Enemy / Ally name" style="flex:1;min-width:120px;padding:6px 10px;" required />
+                <input class="input" type="number" name="hp" value="10" min="1" placeholder="HP" style="width:68px;padding:6px 8px;" />
+                <button class="btn btn-xs" type="submit">+ Foe</button>
+                <button class="btn btn-xs" type="button" id="btn-add-hero-combat">+ Hero</button>
+              </form>
             </div>
-            <div class="stack" style="gap:7px;margin-bottom:10px;">${combatHTML}</div>
-            <form id="form-add-combatant" class="inline-form">
-              <input class="input" name="name" placeholder="Enemy / Ally name" style="flex:1;min-width:120px;padding:6px 10px;" required />
-              <input class="input" type="number" name="hp" value="10" min="1" placeholder="HP" style="width:68px;padding:6px 8px;" />
-              <button class="btn btn-xs" type="submit">+ Foe</button>
-              <button class="btn btn-xs" type="button" id="btn-add-hero-combat">+ Hero</button>
-            </form>
-          </div>
+          </details>
 
           <!-- Character Sheet -->
           <div class="card" style="border-color:var(--body);">
@@ -2000,8 +2016,15 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
       pushJournal('oracle', '⚡ Spark', `Action + Theme: **${tableUI.lastSpark}**`);
     });
 
-    // 3-Card Story Oracle
+    // 3-Card Story Oracle + Tool Drawers state persistence
+    container.querySelectorAll('[data-ttrpg-drawer]').forEach((det) => {
+      det.addEventListener('toggle', () => {
+        if (!tableUI.drawers) tableUI.drawers = {};
+        tableUI.drawers[det.dataset.ttrpgDrawer] = det.open;
+      });
+    });
     container.querySelector('#btn-draw-tarot').addEventListener('click', () => {
+      tableUI.drawers.tarot = true;
       drawThreeCards();
       renderTtrpg(container);
     });

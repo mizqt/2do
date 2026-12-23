@@ -887,7 +887,9 @@
     linkCategory: 'All',
     newsFilter: (T && T.hasAnyTasteData && T.hasAnyTasteData()) ? 'For You' : 'All',
     newsMode: S.getNavPref ? S.getNavPref('newsMode', 'digest') : 'digest', // 'digest' (Top 5) | 'all'
-    newsSubTab: 'headlines', // 'headlines' | 'later' | 'radar' | 'trivia' | 'rss' | 'links'
+    newsSubTab: 'headlines', // 'headlines' | 'later' | 'trivia' | 'feeds'
+    showNewsAsk: false,
+    feedsDrawer: { rss: false, links: false },
     radarTopic: '',
     radarLang: 'en', // 'en' | 'id'
     radarCache: {}, // key -> { loading, items, error }
@@ -2084,32 +2086,31 @@
       </div>
     `).join('') || '<div class="empty-state">No links in this category yet. Add one below!</div>';
 
-    const sub = feedState.newsSubTab || 'headlines';
+    const rawSub = feedState.newsSubTab || 'headlines';
+    const sub = ['radar', 'rss', 'links'].includes(rawSub) ? 'feeds' : rawSub;
     const radarTopics = st.newsRadar || ['Premier League', 'NBA', 'Indie Games', 'History'];
     const activeRadar = feedState.radarTopic || radarTopics[0] || '';
     const radarKey = `${feedState.radarLang}:${activeRadar.toLowerCase()}`;
-    if (sub === 'radar' && activeRadar && !feedState.radarCache[radarKey]) {
+    if (sub === 'feeds' && activeRadar && !feedState.radarCache[radarKey]) {
       loadRadarTopic(activeRadar, feedState.radarLang);
     }
     const radarSlot = feedState.radarCache[radarKey] || { loading: false, items: [] };
 
     container.innerHTML = `
-      <!-- Clean Sub-Switcher so only 1 focused section shows at a time -->
+      <!-- Focused 4-Tab Newsstand Switcher -->
       <div class="filter-bar" style="justify-content:space-between;">
         <div class="filter-bar">
           <button type="button" class="filter-chip ${sub === 'headlines' ? 'active' : ''}" data-news-sub="headlines">🗞 Paper (${readInList}/${filteredNews.length})</button>
           <button type="button" class="filter-chip ${sub === 'later' ? 'active' : ''}" data-news-sub="later">🔖 Read Later (${unreadLaterCount})</button>
-          <button type="button" class="filter-chip ${sub === 'radar' ? 'active' : ''}" data-news-sub="radar">📡 Radar (${radarTopics.length})</button>
-          <button type="button" class="filter-chip ${sub === 'trivia' ? 'active' : ''}" data-news-sub="trivia">❓ Trivia</button>
-          <button type="button" class="filter-chip ${sub === 'rss' ? 'active' : ''}" data-news-sub="rss">📻 RSS (${customFeeds.length})</button>
-          <button type="button" class="filter-chip ${sub === 'links' ? 'active' : ''}" data-news-sub="links">🔗 Links</button>
+          <button type="button" class="filter-chip ${sub === 'trivia' ? 'active' : ''}" data-news-sub="trivia">❓ Trivia &amp; History</button>
+          <button type="button" class="filter-chip ${sub === 'feeds' ? 'active' : ''}" data-news-sub="feeds">📡 Feeds &amp; Radar</button>
         </div>
         <button class="btn btn-ghost btn-xs" id="btn-refresh-feeds" ${feedState.loading ? 'disabled' : ''}>
           ${feedState.loading ? 'Refreshing…' : '↻ Refresh'}
         </button>
       </div>
 
-      ${sub === 'radar' ? `
+      ${sub === 'feeds' ? `
         <section class="card" style="border-color:var(--craft);">
           <div class="card-header" style="flex-wrap:wrap;">
             <h2 class="card-title">📡 Custom Topic Radar</h2>
@@ -2118,7 +2119,7 @@
               ${activeRadar ? `<button type="button" class="btn btn-ghost btn-xs" id="btn-radar-reload">↻</button>` : ''}
             </div>
           </div>
-          <div class="filter-bar" style="margin-bottom:12px;">
+          <div class="filter-bar" style="margin-bottom:10px;">
             ${radarTopics.map((tp) => `
               <span class="filter-chip ${tp === activeRadar ? 'active' : ''}" style="display:inline-flex;align-items:center;gap:5px;padding-right:7px;">
                 <button type="button" data-pick-radar="${esc(tp)}" style="background:none;border:none;color:inherit;font:inherit;cursor:pointer;padding:0;">${esc(tp)}</button>
@@ -2126,10 +2127,13 @@
               </span>
             `).join('')}
           </div>
-          <form id="form-add-radar" class="inline-form" style="margin-bottom:14px;">
-            <input class="input" name="topic" placeholder="Pin any topic (e.g., F1, Bouldering, Jakarta Food, Elden Ring, MMA)..." style="flex:1;padding:7px 12px;" required />
-            <button class="btn btn-primary btn-xs" type="submit">+ Pin Topic</button>
-          </form>
+          <details class="atelier-drawer" style="margin-bottom:14px;">
+            <summary>+ Pin a new radar topic</summary>
+            <form id="form-add-radar" class="inline-form" style="margin-top:10px;">
+              <input class="input" name="topic" placeholder="Pin any topic (e.g., F1, Bouldering, Jakarta Food, Elden Ring, MMA)..." style="flex:1;padding:7px 12px;" required />
+              <button class="btn btn-primary btn-xs" type="submit">+ Pin Topic</button>
+            </form>
+          </details>
           ${radarSlot.loading
             ? `<div class="empty-state">Scanning live headlines for “${esc(activeRadar)}”…</div>`
             : (radarSlot.items?.length
@@ -2152,6 +2156,65 @@
                   </div>`
                 : `<div class="empty-state">${esc(radarSlot.error || 'Pick or pin a topic above to scan live headlines!')}</div>`)}
         </section>
+
+        <details class="atelier-drawer-card" data-feeds-drawer="rss" ${feedState.feedsDrawer?.rss ? 'open' : ''}>
+          <summary>
+            <span>📻 Custom RSS Feeds</span>
+            <span class="drawer-meta">${customFeeds.length} saved · 1-click starters inside</span>
+          </summary>
+          <div class="drawer-card-body">
+            <div class="filter-bar" style="margin-bottom:12px;">
+              <span class="text-muted" style="font-size:11.5px;">1-click add:</span>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="National Geographic|https://news.google.com/rss/search?q=site:nationalgeographic.com&hl=en-US&gl=US&ceid=US:en">+ 🌍 NatGeo</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="Smithsonian|https://www.smithsonianmag.com/rss/latest_articles/">+ 🏛 Smithsonian</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="Aeon Essays|https://aeon.co/feed.rss">+ 🧠 Aeon</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="The Guardian|https://www.theguardian.com/world/rss">+ 📰 Guardian</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="NPR News|https://feeds.npr.org/1001/rss.xml">+ 📻 NPR</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="BBC Football|https://feeds.bbci.co.uk/sport/football/rss.xml">+ ⚽ Football</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="ESPN NBA|https://www.espn.com/espn/rss/nba/news">+ 🏀 NBA</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="BBC Indonesia|https://feeds.bbci.co.uk/indonesia/rss.xml">+ 🇮🇩 BBC ID</button>
+            </div>
+            <div class="stack" style="gap:12px;margin-bottom:14px;">${customFeedsHTML}</div>
+            <form id="form-add-rss" class="inline-form">
+              <input class="input" name="name" placeholder="Feed name (e.g., GameSpot, Aeon)" style="width:200px;" required />
+              <input class="input" type="url" name="url" placeholder="https://example.com/rss.xml" style="flex:1;min-width:220px;" required />
+              <button class="btn btn-primary btn-sm" type="submit">+ Add RSS Feed</button>
+            </form>
+          </div>
+        </details>
+
+        <details class="atelier-drawer-card" data-feeds-drawer="links" ${feedState.feedsDrawer?.links ? 'open' : ''}>
+          <summary>
+            <span>🔗 Curated News &amp; Curiosity Links</span>
+            <span class="drawer-meta">${links.length} sites</span>
+          </summary>
+          <div class="drawer-card-body">
+            <div class="filter-bar" style="margin-bottom:12px;">
+              ${categories.map((c) => `<button class="filter-chip ${feedState.linkCategory === c ? 'active' : ''}" data-link-cat="${esc(c)}">${esc(c)}</button>`).join('')}
+            </div>
+            <div class="grid-2" style="margin-bottom:14px;">${linksHTML}</div>
+            <details class="atelier-drawer">
+              <summary>+ Add a website or publication link</summary>
+              <form id="form-add-link" class="form-grid" style="margin-top:10px;">
+                <div class="field-group"><label class="field-label">Site / News Name</label><input class="input" name="title" placeholder="e.g., Quanta Magazine, Ars Technica" required /></div>
+                <div class="field-group"><label class="field-label">URL</label><input class="input" type="url" name="url" placeholder="https://..." required /></div>
+                <div class="field-group">
+                  <label class="field-label">Category</label>
+                  <select class="select" name="category">
+                    <option>Short News</option>
+                    <option>Science &amp; Tech</option>
+                    <option>History &amp; Deep Reads</option>
+                    <option>Creative &amp; Art</option>
+                    <option>Culture &amp; Games</option>
+                    <option>🇮🇩 Indonesia</option>
+                  </select>
+                </div>
+                <div class="field-group"><label class="field-label">Short Note</label><input class="input" name="desc" placeholder="Why it's worth reading..." /></div>
+                <div class="field-group" style="justify-content:flex-end;"><button class="btn btn-primary" type="submit">+ Add Link</button></div>
+              </form>
+            </details>
+          </div>
+        </details>
       ` : ''}
 
       ${sub === 'later' ? `
@@ -2159,11 +2222,14 @@
           <div class="card-header" style="flex-wrap:wrap;">
             <h2 class="card-title">🔖 Read Later (${unreadLaterCount} unread)</h2>
           </div>
-          <form id="form-add-later" class="inline-form" style="margin-bottom:16px;">
-            <input class="input" name="title" placeholder="Article title..." style="flex:1;min-width:160px;" required />
-            <input class="input" name="url" type="url" placeholder="https://..." style="flex:1;min-width:180px;" required />
-            <button class="btn btn-primary btn-sm" type="submit">+ Save</button>
-          </form>
+          <details class="atelier-drawer" style="margin-bottom:14px;">
+            <summary>+ Save an article URL manually</summary>
+            <form id="form-add-later" class="inline-form" style="margin-top:10px;">
+              <input class="input" name="title" placeholder="Article title..." style="flex:1;min-width:160px;" required />
+              <input class="input" name="url" type="url" placeholder="https://..." style="flex:1;min-width:180px;" required />
+              <button class="btn btn-primary btn-sm" type="submit">+ Save</button>
+            </form>
+          </details>
           ${readLaterList.length ? `
             <div class="stack" style="gap:0;">
               ${readLaterList.map((it) => `
@@ -2197,15 +2263,18 @@
             <div class="filter-bar">
               <button type="button" class="filter-chip ${isDigestMode ? 'active' : ''}" data-news-mode="digest">📰 Top 5 Digest</button>
               <button type="button" class="filter-chip ${!isDigestMode ? 'active' : ''}" data-news-mode="all">All (${allFilteredNews.length})</button>
+              <button type="button" class="btn btn-ghost btn-xs ${feedState.showNewsAsk ? 'is-open' : ''}" id="btn-toggle-news-ask" title="Ask a question about today's headlines">💬 Ask</button>
             </div>
           </div>
           <div class="filter-bar" style="margin-bottom:14px;">
             ${newsTags.map((tg) => `<button type="button" class="filter-chip ${feedState.newsFilter === tg ? 'active' : ''}" data-disc-news-tag="${esc(tg)}" style="padding:3px 10px;font-size:11.5px;">${tg === 'For You' ? '★ For You' : esc(tg)}</button>`).join('')}
           </div>
-          <form id="disc-discuss-news" class="news-discuss-bar" style="margin:0 0 12px;padding-top:0;border-top:none;">
-            <input class="input" name="q" placeholder="Ask a question about today’s news..." style="flex:1;padding:7px 12px;" required />
-            <button class="btn btn-primary btn-xs" type="submit">Discuss</button>
-          </form>
+          ${feedState.showNewsAsk ? `
+            <form id="disc-discuss-news" class="news-discuss-bar" style="margin:0 0 14px;padding-top:0;border-top:none;">
+              <input class="input" name="q" placeholder="Ask a question about today’s news..." style="flex:1;padding:7px 12px;" required autofocus />
+              <button class="btn btn-primary btn-xs" type="submit">Discuss</button>
+            </form>
+          ` : ''}
           ${allCaughtUp && isDigestMode ? `
             <div class="oracle-answer-box" style="margin:0 0 14px;border-left-color:var(--body);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
               <strong style="font-size:14px;color:var(--body);">✓ You finished today’s 5-story digest.</strong>
@@ -2249,61 +2318,6 @@
           </div>
         </section>
       ` : ''}
-
-      ${sub === 'rss' ? `
-        <section class="card" style="border-color:var(--wealth);">
-          <div class="card-header" style="flex-wrap:wrap;">
-            <h2 class="card-title">📡 Your Custom RSS Feeds</h2>
-            <div class="filter-bar">
-              <span class="text-muted" style="font-size:11.5px;">1-click add:</span>
-              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="National Geographic|https://news.google.com/rss/search?q=site:nationalgeographic.com&hl=en-US&gl=US&ceid=US:en">+ 🌍 NatGeo</button>
-              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="Smithsonian|https://www.smithsonianmag.com/rss/latest_articles/">+ 🏛 Smithsonian</button>
-              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="Aeon Essays|https://aeon.co/feed.rss">+ 🧠 Aeon</button>
-              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="The Guardian|https://www.theguardian.com/world/rss">+ 📰 Guardian</button>
-              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="NPR News|https://feeds.npr.org/1001/rss.xml">+ 📻 NPR</button>
-              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="BBC Football|https://feeds.bbci.co.uk/sport/football/rss.xml">+ ⚽ Football</button>
-              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="ESPN NBA|https://www.espn.com/espn/rss/nba/news">+ 🏀 NBA</button>
-              <button type="button" class="btn btn-ghost btn-xs" data-quick-rss="BBC Indonesia|https://feeds.bbci.co.uk/indonesia/rss.xml">+ 🇮🇩 BBC ID</button>
-            </div>
-          </div>
-          <div class="stack" style="gap:12px;margin-bottom:14px;">${customFeedsHTML}</div>
-          <form id="form-add-rss" class="inline-form">
-            <input class="input" name="name" placeholder="Feed name (e.g., GameSpot, Aeon)" style="width:200px;" required />
-            <input class="input" type="url" name="url" placeholder="https://example.com/rss.xml" style="flex:1;min-width:220px;" required />
-            <button class="btn btn-primary btn-sm" type="submit">+ Add RSS Feed</button>
-          </form>
-        </section>
-      ` : ''}
-
-      ${sub === 'links' ? `
-        <section class="card">
-          <div class="card-header" style="flex-wrap:wrap;">
-            <h2 class="card-title">🔗 Curated News &amp; Curiosity Links</h2>
-            <div class="filter-bar">
-              ${categories.map((c) => `<button class="filter-chip ${feedState.linkCategory === c ? 'active' : ''}" data-link-cat="${esc(c)}">${esc(c)}</button>`).join('')}
-            </div>
-          </div>
-          <div class="grid-2" style="margin-bottom:16px;">${linksHTML}</div>
-
-          <form id="form-add-link" class="form-grid" style="padding-top:12px;border-top:2px dashed var(--border);">
-            <div class="field-group"><label class="field-label">Site / News Name</label><input class="input" name="title" placeholder="e.g., Quanta Magazine, Ars Technica" required /></div>
-            <div class="field-group"><label class="field-label">URL</label><input class="input" type="url" name="url" placeholder="https://..." required /></div>
-            <div class="field-group">
-              <label class="field-label">Category</label>
-              <select class="select" name="category">
-                <option>Short News</option>
-                <option>Science &amp; Tech</option>
-                <option>History &amp; Deep Reads</option>
-                <option>Creative &amp; Art</option>
-                <option>Culture &amp; Games</option>
-                <option>🇮🇩 Indonesia</option>
-              </select>
-            </div>
-            <div class="field-group"><label class="field-label">Short Note</label><input class="input" name="desc" placeholder="Why it's worth reading..." /></div>
-            <div class="field-group" style="justify-content:flex-end;"><button class="btn btn-primary" type="submit">+ Add Link</button></div>
-          </form>
-        </section>
-      ` : ''}
     `;
 
     // Events (guarded cleanly per active sub-tab)
@@ -2311,6 +2325,18 @@
 
     container.querySelectorAll('[data-news-sub]').forEach((b) => {
       b.addEventListener('click', () => { feedState.newsSubTab = b.dataset.newsSub; renderDiscover(container); });
+    });
+
+    container.querySelector('#btn-toggle-news-ask')?.addEventListener('click', () => {
+      feedState.showNewsAsk = !feedState.showNewsAsk;
+      renderDiscover(container);
+    });
+
+    container.querySelectorAll('[data-feeds-drawer]').forEach((det) => {
+      det.addEventListener('toggle', () => {
+        if (!feedState.feedsDrawer) feedState.feedsDrawer = {};
+        feedState.feedsDrawer[det.dataset.feedsDrawer] = det.open;
+      });
     });
 
     const triviaSel = container.querySelector('#sel-trivia-cat');
@@ -3324,6 +3350,16 @@
     applyPersonalTasteToPicks,
     checkDailyRollover,
     getCatalogs: () => ({ music: MUSIC_RECS, movies: MOVIE_RECS, history: HISTORY_ARTICLES }),
-    setNewsSubTab: (t) => { feedState.newsSubTab = t; }
+    setNewsSubTab: (t) => {
+      if (t === 'rss' || t === 'links') {
+        feedState.newsSubTab = 'feeds';
+        if (!feedState.feedsDrawer) feedState.feedsDrawer = {};
+        feedState.feedsDrawer[t] = true;
+      } else if (t === 'radar') {
+        feedState.newsSubTab = 'feeds';
+      } else {
+        feedState.newsSubTab = t;
+      }
+    }
   };
 })();
