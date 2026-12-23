@@ -86,27 +86,57 @@
     }
   ];
 
+  const NEWS_DESK_ORDER = [
+    'Daily',
+    'For You',
+    '🏛 Politics',
+    '🌐 International',
+    '⚽ Sport',
+    '🎬 Pop Culture',
+    '🔬 Science & Tech',
+    '🌍 Features',
+    '🇮🇩 Indonesia'
+  ];
+
+  function newsPillClass(tag) {
+    if (tag === '🌐 International') return 'pill-wealth';
+    if (tag === '🏛 Politics') return 'pill-mind';
+    if (tag === '⚽ Sport') return 'pill-body';
+    if (tag === '🎬 Pop Culture') return 'pill-culture';
+    if (tag === '🔬 Science & Tech') return 'pill-mind';
+    if (tag === '🌍 Features') return 'pill-body';
+    if (tag === '🇮🇩 Indonesia') return 'pill-craft';
+    return 'pill-wealth';
+  }
+
   const FALLBACK_NEWS = [
     {
-      title: 'Explore Today’s Top Science & Space Briefings',
-      summary: 'Connect to the internet and press Refresh Live Feed to pull live short headlines from Science/Space News and Hacker News.',
+      title: 'Short International News Digest (Fast & Distraction-Free)',
+      summary: 'Read concise, text-first international headlines without clutter or infinite scroll.',
+      source: 'NPR News',
+      url: 'https://text.npr.org/',
+      tag: '🌐 International'
+    },
+    {
+      title: 'Global Politics & Policy Briefings',
+      summary: 'Press Refresh to pull live headlines from BBC Politics, NPR Politics, and The Guardian Politics.',
+      source: 'BBC Politics',
+      url: 'https://www.bbc.com/news/politics',
+      tag: '🏛 Politics'
+    },
+    {
+      title: 'Pop Culture: Film, TV, Music, Gaming & Anime',
+      summary: 'Live coverage from Variety, Pitchfork, Guardian Film & Culture, NPR Music, Eurogamer, and Anime News Network.',
+      source: 'Variety',
+      url: 'https://variety.com/',
+      tag: '🎬 Pop Culture'
+    },
+    {
+      title: 'Explore Today’s Top Science & Tech Briefings',
+      summary: 'Pull live short headlines from BBC Science, Ars Technica, Spaceflight News, and Hacker News.',
       source: 'Spaceflight News',
       url: 'https://www.space.com/news',
-      tag: 'Science'
-    },
-    {
-      title: 'Today’s Top Tech, Design & Maker Discussions',
-      summary: 'Curated community discussions on engineering, indie tools, creative coding, and deep essays.',
-      source: 'Hacker News',
-      url: 'https://news.ycombinator.com/',
-      tag: 'Tech'
-    },
-    {
-      title: 'Short World News Digest (Fast & Distraction-Free)',
-      summary: 'Read concise, text-first global headlines without clutter or infinite scroll.',
-      source: 'NPR Text Only',
-      url: 'https://text.npr.org/',
-      tag: 'World'
+      tag: '🔬 Science & Tech'
     }
   ];
 
@@ -885,8 +915,8 @@
     triviaCategory: 'any',
     customFeedItems: {}, // feedId -> items[]
     linkCategory: 'All',
-    newsFilter: (T && T.hasAnyTasteData && T.hasAnyTasteData()) ? 'For You' : 'All',
-    newsMode: S.getNavPref ? S.getNavPref('newsMode', 'digest') : 'digest', // 'digest' (Top 5) | 'all'
+    newsFilter: 'Daily',
+    newsMode: S.getNavPref ? S.getNavPref('newsMode', 'digest') : 'digest', // 'digest' (Daily Briefing) | 'all'
     newsSubTab: 'headlines', // 'headlines' | 'later' | 'trivia' | 'feeds'
     showNewsAsk: false,
     feedsDrawer: { rss: false, links: false },
@@ -1263,25 +1293,35 @@
     const dd = String(now.getDate()).padStart(2, '0');
 
     const [
-      bbcRes, nprRes, guardWorldRes, ajRes,
+      bbcRes, nprRes, guardWorldRes, ajRes, dwRes,
+      bbcPolRes, nprPolRes, guardPolRes,
       natGeoRes, smithRes, aeonRes, atlasRes, quantaRes,
       bbcSciRes, arsRes, spaceRes, hnRes,
-      guardFilmRes, nprMusicRes, euroRes,
+      varietyRes, guardFilmRes, guardCultRes, pitchforkRes, nprMusicRes, euroRes, annRes,
       bbcFootRes, nbaRes, mmaRes, hltvRes,
       bbcIdRes, tempoIdRes, antaraIdRes,
       histRes, triviaRes, factRes
     ] = await Promise.allSettled([
+      // 🌐 International
       fetchRssFeed('https://feeds.bbci.co.uk/news/world/rss.xml', 3),
       fetchRssFeed('https://feeds.npr.org/1001/rss.xml', 3),
       fetchRssFeed('https://www.theguardian.com/world/rss', 3),
       fetchRssFeed('https://www.aljazeera.com/xml/rss/all.xml', 2),
+      fetchRssFeed('https://rss.dw.com/rdf/rss-en-world', 2),
 
+      // 🏛 Politics
+      fetchRssFeed('https://feeds.bbci.co.uk/news/politics/rss.xml', 3),
+      fetchRssFeed('https://feeds.npr.org/1014/rss.xml', 3),
+      fetchRssFeed('https://www.theguardian.com/politics/rss', 3),
+
+      // 🌍 Features (Nature, History & Longform)
       fetchRssFeed('https://news.google.com/rss/search?q=site:nationalgeographic.com&hl=en-US&gl=US&ceid=US:en', 4),
       fetchRssFeed('https://www.smithsonianmag.com/rss/latest_articles/', 4),
       fetchRssFeed('https://aeon.co/feed.rss', 3),
       fetchRssFeed('https://www.atlasobscura.com/feeds/latest', 3),
       fetchRssFeed('https://www.quantamagazine.org/feed/', 3),
 
+      // 🔬 Science & Tech
       fetchRssFeed('https://feeds.bbci.co.uk/news/science_and_environment/rss.xml', 3),
       fetchRssFeed('https://feeds.arstechnica.com/arstechnica/index', 3),
       fetchWithTimeout('https://api.spaceflightnewsapi.net/v4/articles/?limit=2'),
@@ -1293,15 +1333,22 @@
         return items.filter((x) => x && x.title);
       }),
 
+      // 🎬 Pop Culture (Film, TV, Music, Games & Anime)
+      fetchRssFeed('https://variety.com/feed/', 3),
       fetchRssFeed('https://www.theguardian.com/film/rss', 2),
+      fetchRssFeed('https://www.theguardian.com/culture/rss', 2),
+      fetchRssFeed('https://pitchfork.com/feed/feed-news/rss', 2),
       fetchRssFeed('https://feeds.npr.org/1039/rss.xml', 2),
       fetchRssFeed('https://www.eurogamer.net/feed', 2),
+      fetchRssFeed('https://www.animenewsnetwork.com/all/rss.xml', 2),
 
+      // ⚽ Sport
       fetchRssFeed('https://feeds.bbci.co.uk/sport/football/rss.xml', 3),
       fetchRssFeed('https://www.espn.com/espn/rss/nba/news', 2),
       fetchRssFeed('https://www.espn.com/espn/rss/mma/news', 2),
       fetchRssFeed('https://www.hltv.org/rss/news', 2),
 
+      // 🇮🇩 Indonesia
       fetchRssFeed('https://feeds.bbci.co.uk/indonesia/rss.xml', 3),
       fetchRssFeed('https://rss.tempo.co/nasional', 2),
       fetchRssFeed('https://www.antaranews.com/rss/terkini.xml', 2),
@@ -1311,7 +1358,7 @@
       fetchWithTimeout('https://uselessfacts.jsph.pl/api/v2/facts/today?language=en')
     ]);
 
-    // 1. Multi-Source Daily News & Features — English prioritized first, then 🇮🇩 Indonesia
+    // 1. Multi-Source Daily News & Section Desks — English prioritized first, then 🇮🇩 Indonesia
     const combinedNews = [];
     const seenTitle = new Set();
     const pushNews = (title, summary, source, url, tag) => {
@@ -1334,44 +1381,54 @@
       }
     };
 
-    // World
-    pushRssNews(bbcRes, 'BBC World', 'World');
-    pushRssNews(nprRes, 'NPR News', 'World');
-    pushRssNews(guardWorldRes, 'The Guardian', 'World');
-    pushRssNews(ajRes, 'Al Jazeera', 'World');
+    // 🌐 International News
+    pushRssNews(bbcRes, 'BBC World', '🌐 International');
+    pushRssNews(nprRes, 'NPR News', '🌐 International');
+    pushRssNews(guardWorldRes, 'The Guardian', '🌐 International');
+    pushRssNews(ajRes, 'Al Jazeera', '🌐 International');
+    pushRssNews(dwRes, 'DW World', '🌐 International');
 
-    // Nature, History & Longform Features (NatGeo, Smithsonian, Aeon, Atlas Obscura, Quanta)
-    pushRssNews(natGeoRes, 'National Geographic', '🌍 Features');
-    pushRssNews(smithRes, 'Smithsonian', '🌍 Features');
-    pushRssNews(aeonRes, 'Aeon Essays', '🌍 Features');
-    pushRssNews(atlasRes, 'Atlas Obscura', '🌍 Features');
-    pushRssNews(quantaRes, 'Quanta Magazine', '🌍 Features');
+    // 🏛 Politics
+    pushRssNews(bbcPolRes, 'BBC Politics', '🏛 Politics');
+    pushRssNews(nprPolRes, 'NPR Politics', '🏛 Politics');
+    pushRssNews(guardPolRes, 'Guardian Politics', '🏛 Politics');
 
-    // Science & Tech
-    pushRssNews(bbcSciRes, 'BBC Science', 'Science');
+    // ⚽ Sport
+    pushRssNews(bbcFootRes, 'BBC Football', '⚽ Sport');
+    pushRssNews(nbaRes, 'ESPN · NBA', '⚽ Sport');
+    pushRssNews(mmaRes, 'ESPN · MMA', '⚽ Sport');
+    pushRssNews(hltvRes, 'HLTV · Esports', '⚽ Sport');
+
+    // 🎬 Pop Culture (Film, TV, Music, Games & Anime)
+    pushRssNews(varietyRes, 'Variety', '🎬 Pop Culture');
+    pushRssNews(guardFilmRes, 'Guardian Film', '🎬 Pop Culture');
+    pushRssNews(guardCultRes, 'Guardian Culture', '🎬 Pop Culture');
+    pushRssNews(pitchforkRes, 'Pitchfork', '🎬 Pop Culture');
+    pushRssNews(nprMusicRes, 'NPR Music', '🎬 Pop Culture');
+    pushRssNews(euroRes, 'Eurogamer', '🎬 Pop Culture');
+    pushRssNews(annRes, 'Anime News Network', '🎬 Pop Culture');
+
+    // 🔬 Science & Tech
+    pushRssNews(bbcSciRes, 'BBC Science', '🔬 Science & Tech');
     if (spaceRes.status === 'fulfilled' && Array.isArray(spaceRes.value?.results)) {
-      spaceRes.value.results.forEach((a) => pushNews(a.title, a.summary, a.news_site || 'Space & Science', a.url, 'Science'));
+      spaceRes.value.results.forEach((a) => pushNews(a.title, a.summary, a.news_site || 'Space & Science', a.url, '🔬 Science & Tech'));
     }
-    pushRssNews(arsRes, 'Ars Technica', 'Tech');
+    pushRssNews(arsRes, 'Ars Technica', '🔬 Science & Tech');
     if (hnRes.status === 'fulfilled' && Array.isArray(hnRes.value)) {
       hnRes.value.forEach((item) => {
         const link = item.url || `https://news.ycombinator.com/item?id=${item.id}`;
         let host = 'Hacker News';
         try { host = new URL(link).hostname.replace(/^www\./, ''); } catch {}
-        pushNews(item.title, `${item.score || 0} pts · ${item.descendants || 0} comments on Hacker News.`, host, link, 'Tech');
+        pushNews(item.title, `${item.score || 0} pts · ${item.descendants || 0} comments on Hacker News.`, host, link, '🔬 Science & Tech');
       });
     }
 
-    // Culture, Film, Music & Games
-    pushRssNews(guardFilmRes, 'Guardian Film', 'Culture');
-    pushRssNews(nprMusicRes, 'NPR Music', 'Culture');
-    pushRssNews(euroRes, 'Eurogamer', 'Culture');
-
-    // Sports
-    pushRssNews(bbcFootRes, 'BBC Football · Soccer', '⚽ Sports');
-    pushRssNews(nbaRes, 'ESPN · NBA', '⚽ Sports');
-    pushRssNews(mmaRes, 'ESPN · MMA', '⚽ Sports');
-    pushRssNews(hltvRes, 'HLTV · Esports', '⚽ Sports');
+    // 🌍 Features (NatGeo, Smithsonian, Aeon, Atlas Obscura, Quanta)
+    pushRssNews(natGeoRes, 'National Geographic', '🌍 Features');
+    pushRssNews(smithRes, 'Smithsonian', '🌍 Features');
+    pushRssNews(aeonRes, 'Aeon Essays', '🌍 Features');
+    pushRssNews(atlasRes, 'Atlas Obscura', '🌍 Features');
+    pushRssNews(quantaRes, 'Quanta Magazine', '🌍 Features');
 
     // 🇮🇩 Indonesia
     pushRssNews(bbcIdRes, 'BBC Indonesia', '🇮🇩 Indonesia');
@@ -1600,12 +1657,18 @@
     }
   }
 
+  function getAvailableNewsDesks() {
+    const present = new Set(feedState.news.map((n) => n.tag || '🌐 International'));
+    const extras = Array.from(present).filter((tg) => !NEWS_DESK_ORDER.includes(tg));
+    return [...NEWS_DESK_ORDER.filter((tg) => tg === 'Daily' || tg === 'For You' || present.has(tg)), ...extras];
+  }
+
   function getFilteredNews(limit = null) {
     const list = feedState.news.slice();
     let out;
     if (feedState.newsFilter === 'For You') {
       out = list.sort((a, b) => (T ? T.scoreNewsItem(b) - T.scoreNewsItem(a) : 0));
-    } else if (feedState.newsFilter === 'All') {
+    } else if (feedState.newsFilter === 'Daily' || feedState.newsFilter === 'All') {
       out = list;
     } else {
       out = list.filter((n) => n.tag === feedState.newsFilter);
@@ -1620,7 +1683,7 @@
     if (!hostEl) return;
     if (!feedState.loaded && !feedState.loading) loadLiveFeeds(false);
 
-    const tags = ['All', 'For You', ...Array.from(new Set(feedState.news.map((n) => n.tag || 'World')))];
+    const tags = getAvailableNewsDesks();
     const filtered = getFilteredNews(4);
 
     hostEl.innerHTML = `
@@ -1628,7 +1691,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span class="pill pill-wealth">🗞 Daily News · ${S.prettyDate()}</span>
-            ${tags.map((tg) => `<button type="button" class="filter-chip ${feedState.newsFilter === tg ? 'active' : ''}" data-strip-tag="${esc(tg)}" style="padding:3px 10px;font-size:11.5px;">${tg === 'For You' ? '★ For You' : esc(tg)}</button>`).join('')}
+            ${tags.map((tg) => `<button type="button" class="filter-chip ${feedState.newsFilter === tg ? 'active' : ''}" data-strip-tag="${esc(tg)}" style="padding:3px 10px;font-size:11.5px;">${tg === 'Daily' ? '📰 Daily' : tg === 'For You' ? '★ For You' : esc(tg)}</button>`).join('')}
           </div>
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn btn-ghost btn-xs" id="strip-refresh-news" ${feedState.loading ? 'disabled' : ''}>${feedState.loading ? 'Syncing…' : '↻ Refresh'}</button>
@@ -1642,7 +1705,7 @@
               <div class="news-mini-row">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                   <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-                    <span class="pill ${n.tag === 'World' ? 'pill-wealth' : n.tag === 'Regional' ? 'pill-craft' : n.tag === 'Science' ? 'pill-body' : 'pill-mind'}" style="font-size:10.5px;padding:1px 8px;">${esc(n.tag)} · ${esc(n.source)}</span>
+                    <span class="pill ${newsPillClass(n.tag)}" style="font-size:10.5px;padding:1px 8px;">${esc(n.tag)} · ${esc(n.source)}</span>
                     ${matchScore >= 1.5 ? '<span class="pill pill-craft" style="font-size:10px;padding:1px 7px;">★ Matches your taste</span>' : ''}
                   </div>
                   <div style="display:flex;gap:4px;">
@@ -1953,36 +2016,50 @@
     const categories = ['All', ...Array.from(new Set(links.map((l) => l.category)))];
     const filteredLinks = links.filter((l) => feedState.linkCategory === 'All' || l.category === feedState.linkCategory);
 
-    // News items — supports "3-Min Digest" (balanced Top 5) or "All Headlines"
-    const newsTags = ['All', 'For You', ...Array.from(new Set(feedState.news.map((n) => n.tag || 'World')))];
+    // News Section Desks — Daily Briefing front page + dedicated Politics, International, Sport, Pop Culture, Science & Tech, Features, Indonesia
+    const newsTags = getAvailableNewsDesks();
+    if (!newsTags.includes(feedState.newsFilter)) feedState.newsFilter = 'Daily';
+    const deskCounts = {};
+    feedState.news.forEach((n) => {
+      const k = n.tag || '🌐 International';
+      deskCounts[k] = (deskCounts[k] || 0) + 1;
+    });
+
+    const isFrontPage = feedState.newsFilter === 'Daily' || feedState.newsFilter === 'For You';
     const allFilteredNews = getFilteredNews();
-    const buildDigestTop5 = (list) => {
+    const buildDigestTop = (list, count = 6) => {
       const scored = list.map((it) => ({ it, sc: (T ? T.scoreNewsItem(it) : 0) }));
       scored.sort((a, b) => b.sc - a.sc);
       const picked = [];
       const tagCount = {};
-      // First pass: 1 top story per category so the 5-story digest spans World, Features (NatGeo/Smithsonian), Science/Tech, Culture/Sports & Indonesia
+      // First pass: 1 top headline per desk so Daily Briefing spans International, Politics, Sport, Pop Culture, Science & Tech, Features & Indonesia
       scored.forEach(({ it }) => {
-        if (picked.length >= 5) return;
-        const tg = it.tag || 'World';
+        if (picked.length >= count) return;
+        const tg = it.tag || '🌐 International';
         if ((tagCount[tg] || 0) < 1) {
           picked.push(it);
           tagCount[tg] = (tagCount[tg] || 0) + 1;
         }
       });
       scored.forEach(({ it }) => {
-        if (picked.length >= 5) return;
+        if (picked.length >= count) return;
         if (!picked.includes(it)) picked.push(it);
       });
       return picked;
     };
 
-    const isDigestMode = feedState.newsMode !== 'all';
-    const filteredNews = isDigestMode ? buildDigestTop5(allFilteredNews) : allFilteredNews;
+    const isDigestMode = isFrontPage && feedState.newsMode !== 'all';
+    const filteredNews = isDigestMode ? buildDigestTop(allFilteredNews, 6) : allFilteredNews;
     const readInList = filteredNews.filter((n) => S.isNewsRead?.(n.title)).length;
     const allCaughtUp = filteredNews.length > 0 && readInList === filteredNews.length;
     const readLaterList = st.readLater || [];
     const unreadLaterCount = readLaterList.filter((x) => !x.done).length;
+
+    const deskHeading = feedState.newsFilter === 'Daily'
+      ? (isDigestMode ? `🗞 Daily Briefing · ${nowLabel}` : `🗞 All Daily Headlines · ${nowLabel}`)
+      : feedState.newsFilter === 'For You'
+        ? `★ For You · ${nowLabel}`
+        : `${feedState.newsFilter} · ${nowLabel}`;
 
     const newsHTML = filteredNews.map((item, idx) => {
       const matchScore = T ? T.scoreNewsItem(item) : 0;
@@ -1992,7 +2069,7 @@
         <article class="news-item ${isRead ? 'is-read' : ''}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              <span class="pill ${item.tag === 'World' ? 'pill-wealth' : item.tag === '🌍 Features' ? 'pill-body' : item.tag === 'Culture' ? 'pill-culture' : item.tag === '🇮🇩 Indonesia' ? 'pill-craft' : item.tag === 'Science' ? 'pill-body' : 'pill-mind'}">${esc(item.tag || 'Brief')}</span>
+              <span class="pill ${newsPillClass(item.tag)}">${esc(item.tag || 'Brief')}</span>
               ${matchScore >= 1.5 ? '<span class="pill pill-craft" style="font-size:10.5px;">★ For You</span>' : ''}
               <span class="text-muted" style="font-size:11.5px;">${esc(item.source)}</span>
             </div>
@@ -2255,29 +2332,36 @@
         <section class="card">
           <div class="card-header" style="flex-wrap:wrap;">
             <div>
-              <h2 class="card-title">🗞 ${isDigestMode ? '3-Minute Digest' : 'All Headlines'} · ${esc(nowLabel)}</h2>
+              <h2 class="card-title">${esc(deskHeading)}</h2>
               <div class="text-muted" style="font-size:12px;margin-top:3px;">
-                ${allCaughtUp ? '✓ Caught up for today.' : `${readInList} of ${filteredNews.length} read`} · <span data-daily-countdown>${esc(formatNextRefresh())}</span>
+                ${allCaughtUp ? '✓ Caught up in this section.' : `${readInList} of ${filteredNews.length} read`} · <span data-daily-countdown>${esc(formatNextRefresh())}</span>
               </div>
             </div>
             <div class="filter-bar">
-              <button type="button" class="filter-chip ${isDigestMode ? 'active' : ''}" data-news-mode="digest">📰 Top 5 Digest</button>
-              <button type="button" class="filter-chip ${!isDigestMode ? 'active' : ''}" data-news-mode="all">All (${allFilteredNews.length})</button>
+              ${isFrontPage ? `
+                <button type="button" class="filter-chip ${isDigestMode ? 'active' : ''}" data-news-mode="digest">📰 Top 6 Briefing</button>
+                <button type="button" class="filter-chip ${!isDigestMode ? 'active' : ''}" data-news-mode="all">All (${allFilteredNews.length})</button>
+              ` : `
+                <button type="button" class="btn btn-ghost btn-xs" data-disc-news-tag="Daily">↩ Daily Briefing</button>
+              `}
               <button type="button" class="btn btn-ghost btn-xs ${feedState.showNewsAsk ? 'is-open' : ''}" id="btn-toggle-news-ask" title="Ask a question about today's headlines">💬 Ask</button>
             </div>
           </div>
           <div class="filter-bar" style="margin-bottom:14px;">
-            ${newsTags.map((tg) => `<button type="button" class="filter-chip ${feedState.newsFilter === tg ? 'active' : ''}" data-disc-news-tag="${esc(tg)}" style="padding:3px 10px;font-size:11.5px;">${tg === 'For You' ? '★ For You' : esc(tg)}</button>`).join('')}
+            ${newsTags.map((tg) => {
+              const label = tg === 'Daily' ? '📰 Daily' : tg === 'For You' ? '★ For You' : `${tg} (${deskCounts[tg] || 0})`;
+              return `<button type="button" class="filter-chip ${feedState.newsFilter === tg ? 'active' : ''}" data-disc-news-tag="${esc(tg)}" style="padding:4px 10px;font-size:11.5px;">${esc(label)}</button>`;
+            }).join('')}
           </div>
           ${feedState.showNewsAsk ? `
             <form id="disc-discuss-news" class="news-discuss-bar" style="margin:0 0 14px;padding-top:0;border-top:none;">
-              <input class="input" name="q" placeholder="Ask a question about today’s news..." style="flex:1;padding:7px 12px;" required autofocus />
+              <input class="input" name="q" placeholder="Ask a question about ${esc(feedState.newsFilter === 'Daily' ? 'today’s news' : feedState.newsFilter)}..." style="flex:1;padding:7px 12px;" required autofocus />
               <button class="btn btn-primary btn-xs" type="submit">Discuss</button>
             </form>
           ` : ''}
           ${allCaughtUp && isDigestMode ? `
             <div class="oracle-answer-box" style="margin:0 0 14px;border-left-color:var(--body);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-              <strong style="font-size:14px;color:var(--body);">✓ You finished today’s 5-story digest.</strong>
+              <strong style="font-size:14px;color:var(--body);">✓ You finished today’s 6-story Daily Briefing.</strong>
               <button type="button" class="btn btn-xs" data-news-mode="all">Browse All ${allFilteredNews.length} Headlines →</button>
             </div>
           ` : ''}
