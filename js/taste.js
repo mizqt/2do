@@ -1024,23 +1024,51 @@
     const st = S.getState();
     const taste = ensureTaste();
     const selected = new Set(taste.interests || []);
+    const hiddenRooms = new Set(Array.isArray(st.hiddenRooms) ? st.hiddenRooms : []);
     let nick = st.userName || '';
+    let studioName = st.studioName || '';
+    const TOGGLEABLE_ROOMS = [
+      { id: 'search', label: '🔍 Search' },
+      { id: 'play',   label: '🎲 Play & TTRPG' },
+      { id: 'body',   label: '⚽ Sports' },
+      { id: 'studio', label: '🎨 Studio & Media' }
+    ];
 
     const renderModal = () => {
       root.innerHTML = `
-        <div class="modal-backdrop" id="taste-ob-backdrop" role="dialog" aria-modal="true" aria-label="Personalize Your Recommendations">
-          <div class="modal-card" style="max-width:560px;">
+        <div class="modal-backdrop" id="taste-ob-backdrop" role="dialog" aria-modal="true" aria-label="Personalize Your Atelier">
+          <div class="modal-card" style="max-width:580px;">
             <div class="modal-header">
               <div>
-                <h2 style="margin:0;">${isFirstVisit ? 'Pick Your Interests' : 'Edit Interests'}</h2>
-                <div class="text-muted" style="font-size:12px;">Stored locally on this device.</div>
+                <h2 style="margin:0;">${isFirstVisit ? 'Make This Studio Yours' : 'Interests & Studio Setup'}</h2>
+                <div class="text-muted" style="font-size:12px;">100% private in your browser — zero signups or tracking.</div>
               </div>
               <button class="icon-btn" id="taste-ob-close" aria-label="Close">✕</button>
             </div>
             <div class="modal-body" style="gap:14px;">
-              <div class="field-group">
-                <label class="field-label">Your Nickname (optional — stays only on your device)</label>
-                <input class="input" id="taste-ob-nick" value="${esc(nick)}" placeholder="e.g., Alex, Budi, Mika..." />
+              <div class="welcome-map-line">
+                <strong>Today</strong> = News &amp; Picks · <strong>Play</strong> = Daily Games &amp; TTRPG · <strong>Studio</strong> = Media &amp; Notes
+              </div>
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label">Your Nickname (optional)</label>
+                  <input class="input" id="taste-ob-nick" value="${esc(nick)}" placeholder="e.g., Alex, Budi, Mika..." maxlength="32" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label">Studio Name (optional)</label>
+                  <input class="input" id="taste-ob-studio" value="${esc(studioName)}" placeholder="My Atelier" maxlength="32" />
+                </div>
+              </div>
+              <div>
+                <div class="field-label" style="margin-bottom:6px;">Sidebar Rooms (hide what you don’t use):</div>
+                <div class="filter-bar">
+                  <span class="filter-chip active" style="opacity:0.7;cursor:default;" title="Today is always your home room">☀ Today ✓</span>
+                  ${TOGGLEABLE_ROOMS.map((r) => `
+                    <button type="button" class="filter-chip ${!hiddenRooms.has(r.id) ? 'active' : ''}" data-ob-room="${r.id}">
+                      ${r.label} ${!hiddenRooms.has(r.id) ? '✓' : ''}
+                    </button>
+                  `).join('')}
+                </div>
               </div>
               <div>
                 <div class="field-label" style="margin-bottom:8px;">Tap what you’re into (${selected.size} picked):</div>
@@ -1064,6 +1092,17 @@
       const close = () => { root.innerHTML = ''; };
       const nickInp = root.querySelector('#taste-ob-nick');
       nickInp.addEventListener('input', () => { nick = nickInp.value; });
+      const studioInp = root.querySelector('#taste-ob-studio');
+      studioInp.addEventListener('input', () => { studioName = studioInp.value; });
+
+      root.querySelectorAll('[data-ob-room]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = b.dataset.obRoom;
+          if (hiddenRooms.has(id)) hiddenRooms.delete(id);
+          else hiddenRooms.add(id);
+          renderModal();
+        });
+      });
 
       root.querySelectorAll('[data-pick-interest]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -1094,6 +1133,8 @@
           t.interests = pickedArr;
           t.onboarded = true;
           s.userName = (nick || '').trim();
+          s.studioName = (studioName || '').trim();
+          s.hiddenRooms = Array.from(hiddenRooms);
           if (radarFromInterests.length) {
             s.newsRadar = radarFromInterests;
           }
@@ -1102,7 +1143,7 @@
         if (window.AtelierDiscoverView?.applyPersonalTasteToPicks) {
           window.AtelierDiscoverView.applyPersonalTasteToPicks();
         }
-        window.AtelierUI?.toast(pickedArr.length ? `✨ Personalized your picks & news for ${pickedArr.length} interests!` : 'Preferences saved!');
+        window.AtelierUI?.toast(pickedArr.length ? `✨ Personalized your studio for ${pickedArr.length} interests!` : 'Studio preferences saved!');
       });
     };
 
@@ -1392,10 +1433,11 @@
     });
   }
 
-  // Trigger the friendly 10-second onboarding once for brand-new visitors (if not locked!)
+  // Trigger the friendly 15-second onboarding once for brand-new visitors (unless locked or opening a Gift Postcard!)
   setTimeout(() => {
     const taste = ensureTaste();
-    if (!taste.onboarded && !window.AtelierLock?.isLocked?.()) {
+    const hasGift = window.AtelierGiftPending || new URLSearchParams(location.search).has('gift');
+    if (!taste.onboarded && !hasGift && !window.AtelierLock?.isLocked?.()) {
       openInterestPicker(true);
     }
   }, 450);

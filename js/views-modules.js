@@ -606,6 +606,7 @@
             <h2 class="card-title">Creative Projects</h2>
             <div class="filter-bar">
               ${mediums.map((m) => `<button class="filter-chip ${filters.studioMedium === m ? 'active' : ''}" data-medium-filter="${m}">${m}</button>`).join('')}
+              <button type="button" class="btn btn-xs" id="btn-export-studio-md" title="Export all Projects &amp; Sparks as Markdown (.md)">⬇ .md</button>
               <button type="button" class="btn btn-primary btn-xs" id="btn-toggle-add-proj">${filters.showAddProject ? '✕ Close' : '+ New Project'}</button>
             </div>
           </div>
@@ -760,6 +761,21 @@
     container.querySelector('#btn-toggle-add-proj')?.addEventListener('click', () => {
       filters.showAddProject = !filters.showAddProject;
       renderStudio(container);
+    });
+    container.querySelector('#btn-export-studio-md')?.addEventListener('click', () => {
+      const sNow = S.getState();
+      const lines = [
+        `# ${sNow.studioName || 'My Atelier'} — Creative Studio`,
+        `Exported: ${S.prettyDate()}`,
+        '',
+        `## Projects (${(sNow.projects || []).length})`,
+        ...(sNow.projects || []).map((p) => `- **${p.title}** (${p.medium || 'General'} · ${p.status || 'Idea'})${p.notes ? `\n  > ${p.notes}` : ''}`),
+        '',
+        `## Idea Sparks & Writing Notes (${(sNow.sparks || []).length})`,
+        ...(sNow.sparks || []).map((sp) => `- **[${sp.medium || 'Note'}]** ${sp.date ? `(${sp.date}) ` : ''}${sp.text}${sp.source ? ` — _${sp.source}_` : ''}`)
+      ];
+      S.downloadMarkdown?.(`creative-studio-${S.todayISO()}.md`, lines.join('\n'));
+      window.AtelierUI?.toast('Exported Creative Studio as Markdown (.md) ⬇');
     });
     container.querySelector('#btn-cancel-add-proj')?.addEventListener('click', () => {
       filters.showAddProject = false;
@@ -1534,7 +1550,10 @@
       container.innerHTML = `
         <div class="filter-bar" style="justify-content:space-between;">
           ${tabsBarHTML}
-          <button type="button" class="btn btn-primary btn-xs" id="btn-toggle-add-deck">${filters.showAddDeck ? '✕ Close' : '+ New Build Sheet'}</button>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-xs" id="btn-export-decks-md" title="Export all Game Build &amp; Guide Decks as Markdown (.md)">⬇ .md</button>
+            <button type="button" class="btn btn-primary btn-xs" id="btn-toggle-add-deck">${filters.showAddDeck ? '✕ Close' : '+ New Build Sheet'}</button>
+          </div>
         </div>
         ${filters.showAddDeck ? `
           <section class="card" style="border-color:var(--craft);">
@@ -1561,6 +1580,25 @@
       `;
 
       container.querySelector('#btn-toggle-add-deck')?.addEventListener('click', () => { filters.showAddDeck = !filters.showAddDeck; renderVault(container); });
+      container.querySelector('#btn-export-decks-md')?.addEventListener('click', () => {
+        const list = S.getState().gameDecks || [];
+        if (!list.length) { window.AtelierUI?.toast('Add a build sheet first to export.'); return; }
+        const lines = [`# Game Build & Guide Decks`, `Exported: ${S.prettyDate()}`, ''];
+        list.forEach((d) => {
+          lines.push(`## ${d.game} — ${d.buildTitle}`);
+          if (d.classInfo) lines.push(`- **Class / Role:** ${d.classInfo}`);
+          if (d.buildUrl) lines.push(`- **Guide Link:** ${d.buildUrl}`);
+          if (d.skillsNotes) lines.push(`\n### Skills, Gems & Gear\n${d.skillsNotes}`);
+          if (d.bossTips) lines.push(`\n### Boss Tips & Reminders\n${d.bossTips}`);
+          if ((d.checklist || []).length) {
+            lines.push(`\n### Checklist`);
+            d.checklist.forEach((c) => lines.push(`- [${c.done ? 'x' : ' '}] ${c.text}`));
+          }
+          lines.push('');
+        });
+        S.downloadMarkdown?.(`game-build-decks-${S.todayISO()}.md`, lines.join('\n'));
+        window.AtelierUI?.toast('Exported Build Decks as Markdown (.md) ⬇');
+      });
       container.querySelector('#btn-cancel-add-deck')?.addEventListener('click', () => { filters.showAddDeck = false; renderVault(container); });
 
       container.querySelectorAll('[data-vault-tab]').forEach((b) => b.addEventListener('click', () => { filters.vaultTab = b.dataset.vaultTab; S.saveNavPref('vaultTab', filters.vaultTab); renderVault(container); }));
@@ -1705,6 +1743,7 @@
               ${v.rating > 0 ? '<span class="text-muted" style="font-size:11px;" title="Synced to your Taste Brain">★ Synced</span>' : ''}
             </div>
             <div style="display:flex;gap:4px;">
+              <button class="btn btn-ghost btn-xs" data-gift-vault="${v.id}" title="Send this pick to a friend as a postcard link">🎁</button>
               <button class="btn btn-ghost btn-xs" data-open-review="${v.id}" title="Write a short review &amp; sync to Taste Brain">✎ Review</button>
               <button class="btn btn-ghost btn-xs text-danger" data-del-vault="${v.id}">✕</button>
             </div>
@@ -1757,6 +1796,8 @@
           <h2 class="card-title">Books, Film &amp; Games (${filtered.length})</h2>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <button type="button" class="btn btn-primary btn-xs" id="btn-toggle-add-vault">${filters.showAddVault ? '✕ Close' : '+ Add Item'}</button>
+            <button type="button" class="btn btn-xs" id="btn-import-vault-csv" title="Import Letterboxd, Goodreads, or CSV list to train Taste Brain">📥 Import CSV</button>
+            <button type="button" class="btn btn-xs" id="btn-export-vault-md" title="Export Library &amp; Reviews as Markdown (.md)">⬇ .md</button>
             <button type="button" class="btn btn-xs" id="btn-vault-pick" ${roulettePool.length || filtered.length ? '' : 'disabled'}>${rouletteLabel}</button>
             <input class="input" id="vault-search" placeholder="Search titles or reviews..." value="${esc(filters.vaultQuery)}" style="max-width:200px;" />
           </div>
@@ -1831,6 +1872,249 @@
     container.querySelector('#btn-toggle-add-vault')?.addEventListener('click', () => { filters.showAddVault = !filters.showAddVault; renderVault(container); });
     container.querySelector('#btn-cancel-add-vault')?.addEventListener('click', () => { filters.showAddVault = false; renderVault(container); });
     container.querySelector('#btn-empty-add-vault')?.addEventListener('click', () => { filters.showAddVault = true; renderVault(container); });
+
+    // 1-Click Obsidian/Notion-ready Markdown (.md) Export for Library
+    container.querySelector('#btn-export-vault-md')?.addEventListener('click', () => {
+      const sNow = S.getState();
+      const items = sNow.vault || [];
+      if (!items.length) { window.AtelierUI?.toast('Your library is empty — add or import items first.'); return; }
+      const groups = {};
+      items.forEach((v) => {
+        const g = v.type || 'Other';
+        if (!groups[g]) groups[g] = [];
+        groups[g].push(v);
+      });
+      const lines = [
+        `# ${sNow.studioName || 'My Atelier'} — Books, Film & Games`,
+        `Exported: ${S.prettyDate()} · ${items.length} items`,
+        ''
+      ];
+      Object.keys(groups).forEach((g) => {
+        lines.push(`## ${g} (${groups[g].length})`);
+        groups[g].forEach((v) => {
+          const stars = v.rating > 0 ? ` ${'★'.repeat(v.rating)}${'☆'.repeat(5 - v.rating)}` : '';
+          lines.push(`- **${v.title}** [${v.status || 'Backlog'}]${stars}${v.progress ? ` · ${v.progress}` : ''}`);
+          if (v.takeaway) lines.push(`  > ${v.takeaway}`);
+        });
+        lines.push('');
+      });
+      S.downloadMarkdown?.(`atelier-library-${S.todayISO()}.md`, lines.join('\n'));
+      window.AtelierUI?.toast(`Exported ${items.length} library items as Markdown (.md) ⬇`);
+    });
+
+    // Letterboxd / Goodreads / Generic CSV Importer -> Vault + Taste Brain Sync
+    function parseCsvRows(text) {
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+      const src = String(text || '').replace(/^\uFEFF/, '');
+      for (let i = 0; i < src.length; i++) {
+        const ch = src[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (src[i + 1] === '"') { field += '"'; i++; }
+            else inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ',') {
+          row.push(field.trim());
+          field = '';
+        } else if (ch === '\r' || ch === '\n') {
+          if (ch === '\r' && src[i + 1] === '\n') i++;
+          row.push(field.trim());
+          if (row.some((cell) => cell !== '')) rows.push(row);
+          row = [];
+          field = '';
+        } else {
+          field += ch;
+        }
+      }
+      if (field !== '' || row.length) {
+        row.push(field.trim());
+        if (row.some((cell) => cell !== '')) rows.push(row);
+      }
+      return rows;
+    }
+
+    function importCsvText(rawText) {
+      const rows = parseCsvRows(rawText);
+      if (rows.length < 2) throw new Error('CSV needs a header row and at least 1 entry.');
+      const headers = rows[0].map((h) => h.toLowerCase().trim());
+      const col = (...names) => {
+        for (const n of names) {
+          const idx = headers.indexOf(n.toLowerCase());
+          if (idx >= 0) return idx;
+        }
+        return -1;
+      };
+
+      const isGoodreads = headers.includes('author') && (headers.includes('my rating') || headers.includes('exclusive shelf') || headers.includes('book id'));
+      const isLetterboxd = headers.includes('letterboxd uri') || (headers.includes('name') && headers.includes('year') && (headers.includes('rating') || headers.includes('watched date') || headers.includes('date')));
+
+      const titleIdx = col('title', 'name');
+      if (titleIdx < 0) throw new Error('Could not find a "Title" or "Name" column in this CSV.');
+      const yearIdx = col('year', 'year published', 'original publication year');
+      const authorIdx = col('author', 'author l-f', 'director', 'creator');
+      const ratingIdx = col('my rating', 'rating', 'stars');
+      const statusIdx = col('exclusive shelf', 'status', 'shelf');
+      const dateIdx = col('watched date', 'date read', 'date');
+      const reviewIdx = col('my review', 'review', 'note', 'takeaway', 'notes');
+      const typeIdx = col('type', 'kind', 'format', 'category');
+
+      const parsed = [];
+      for (let i = 1; i < rows.length && parsed.length < 250; i++) {
+        const r = rows[i];
+        const rawTitle = (r[titleIdx] || '').trim();
+        if (!rawTitle) continue;
+        const yr = yearIdx >= 0 ? (r[yearIdx] || '').trim() : '';
+        const author = authorIdx >= 0 ? (r[authorIdx] || '').trim() : '';
+        const rawRating = ratingIdx >= 0 ? parseFloat(r[ratingIdx]) : 0;
+        const stars = Number.isFinite(rawRating) && rawRating > 0 ? Math.max(1, Math.min(5, Math.round(rawRating))) : 0;
+        const rawStatus = statusIdx >= 0 ? (r[statusIdx] || '').toLowerCase().trim() : '';
+        const rawDate = dateIdx >= 0 ? (r[dateIdx] || '').trim() : '';
+        const rawReview = reviewIdx >= 0 ? (r[reviewIdx] || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 260) : '';
+        const rawType = typeIdx >= 0 ? (r[typeIdx] || '').trim() : '';
+
+        let type = isGoodreads ? 'Book' : isLetterboxd ? 'Movie' : 'Movie';
+        if (rawType) {
+          if (/book|novel/i.test(rawType)) type = 'Book';
+          else if (/series|tv|show/i.test(rawType)) type = 'Series';
+          else if (/anime/i.test(rawType)) type = 'Anime';
+          else if (/game/i.test(rawType)) type = 'Game';
+          else if (/course/i.test(rawType)) type = 'Course';
+          else if (/movie|film/i.test(rawType)) type = 'Movie';
+        }
+
+        let status = 'Completed';
+        if (/to-read|watchlist|backlog|want/i.test(rawStatus)) status = 'Backlog';
+        else if (/currently|active|watching|reading|playing/i.test(rawStatus)) status = 'Active';
+        else if (!rawStatus && !stars && !rawDate && isLetterboxd && headers.includes('letterboxd uri') && !headers.includes('rating') && !headers.includes('watched date')) {
+          status = 'Backlog';
+        }
+
+        const title = (isLetterboxd && yr && !rawTitle.includes(yr)) ? `${rawTitle} (${yr})` : rawTitle;
+        const progressBits = [author, (!isLetterboxd && yr) ? yr : '', rawDate ? `Logged ${rawDate}` : ''].filter(Boolean);
+        parsed.push({
+          title,
+          type,
+          pillar: (type === 'Book' || type === 'Course') ? 'mind' : 'culture',
+          status,
+          progress: progressBits.join(' · ') || (status === 'Completed' ? 'Imported' : 'Backlog'),
+          rating: stars,
+          takeaway: rawReview,
+          completedDate: status === 'Completed' ? (rawDate || S.todayISO()) : ''
+        });
+      }
+
+      if (!parsed.length) throw new Error('No valid entries found in CSV.');
+
+      let added = 0;
+      let updated = 0;
+      const toSyncTaste = [];
+      S.mutate((s) => {
+        if (!Array.isArray(s.vault)) s.vault = [];
+        parsed.forEach((p) => {
+          const existing = s.vault.find((v) => (v.title || '').toLowerCase() === p.title.toLowerCase());
+          if (existing) {
+            let changed = false;
+            if (p.rating > 0 && !existing.rating) { existing.rating = p.rating; changed = true; }
+            if (p.takeaway && !existing.takeaway) { existing.takeaway = p.takeaway; changed = true; }
+            if (changed) {
+              updated++;
+              if (existing.rating > 0) toSyncTaste.push(Object.assign({}, existing));
+            }
+          } else {
+            const created = Object.assign({ id: S.uid('vlt') }, p);
+            s.vault.unshift(created);
+            added++;
+            if (created.rating > 0) toSyncTaste.push(created);
+          }
+        });
+      });
+
+      toSyncTaste.forEach((it) => syncVaultItemToTaste(it));
+      if (toSyncTaste.length && window.AtelierDiscoverView?.applyPersonalTasteToPicks) {
+        window.AtelierDiscoverView.applyPersonalTasteToPicks();
+      }
+      const sourceLabel = isLetterboxd ? 'Letterboxd' : isGoodreads ? 'Goodreads' : 'CSV';
+      return { sourceLabel, added, updated, ratedSynced: toSyncTaste.length };
+    }
+
+    function openCsvImportModal() {
+      let root = document.getElementById('csv-import-modal-root');
+      if (!root) {
+        root = document.createElement('div');
+        root.id = 'csv-import-modal-root';
+        document.body.appendChild(root);
+      }
+      root.innerHTML = `
+        <div class="modal-backdrop" id="csv-imp-bg" role="dialog" aria-modal="true" aria-label="Import Letterboxd or Goodreads CSV">
+          <div class="modal-card" style="max-width:520px;">
+            <div class="modal-header">
+              <h2>📥 Import Letterboxd / Goodreads CSV</h2>
+              <button class="icon-btn" id="csv-imp-close" aria-label="Close">✕</button>
+            </div>
+            <div class="modal-body" style="gap:12px;">
+              <p class="text-muted" style="font-size:12.5px;margin:0;line-height:1.5;">
+                Drop your <strong>Letterboxd</strong> (<code>ratings.csv</code>, <code>watched.csv</code>, <code>watchlist.csv</code>), <strong>Goodreads</strong> library export, or any CSV with <code>Title, Type, Rating, Status, Note</code>. Rated entries sync straight into your Taste Brain!
+              </p>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                  📂 Choose .csv File
+                  <input type="file" id="csv-file-input" accept=".csv,text/csv,text/plain" hidden />
+                </label>
+                <span class="text-muted" style="font-size:11.5px;">Processed 100% locally — never uploaded.</span>
+              </div>
+              <form id="form-csv-paste" class="stack" style="gap:8px;padding-top:10px;border-top:1px solid var(--border);">
+                <label class="field-label">Or Paste CSV Rows Directly</label>
+                <textarea class="textarea mono" id="csv-paste-input" rows="5" placeholder="Name,Year,Rating&#10;Whiplash,2014,5&#10;Parasite,2019,5&#10;Dune: Part Two,2024,4.5" style="font-size:12px;"></textarea>
+                <div id="csv-imp-err" class="text-danger hidden" style="font-size:12px;"></div>
+                <div style="display:flex;justify-content:flex-end;gap:8px;">
+                  <button type="button" class="btn btn-ghost btn-sm" id="csv-imp-cancel">Cancel</button>
+                  <button type="submit" class="btn btn-primary btn-sm">✨ Import &amp; Train Taste Brain</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      `;
+      const closeM = () => { root.innerHTML = ''; };
+      const errEl = root.querySelector('#csv-imp-err');
+      const runImportText = (txt) => {
+        errEl.classList.add('hidden');
+        try {
+          const res = importCsvText(txt);
+          closeM();
+          renderVault(container);
+          const msg = `📥 ${res.sourceLabel}: added ${res.added}${res.updated ? `, updated ${res.updated}` : ''}${res.ratedSynced ? ` & synced ${res.ratedSynced} ratings to Taste Brain!` : '!'}`;
+          window.AtelierUI?.toast(msg);
+        } catch (err) {
+          errEl.textContent = String(err?.message || 'Could not parse CSV.');
+          errEl.classList.remove('hidden');
+        }
+      };
+
+      root.querySelector('#csv-imp-close').addEventListener('click', closeM);
+      root.querySelector('#csv-imp-cancel').addEventListener('click', closeM);
+      root.querySelector('#csv-imp-bg').addEventListener('click', (e) => { if (e.target.id === 'csv-imp-bg') closeM(); });
+      root.querySelector('#csv-file-input').addEventListener('change', (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => runImportText(reader.result);
+        reader.readAsText(f);
+      });
+      root.querySelector('#form-csv-paste').addEventListener('submit', (e) => {
+        e.preventDefault();
+        runImportText(root.querySelector('#csv-paste-input').value);
+      });
+    }
+
+    container.querySelector('#btn-import-vault-csv')?.addEventListener('click', openCsvImportModal);
 
     container.querySelectorAll('[data-vault-tab]').forEach((b) => b.addEventListener('click', () => { filters.vaultTab = b.dataset.vaultTab; S.saveNavPref('vaultTab', filters.vaultTab); renderVault(container); }));
 
@@ -1996,6 +2280,19 @@
           });
         });
         window.AtelierUI.toast(`Sent "${item.title}" takeaway to Creative Studio! ✨`);
+      });
+    });
+
+    container.querySelectorAll('[data-gift-vault]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const item = st.vault.find((x) => x.id === b.dataset.giftVault);
+        if (!item) return;
+        window.AtelierUI?.openSendPick?.({
+          title: item.title,
+          kind: item.type || 'Pick',
+          sub: item.progress || '',
+          note: item.takeaway || ''
+        });
       });
     });
 

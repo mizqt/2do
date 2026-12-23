@@ -42,8 +42,10 @@
     const host = container.querySelector('#play-hub-host');
     if (playTab === 'ttrpg') Ttrpg.renderTtrpg(host);
     else if (playTab === 'world') Worldcraft.renderWorldHub(host);
-    else if (playTab === 'geo') Worldcraft.renderSingleTab(host, 'geo');
-    else Core.renderRoutine(host);
+    else if (playTab === 'geo') {
+      S.markDailyLoop?.('games');
+      Worldcraft.renderSingleTab(host, 'geo');
+    } else Core.renderRoutine(host);
   }
 
   function renderStudioHub(container) {
@@ -564,6 +566,7 @@
                 ${isFilled ? `
                   <div class="currently-row-acts">
                     <button type="button" class="cur-act-btn" data-cur-chat="${esc(sl.key)}" title="Spoiler-free companion chat">💬</button>
+                    <button type="button" class="cur-act-btn" data-cur-gift="${esc(sl.key)}" title="Send to a friend as a postcard link">🎁</button>
                     <button type="button" class="cur-act-btn" data-cur-search="${esc(sl.key)}" title="Look up in Search">🔍</button>
                     <button type="button" class="cur-act-btn cur-act-done" data-cur-done="${esc(sl.key)}" title="${['watching', 'reading', 'playing'].includes(sl.key) ? 'Mark Completed, save to Library & rate' : 'Archive to Recent History'}">✓</button>
                     <button type="button" class="cur-act-btn cur-act-clear" data-cur-clear="${esc(sl.key)}" title="Clear slot">✕</button>
@@ -753,6 +756,23 @@
       });
     });
 
+    els.profile.querySelectorAll('[data-cur-gift]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const key = b.dataset.curGift;
+        const stNow = S.getState();
+        const val = String(stNow.currentlyInto?.[key] || '').trim();
+        if (!val) return;
+        const note = String(stNow.currentlyMeta?.[key] || '').trim();
+        const kindMap = { listening: 'Music', watching: 'Movie', reading: 'Book', playing: 'Game', obsessed: 'Pick' };
+        const sl = getActiveSlots(stNow).find((x) => x.key === key);
+        openSendPickModal({
+          title: val,
+          kind: kindMap[key] || sl?.label || 'Pick',
+          sub: note
+        });
+      });
+    });
+
     els.profile.querySelectorAll('[data-cur-search]').forEach((b) => {
       b.addEventListener('click', () => {
         const val = (S.getState().currentlyInto?.[b.dataset.curSearch] || '').trim();
@@ -915,6 +935,314 @@
     });
   }
 
+  const TOGGLEABLE_ROOMS = [
+    { id: 'search', icon: '🔍', label: 'Search', desc: 'Live guides, casts, wikis & My Stuff' },
+    { id: 'play',   icon: '🎲', label: 'Play & TTRPG', desc: 'Solo TTRPG, Fantasy World, Daily Games & Wheel' },
+    { id: 'body',   icon: '⚽', label: 'Sports', desc: 'Live scores, fixtures, followed teams & notes' },
+    { id: 'studio', icon: '🎨', label: 'Studio & Media', desc: 'Creative Studio, Books/Film/Games & Food Zine' }
+  ];
+
+  function openRoomsModal() {
+    let root = document.getElementById('rooms-modal-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'rooms-modal-root';
+      document.body.appendChild(root);
+    }
+
+    const renderModal = () => {
+      const st = S.getState();
+      const hidden = new Set(Array.isArray(st.hiddenRooms) ? st.hiddenRooms : []);
+      root.innerHTML = `
+        <div class="modal-backdrop" id="rooms-bg" role="dialog" aria-modal="true" aria-label="Show or Hide Sidebar Rooms">
+          <div class="modal-card" style="max-width:460px;">
+            <div class="modal-header">
+              <h2>🧱 Show / Hide Rooms</h2>
+              <button class="icon-btn" id="rooms-close" aria-label="Close">✕</button>
+            </div>
+            <div class="modal-body" style="gap:12px;">
+              <p class="text-muted" style="font-size:12.5px;margin:0;">Hide rooms you don’t use to keep your sidebar calm. Your data stays safe if you turn them back on later.</p>
+              <div class="stack" style="gap:8px;">
+                <div class="room-toggle-row is-locked">
+                  <div>
+                    <div style="font-weight:700;font-size:13.5px;">☀ Today</div>
+                    <div class="text-muted" style="font-size:11.5px;">Home desk, news &amp; daily picks (always on)</div>
+                  </div>
+                  <span class="pill pill-body">Always On</span>
+                </div>
+                ${TOGGLEABLE_ROOMS.map((r) => {
+                  const isOn = !hidden.has(r.id);
+                  return `
+                    <label class="room-toggle-row ${isOn ? 'is-on' : ''}">
+                      <div>
+                        <div style="font-weight:700;font-size:13.5px;">${r.icon} ${esc(r.label)}</div>
+                        <div class="text-muted" style="font-size:11.5px;">${esc(r.desc)}</div>
+                      </div>
+                      <input type="checkbox" data-toggle-room="${r.id}" ${isOn ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--craft);cursor:pointer;" />
+                    </label>
+                  `;
+                }).join('')}
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;">
+                <button type="button" class="btn btn-ghost btn-xs" id="rooms-show-all">Show All Rooms</button>
+                <button type="button" class="btn btn-primary btn-sm" id="rooms-done">Done</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const closeM = () => { root.innerHTML = ''; };
+      root.querySelector('#rooms-close').addEventListener('click', closeM);
+      root.querySelector('#rooms-done').addEventListener('click', closeM);
+      root.querySelector('#rooms-bg').addEventListener('click', (e) => { if (e.target.id === 'rooms-bg') closeM(); });
+      root.querySelector('#rooms-show-all').addEventListener('click', () => {
+        S.mutate((s) => { s.hiddenRooms = []; });
+        renderModal();
+        toast('All sidebar rooms visible ✓');
+      });
+      root.querySelectorAll('[data-toggle-room]').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          const id = cb.dataset.toggleRoom;
+          S.mutate((s) => {
+            const set = new Set(Array.isArray(s.hiddenRooms) ? s.hiddenRooms : []);
+            if (cb.checked) set.delete(id);
+            else set.add(id);
+            s.hiddenRooms = Array.from(set);
+          });
+          renderModal();
+        });
+      });
+    };
+    renderModal();
+  }
+
+  function mapGiftKindToVaultType(kind) {
+    const k = String(kind || '').toLowerCase();
+    if (/series|tv|show/.test(k)) return 'Series';
+    if (/anime/.test(k)) return 'Anime';
+    if (/game|play/.test(k)) return 'Game';
+    if (/book|read|article|essay/.test(k)) return 'Book';
+    if (/course/.test(k)) return 'Course';
+    if (/movie|film|watch/.test(k)) return 'Movie';
+    return 'Movie';
+  }
+
+  function mapGiftKindToSlot(kind) {
+    const k = String(kind || '').toLowerCase();
+    if (/music|album|single|song|listen|track/.test(k)) return 'listening';
+    if (/movie|film|series|tv|show|anime|watch/.test(k)) return 'watching';
+    if (/book|read|article|essay|course/.test(k)) return 'reading';
+    if (/game|play/.test(k)) return 'playing';
+    return 'obsessed';
+  }
+
+  function openSendPickModal(pick = {}) {
+    let root = document.getElementById('gift-modal-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'gift-modal-root';
+      document.body.appendChild(root);
+    }
+    const st = S.getState();
+    const draft = {
+      title: String(pick.title || '').trim(),
+      kind: String(pick.kind || 'Pick').trim(),
+      sub: String(pick.sub || '').trim(),
+      url: String(pick.url || '').trim(),
+      from: String(pick.from || st.userName || st.studioName || '').trim(),
+      note: String(pick.note || '').trim()
+    };
+
+    const buildEncoded = () => S.encodeGiftPick(draft);
+    const initEnc = buildEncoded();
+
+    root.innerHTML = `
+      <div class="modal-backdrop" id="gift-send-bg" role="dialog" aria-modal="true" aria-label="Send a Pick Postcard">
+        <div class="modal-card" style="max-width:490px;">
+          <div class="modal-header">
+            <h2>🎁 Send a Pick Postcard</h2>
+            <button class="icon-btn" id="gift-send-close" aria-label="Close">✕</button>
+          </div>
+          <div class="modal-body" style="gap:12px;">
+            <div class="gift-preview-mini">
+              <span class="pill pill-culture">${esc(draft.kind)}</span>
+              <strong style="font-size:14.5px;">${esc(draft.title || 'Untitled Pick')}</strong>
+              ${draft.sub ? `<span class="text-muted" style="font-size:12px;">${esc(draft.sub)}</span>` : ''}
+            </div>
+            <div class="field-group">
+              <label class="field-label">From (Your Name)</label>
+              <input class="input" id="gift-from-inp" value="${esc(draft.from)}" placeholder="e.g., Michael" maxlength="40" />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Personal Note (optional)</label>
+              <input class="input" id="gift-note-inp" value="${esc(draft.note)}" placeholder="e.g., Watch this tonight — the ending floored me!" maxlength="200" autofocus />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Shareable Postcard Link</label>
+              <input class="input mono" id="gift-url-out" value="${esc(initEnc.shareUrl)}" readonly style="font-size:11.5px;color:var(--text-muted);" />
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-top:2px;">
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-gift-preview">👁 Preview Postcard</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" id="btn-gift-native-share">📤 Share</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-gift-copy">📋 Copy Link</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const closeM = () => { root.innerHTML = ''; };
+    const urlOut = root.querySelector('#gift-url-out');
+    const refreshLink = () => { urlOut.value = buildEncoded().shareUrl; };
+
+    root.querySelector('#gift-send-close').addEventListener('click', closeM);
+    root.querySelector('#gift-send-bg').addEventListener('click', (e) => { if (e.target.id === 'gift-send-bg') closeM(); });
+    root.querySelector('#gift-from-inp').addEventListener('input', (e) => { draft.from = e.target.value.trim(); refreshLink(); });
+    root.querySelector('#gift-note-inp').addEventListener('input', (e) => { draft.note = e.target.value.trim(); refreshLink(); });
+
+    root.querySelector('#btn-gift-copy').addEventListener('click', () => {
+      const link = buildEncoded().shareUrl;
+      navigator.clipboard?.writeText(link)
+        .then(() => toast('Copied Gift Postcard link! Send it to your friend 🎁'))
+        .catch(() => prompt('Copy Gift Link:', link));
+    });
+
+    root.querySelector('#btn-gift-native-share').addEventListener('click', () => {
+      const link = buildEncoded().shareUrl;
+      const text = `${draft.from ? `${draft.from} recommends` : 'Check out'}: ${draft.title}${draft.note ? ` — "${draft.note}"` : ''}`;
+      if (navigator.share) {
+        navigator.share({ title: `🎁 ${draft.title}`, text, url: link }).catch(() => {});
+      } else {
+        navigator.clipboard?.writeText(`${text}\n${link}`)
+          .then(() => toast('Copied postcard message + link! 📤'))
+          .catch(() => prompt('Copy postcard:', `${text}\n${link}`));
+      }
+    });
+
+    root.querySelector('#btn-gift-preview').addEventListener('click', () => {
+      openIncomingGiftModal(Object.assign({}, draft));
+    });
+  }
+
+  function openIncomingGiftModal(gift) {
+    if (!gift || !gift.title) return;
+    let root = document.getElementById('gift-modal-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'gift-modal-root';
+      document.body.appendChild(root);
+    }
+    const safeUrl = /^https?:\/\//i.test(gift.url || '') ? gift.url : '';
+    const slotKey = mapGiftKindToSlot(gift.kind);
+    const slotLabels = { listening: '♫ Listening', watching: '🎬 Watching', reading: '📖 Reading', playing: '🎮 Playing', obsessed: '✨ Into / Craving' };
+
+    root.innerHTML = `
+      <div class="modal-backdrop" id="gift-in-bg" role="dialog" aria-modal="true" aria-label="Pick Postcard From a Friend">
+        <div class="modal-card gift-postcard-modal" style="max-width:480px;">
+          <div class="modal-header">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="pill pill-culture">🎁 ${gift.from ? `From ${esc(gift.from)}` : 'Friend Pick'}</span>
+              <span class="pill pill-mind">${esc(gift.kind || 'Pick')}</span>
+            </div>
+            <button class="icon-btn" id="gift-in-close" aria-label="Close">✕</button>
+          </div>
+          <div class="modal-body" style="gap:14px;">
+            <div>
+              <h2 class="gift-postcard-title">${esc(gift.title)}</h2>
+              ${gift.sub ? `<div class="text-muted" style="font-size:13px;margin-top:3px;">${esc(gift.sub)}</div>` : ''}
+            </div>
+            ${gift.note ? `<blockquote class="gift-postcard-quote">“${esc(gift.note)}”</blockquote>` : ''}
+            <div class="stack" style="gap:8px;padding-top:6px;border-top:1px solid var(--border);">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-gift-save-lib">📚 Save to My Library</button>
+                <button type="button" class="btn btn-sm" id="btn-gift-pin-cur">📌 Pin to ${slotLabels[slotKey] || 'Currently Into'}</button>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <button type="button" class="btn btn-ghost btn-xs" id="btn-gift-discuss">💬 Discuss</button>
+                ${safeUrl ? `<a class="btn btn-ghost btn-xs" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Open Link ↗</a>` : ''}
+                <button type="button" class="btn btn-ghost btn-xs" id="btn-gift-dismiss" style="margin-left:auto;">Close</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const closeM = () => {
+      root.innerHTML = '';
+      window.AtelierGiftPending = false;
+    };
+    root.querySelector('#gift-in-close').addEventListener('click', closeM);
+    root.querySelector('#btn-gift-dismiss').addEventListener('click', closeM);
+    root.querySelector('#gift-in-bg').addEventListener('click', (e) => { if (e.target.id === 'gift-in-bg') closeM(); });
+
+    root.querySelector('#btn-gift-save-lib').addEventListener('click', () => {
+      const vType = mapGiftKindToVaultType(gift.kind);
+      const isMusic = /music|album|single|song|listen/i.test(gift.kind || '');
+      S.mutate((s) => {
+        if (!s.taste) s.taste = { ratings: {}, interests: [], signals: {}, onboarded: false };
+        if (!Array.isArray(s.taste.friendPicks)) s.taste.friendPicks = [];
+        const fKey = `${(gift.from || 'Friend').toLowerCase()}|${gift.title.toLowerCase()}`;
+        if (!s.taste.friendPicks.some((x) => `${(x.from || '').toLowerCase()}|${(x.title || '').toLowerCase()}` === fKey)) {
+          s.taste.friendPicks.unshift({
+            id: S.uid('fp'),
+            from: gift.from || 'Friend',
+            kind: gift.kind || 'Pick',
+            title: gift.title,
+            sub: [gift.sub, gift.note].filter(Boolean).join(' — '),
+            url: safeUrl
+          });
+        }
+        if (isMusic) {
+          if (!s.scrapbook) s.scrapbook = [];
+          const skey = 'gift:' + gift.title.toLowerCase();
+          if (!s.scrapbook.some((x) => x.key === skey)) {
+            s.scrapbook.unshift({
+              id: S.uid('scr'),
+              key: skey,
+              kind: 'Music',
+              title: gift.title,
+              note: [gift.from ? `From ${gift.from}` : '', gift.note || gift.sub].filter(Boolean).join(' · '),
+              url: safeUrl,
+              savedAt: S.prettyDate()
+            });
+          }
+        } else {
+          if (!s.vault) s.vault = [];
+          const exists = s.vault.some((v) => (v.title || '').toLowerCase() === gift.title.toLowerCase());
+          if (!exists) {
+            s.vault.unshift({
+              id: S.uid('vlt'),
+              type: vType,
+              pillar: vType === 'Book' || vType === 'Course' ? 'mind' : 'culture',
+              title: gift.title,
+              status: 'Backlog',
+              progress: gift.from ? `Sent by ${gift.from}` : 'From a friend',
+              rating: 0,
+              takeaway: gift.note || gift.sub || ''
+            });
+          }
+        }
+      });
+      closeM();
+      toast(isMusic ? `Saved "${gift.title}" to Scrapbook & Friend Picks! 🎁` : `Saved "${gift.title}" to your Library! 📚`);
+    });
+
+    root.querySelector('#btn-gift-pin-cur').addEventListener('click', () => {
+      S.pinCurrentlyInto?.(slotKey, gift.title, gift.from ? `From ${gift.from}` : (gift.note || ''));
+      closeM();
+      toast(`Pinned "${gift.title}" to ${slotLabels[slotKey] || 'Currently Into'}! 📌`);
+    });
+
+    root.querySelector('#btn-gift-discuss').addEventListener('click', () => {
+      closeM();
+      window.AtelierBubble?.openWithPrompt?.(`My friend${gift.from ? ' ' + gift.from : ''} recommended "${gift.title}" (${gift.kind || 'Pick'})${gift.note ? ` saying: "${gift.note}"` : ''}. Give me a quick spoiler-free rundown of what makes it special!`);
+    });
+  }
+
   function refreshHeader() {
     const meta = VIEW_META[currentView] || VIEW_META.dashboard;
     if (els.pageTitle) els.pageTitle.textContent = typeof meta.title === 'function' ? meta.title() : meta.title;
@@ -923,10 +1251,17 @@
 
   function render() {
     syncTheme();
+    const stNow = S.getState();
+    const hiddenRooms = new Set(Array.isArray(stNow.hiddenRooms) ? stNow.hiddenRooms : []);
+    if (currentView !== 'dashboard' && hiddenRooms.has(currentView)) {
+      currentView = 'dashboard';
+    }
     renderSidebarProfile();
     refreshHeader();
     els.navList.querySelectorAll('.nav-item').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.view === currentView);
+      const v = btn.dataset.view;
+      btn.classList.toggle('hidden', v !== 'dashboard' && hiddenRooms.has(v));
+      btn.classList.toggle('active', v === currentView);
     });
     const meta = VIEW_META[currentView] || VIEW_META.dashboard;
     meta.render(els.appView);
@@ -1220,7 +1555,7 @@
     });
   }
 
-  async function openSyncModal(prefillCode = '') {
+  async function openSyncModal(prefillCode = '', initialTab = '') {
     let root = document.getElementById('sync-modal-root');
     if (!root) {
       root = document.createElement('div');
@@ -1232,73 +1567,194 @@
     const syncUrl = `${baseHref}#sync=${encodeURIComponent(syncCode)}`;
     const canQr = syncUrl.length <= 1600;
     const qrUrl = canQr ? `https://api.qrserver.com/v1/create-qr-code/?size=190x190&margin=8&data=${encodeURIComponent(syncUrl)}` : '';
+    let activeTab = initialTab || (prefillCode ? 'code' : (S.getGistConfig?.().token ? 'gist' : 'code'));
 
-    root.innerHTML = `
-      <div class="modal-backdrop" id="sync-backdrop" role="dialog" aria-modal="true" aria-label="Sync PC and Phone">
-        <div class="modal-card" style="max-width:520px;">
-          <div class="modal-header">
-            <h2>🔄 Sync PC ↔ Phone</h2>
-            <button class="icon-btn" id="sync-close" aria-label="Close">✕</button>
-          </div>
-          <div class="modal-body" style="gap:16px;">
-            <div class="stack" style="gap:8px;">
-              <div class="field-label">1. Send From This Device</div>
-              <div class="text-muted" style="font-size:12.5px;">
-                Packs your ratings, Currently Into, Read Later, library, sports teams &amp; TTRPG stories (${syncCode.length} chars · excludes private AI keys).
-              </div>
-              ${canQr ? `
-                <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:4px 0;">
-                  <img src="${qrUrl}" alt="Sync QR Code" width="145" height="145" style="border-radius:8px;border:1.5px solid var(--border-strong);background:#fff;flex-shrink:0;" onerror="this.style.display='none'" />
-                  <div class="text-muted" style="font-size:12px;flex:1;min-width:160px;">Scan with your phone camera to transfer in one tap, or copy the code below.</div>
-                </div>
-              ` : ''}
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-primary btn-sm" id="btn-copy-sync-code">📋 Copy Sync Code</button>
-                <button type="button" class="btn btn-sm" id="btn-share-sync-code">📤 Share to Myself</button>
-              </div>
+    const formatAgo = (ts) => {
+      if (!ts) return 'Not yet synced';
+      const sec = Math.max(0, Math.round((Date.now() - ts) / 1000));
+      if (sec < 60) return 'Just now';
+      if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
+      if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
+      return `${Math.floor(sec / 86400)}d ago`;
+    };
+
+    const renderSyncModal = () => {
+      const gCfg = S.getGistConfig ? S.getGistConfig() : {};
+      const isGistConnected = Boolean(gCfg.token && gCfg.gistId);
+
+      root.innerHTML = `
+        <div class="modal-backdrop" id="sync-backdrop" role="dialog" aria-modal="true" aria-label="Sync PC and Phone">
+          <div class="modal-card" style="max-width:540px;">
+            <div class="modal-header">
+              <h2>🔄 Sync PC ↔ Phone</h2>
+              <button class="icon-btn" id="sync-close" aria-label="Close">✕</button>
             </div>
+            <div class="modal-tabs" style="padding:10px 20px 0;">
+              <button type="button" class="tab-btn ${activeTab === 'code' ? 'active' : ''}" data-sync-tab="code">📱 QR &amp; Sync Code</button>
+              <button type="button" class="tab-btn ${activeTab === 'gist' ? 'active' : ''}" data-sync-tab="gist">☁️ Cloud Auto-Sync (Gist)${isGistConnected ? ' ✓' : ''}</button>
+            </div>
+            <div class="modal-body" style="gap:16px;">
+              ${activeTab === 'code' ? `
+                <div class="stack" style="gap:8px;">
+                  <div class="field-label">1. Send From This Device</div>
+                  <div class="text-muted" style="font-size:12.5px;">
+                    Packs your ratings, Currently Into, Read Later, library, sports teams &amp; TTRPG stories (${syncCode.length} chars · excludes private keys).
+                  </div>
+                  ${canQr ? `
+                    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:4px 0;">
+                      <img src="${qrUrl}" alt="Sync QR Code" width="145" height="145" style="border-radius:8px;border:1.5px solid var(--border-strong);background:#fff;flex-shrink:0;" onerror="this.style.display='none'" />
+                      <div class="text-muted" style="font-size:12px;flex:1;min-width:160px;">Scan with your phone camera to transfer in one tap, or copy the code below.</div>
+                    </div>
+                  ` : ''}
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-copy-sync-code">📋 Copy Sync Code</button>
+                    <button type="button" class="btn btn-sm" id="btn-share-sync-code">📤 Share to Myself</button>
+                  </div>
+                </div>
 
-            <form id="form-import-sync" class="stack" style="gap:8px;padding-top:14px;border-top:1px solid var(--border);">
-              <div class="field-label">2. Import From Another Device</div>
-              <textarea class="textarea" name="code" rows="3" placeholder="Paste ATELIER-SYNC... code here" required>${esc(prefillCode)}</textarea>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                <button type="submit" class="btn btn-primary btn-sm" data-sync-mode="merge">🔄 Merge Into This Device</button>
-                <button type="button" class="btn btn-ghost btn-sm text-danger" id="btn-sync-replace">Replace Instead</button>
-              </div>
-            </form>
+                <form id="form-import-sync" class="stack" style="gap:8px;padding-top:14px;border-top:1px solid var(--border);">
+                  <div class="field-label">2. Import From Another Device</div>
+                  <textarea class="textarea" name="code" rows="3" placeholder="Paste ATELIER-SYNC... code here" required>${esc(prefillCode)}</textarea>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                    <button type="submit" class="btn btn-primary btn-sm" data-sync-mode="merge">🔄 Merge Into This Device</button>
+                    <button type="button" class="btn btn-ghost btn-sm text-danger" id="btn-sync-replace">Replace Instead</button>
+                  </div>
+                </form>
+              ` : (isGistConnected ? `
+                <div class="stack" style="gap:10px;">
+                  <div class="gist-status-box">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <span class="pill pill-body">☁️ Connected · @${esc(gCfg.userLogin || 'github')}</span>
+                      <span class="text-muted" style="font-size:11.5px;">Last synced: ${esc(formatAgo(gCfg.lastSyncedAt))}</span>
+                    </div>
+                    <div class="mono text-muted" style="font-size:11.5px;margin-top:6px;">Private Gist ID: ${esc(gCfg.gistId)}</div>
+                    ${gCfg.lastError ? `<div class="text-danger" style="font-size:12px;margin-top:4px;">Last notice: ${esc(gCfg.lastError)}</div>` : ''}
+                  </div>
+                  <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                    <input type="checkbox" id="chk-gist-auto" ${gCfg.autoSync ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--craft);" />
+                    <span>Auto-sync silently in the background across PC &amp; Phone</span>
+                  </label>
+                  <div class="text-muted" style="font-size:12px;">
+                    To link another device, paste the same GitHub Gist token on that device — My Atelier automatically finds your private <code>my-atelier-sync.json</code> gist and merges.
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:4px;">
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-gist-sync-now">🔄 Sync Now</button>
+                    <button type="button" class="btn btn-sm" id="btn-gist-copy-id">📋 Copy Gist ID</button>
+                    <button type="button" class="btn btn-ghost btn-xs text-danger" id="btn-gist-disconnect" style="margin-left:auto;">Disconnect</button>
+                  </div>
+                </div>
+              ` : `
+                <form id="form-gist-connect" class="stack" style="gap:10px;">
+                  <div class="text-muted" style="font-size:12.5px;line-height:1.55;">
+                    Silently sync PC ↔ Phone anywhere (even at a café) using a free <strong>secret GitHub Gist</strong> on your own account. Your token stays strictly inside this browser’s <code>localStorage</code> and is never exported.
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <a class="btn btn-sm" href="https://github.com/settings/tokens/new?scopes=gist&description=My%20Atelier%20Sync" target="_blank" rel="noopener noreferrer">1. Create Gist-Only Token on GitHub ↗</a>
+                    <span class="text-muted" style="font-size:11.5px;">(Only <code>gist</code> scope needed)</span>
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label">2. Paste Your GitHub Token</label>
+                    <input class="input mono" type="password" name="token" placeholder="ghp_... or github_pat_..." autocomplete="off" required />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label">Existing Gist ID (optional — leave blank to auto-find or create)</label>
+                    <input class="input mono" name="gistId" placeholder="Leave blank for automatic setup" />
+                  </div>
+                  <div id="gist-connect-err" class="text-danger hidden" style="font-size:12px;"></div>
+                  <div>
+                    <button type="submit" class="btn btn-primary btn-sm" id="btn-gist-connect">☁️ Connect &amp; Auto-Sync</button>
+                  </div>
+                </form>
+              `)}
+            </div>
           </div>
         </div>
-      </div>
-    `;
+      `;
 
-    const closeSync = () => { root.innerHTML = ''; };
-    root.querySelector('#sync-close').addEventListener('click', closeSync);
-    root.querySelector('#sync-backdrop').addEventListener('click', (e) => { if (e.target.id === 'sync-backdrop') closeSync(); });
-    root.querySelector('#btn-copy-sync-code').addEventListener('click', () => {
-      navigator.clipboard?.writeText(syncCode).then(() => toast('Copied Sync Code 📋')).catch(() => prompt('Copy Sync Code:', syncCode));
-    });
-    root.querySelector('#btn-share-sync-code').addEventListener('click', () => {
-      if (navigator.share) {
-        navigator.share({ title: 'My Atelier Sync Code', text: syncCode }).catch(() => {});
+      const closeSync = () => { root.innerHTML = ''; };
+      root.querySelector('#sync-close').addEventListener('click', closeSync);
+      root.querySelector('#sync-backdrop').addEventListener('click', (e) => { if (e.target.id === 'sync-backdrop') closeSync(); });
+      root.querySelectorAll('[data-sync-tab]').forEach((b) => {
+        b.addEventListener('click', () => { activeTab = b.dataset.syncTab; renderSyncModal(); });
+      });
+
+      if (activeTab === 'code') {
+        root.querySelector('#btn-copy-sync-code').addEventListener('click', () => {
+          navigator.clipboard?.writeText(syncCode).then(() => toast('Copied Sync Code 📋')).catch(() => prompt('Copy Sync Code:', syncCode));
+        });
+        root.querySelector('#btn-share-sync-code').addEventListener('click', () => {
+          if (navigator.share) {
+            navigator.share({ title: 'My Atelier Sync Code', text: syncCode }).catch(() => {});
+          } else {
+            navigator.clipboard?.writeText(syncCode).then(() => toast('Copied Sync Code — paste to your other device! 📤'));
+          }
+        });
+        const runImport = async (mode) => {
+          const code = (root.querySelector('#form-import-sync textarea[name="code"]')?.value || '').trim();
+          if (!code) return;
+          try {
+            await S.importSyncCode(code, mode);
+            closeSync();
+            window.AtelierDiscoverView?.applyPersonalTasteToPicks?.();
+            toast(mode === 'replace' ? 'Replaced data from Sync Code ✓' : 'Merged data from Sync Code ✓');
+          } catch {
+            toast('Sync Code looks incomplete or invalid—try copying it again.');
+          }
+        };
+        root.querySelector('#form-import-sync').addEventListener('submit', (e) => { e.preventDefault(); runImport('merge'); });
+        root.querySelector('#btn-sync-replace').addEventListener('click', () => runImport('replace'));
+      } else if (isGistConnected) {
+        root.querySelector('#chk-gist-auto')?.addEventListener('change', (e) => {
+          S.saveGistConfig({ autoSync: e.target.checked });
+          toast(e.target.checked ? 'Silent Gist auto-sync enabled ☁️' : 'Gist auto-sync paused (manual sync still ready)');
+        });
+        root.querySelector('#btn-gist-sync-now')?.addEventListener('click', async (e) => {
+          const btn = e.currentTarget;
+          btn.disabled = true;
+          btn.textContent = '⏳ Syncing...';
+          const res = await S.syncGistNow(true);
+          if (res.ok) {
+            window.AtelierDiscoverView?.applyPersonalTasteToPicks?.();
+            toast(res.pulled ? 'Pulled & pushed latest Gist sync ✓' : 'Synced to your private Gist ✓');
+          } else {
+            toast(`Sync failed: ${res.error || 'Check token'}`);
+          }
+          renderSyncModal();
+        });
+        root.querySelector('#btn-gist-copy-id')?.addEventListener('click', () => {
+          navigator.clipboard?.writeText(gCfg.gistId).then(() => toast('Copied Private Gist ID 📋'));
+        });
+        root.querySelector('#btn-gist-disconnect')?.addEventListener('click', () => {
+          S.clearGistConfig();
+          toast('Disconnected Gist Sync from this device (your GitHub Gist was kept safe).');
+          renderSyncModal();
+        });
       } else {
-        navigator.clipboard?.writeText(syncCode).then(() => toast('Copied Sync Code — paste to your other device! 📤'));
-      }
-    });
-
-    const runImport = async (mode) => {
-      const code = (root.querySelector('#form-import-sync textarea[name="code"]')?.value || '').trim();
-      if (!code) return;
-      try {
-        await S.importSyncCode(code, mode);
-        closeSync();
-        window.AtelierDiscoverView?.applyPersonalTasteToPicks?.();
-        toast(mode === 'replace' ? 'Replaced data from Sync Code ✓' : 'Merged data from Sync Code ✓');
-      } catch {
-        toast('Sync Code looks incomplete or invalid—try copying it again.');
+        root.querySelector('#form-gist-connect')?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const token = String(fd.get('token') || '').trim();
+          const gistId = String(fd.get('gistId') || '').trim();
+          const btn = root.querySelector('#btn-gist-connect');
+          const errEl = root.querySelector('#gist-connect-err');
+          btn.disabled = true;
+          btn.textContent = '⏳ Connecting...';
+          errEl.classList.add('hidden');
+          try {
+            const res = await S.connectGistSync(token, gistId);
+            window.AtelierDiscoverView?.applyPersonalTasteToPicks?.();
+            toast(res.pulled ? `☁️ Connected @${res.userLogin} & merged your existing Gist!` : `☁️ Connected @${res.userLogin} — created private sync Gist!`);
+            renderSyncModal();
+          } catch (err) {
+            errEl.textContent = String(err?.message || 'Could not connect. Check that your token has the gist permission.');
+            errEl.classList.remove('hidden');
+            btn.disabled = false;
+            btn.textContent = '☁️ Connect & Auto-Sync';
+          }
+        });
       }
     };
-    root.querySelector('#form-import-sync').addEventListener('submit', (e) => { e.preventDefault(); runImport('merge'); });
-    root.querySelector('#btn-sync-replace').addEventListener('click', () => runImport('replace'));
+    renderSyncModal();
   }
 
   const syncBtn = document.getElementById('btn-sync-devices');
@@ -1311,6 +1767,20 @@
     setTimeout(() => openSyncModal(incoming), 250);
   }
 
+  // Auto-open incoming Gift Postcard if opened via a shared ?gift=... link!
+  try {
+    const giftRaw = new URLSearchParams(location.search).get('gift');
+    if (giftRaw) {
+      const decodedGift = S.decodeGiftPick?.(giftRaw);
+      if (decodedGift) {
+        window.AtelierGiftPending = true;
+        const cleanUrl = location.pathname + location.hash;
+        try { history.replaceState(null, '', cleanUrl); } catch {}
+        setTimeout(() => openIncomingGiftModal(decodedGift), 220);
+      }
+    }
+  } catch {}
+
   const phoneBtn = document.getElementById('btn-phone-connect');
   if (phoneBtn) phoneBtn.addEventListener('click', () => { closeTopMenu(); openPhoneModal(); });
 
@@ -1322,6 +1792,208 @@
 
   const sNameBtn = document.getElementById('btn-studio-name');
   if (sNameBtn) sNameBtn.addEventListener('click', () => { closeTopMenu(); openStudioNameModal(); });
+
+  const AI_SETUP_PROVIDERS = {
+    gemini: {
+      name: 'Google Gemini',
+      badge: 'Free Tier · Recommended',
+      desc: 'Fast, warm, generous free daily quota — no credit card required.',
+      keyUrl: 'https://aistudio.google.com/apikey',
+      placeholder: 'AIza...',
+      models: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-2.5-flash']
+    },
+    groq: {
+      name: 'Groq',
+      badge: 'Ultra-Fast · Free Llama 3.3',
+      desc: 'Near-instant replies powered by Llama 3.3 70B on Groq free tier.',
+      keyUrl: 'https://console.groq.com/keys',
+      placeholder: 'gsk_...',
+      models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'qwen-qwq-32b']
+    },
+    openrouter: {
+      name: 'OpenRouter',
+      badge: 'Multi-Model Free Tier',
+      desc: 'Access free Llama 3.3, Gemma 3 & DeepSeek R1 models with one key.',
+      keyUrl: 'https://openrouter.ai/keys',
+      placeholder: 'sk-or-...',
+      models: ['meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-3-27b-it:free', 'deepseek/deepseek-r1:free']
+    }
+  };
+
+  function openAiSetupModal() {
+    let root = document.getElementById('ai-setup-modal-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'ai-setup-modal-root';
+      document.body.appendChild(root);
+    }
+    const curDisc = S.getState().discussion || {};
+    let provider = AI_SETUP_PROVIDERS[curDisc.provider] ? curDisc.provider : 'gemini';
+    let apiKey = String(curDisc.apiKey || '').trim();
+    let model = AI_SETUP_PROVIDERS[provider].models.includes(curDisc.model)
+      ? curDisc.model
+      : AI_SETUP_PROVIDERS[provider].models[0];
+    let testState = { status: '', msg: '' }; // '' | 'testing' | 'ok' | 'err'
+
+    const renderModal = () => {
+      const cfg = AI_SETUP_PROVIDERS[provider];
+      const hasSavedKey = Boolean((S.getState().discussion?.apiKey || '').trim());
+      root.innerHTML = `
+        <div class="modal-backdrop" id="ai-setup-bg" role="dialog" aria-modal="true" aria-label="1-Minute Free AI Brain Setup">
+          <div class="modal-card" style="max-width:540px;">
+            <div class="modal-header">
+              <div>
+                <h2 style="margin:0;">✨ 1-Minute Free AI Brain</h2>
+                <div class="text-muted" style="font-size:12px;">Unlocks full AI in both <strong>Discussion Bubble</strong> &amp; <strong>Solo TTRPG GM</strong>.</div>
+              </div>
+              <button class="icon-btn" id="ai-setup-close" aria-label="Close">✕</button>
+            </div>
+            <div class="modal-body" style="gap:14px;">
+              <div class="gist-status-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="pill ${hasSavedKey ? 'pill-body' : 'pill-mind'}">
+                  ${hasSavedKey ? `✓ Active · ${esc(AI_SETUP_PROVIDERS[S.getState().discussion?.provider || 'gemini']?.name || 'Cloud AI')}` : 'Built-in Offline & Web Mode'}
+                </span>
+                <span class="text-muted" style="font-size:11.5px;">Key stays strictly on this device · never synced</span>
+              </div>
+
+              <div>
+                <div class="field-label" style="margin-bottom:6px;">1. Pick a Free Provider</div>
+                <div class="ai-provider-row">
+                  ${Object.keys(AI_SETUP_PROVIDERS).map((k) => {
+                    const p = AI_SETUP_PROVIDERS[k];
+                    return `
+                      <button type="button" class="ai-provider-btn ${provider === k ? 'active' : ''}" data-ai-prov="${k}">
+                        <strong>${esc(p.name)}</strong>
+                        <span>${esc(p.badge)}</span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+                <div class="text-muted" style="font-size:12px;margin-top:6px;">${esc(cfg.desc)}</div>
+              </div>
+
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <a class="btn btn-sm" href="${esc(cfg.keyUrl)}" target="_blank" rel="noopener noreferrer">2. Get Free ${esc(cfg.name)} Key ↗</a>
+                <span class="text-muted" style="font-size:11.5px;">Takes ~30 seconds, no credit card.</span>
+              </div>
+
+              <form id="form-ai-setup" class="stack" style="gap:10px;">
+                <div class="form-grid">
+                  <div class="field-group" style="grid-column:span 2;">
+                    <label class="field-label">3. Paste API Key</label>
+                    <input class="input mono" type="password" id="ai-key-input" value="${esc(apiKey)}" placeholder="${esc(cfg.placeholder)} (leave blank for built-in mode)" autocomplete="off" />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label">Model</label>
+                    <select class="select" id="ai-model-select">
+                      ${cfg.models.map((m) => `<option value="${esc(m)}" ${model === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+                ${testState.msg ? `<div class="${testState.status === 'ok' ? 'ai-test-ok' : testState.status === 'err' ? 'text-danger' : 'text-muted'}" style="font-size:12px;font-weight:600;">${esc(testState.msg)}</div>` : ''}
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:4px;">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-sm" id="btn-ai-test" ${testState.status === 'testing' ? 'disabled' : ''}>${testState.status === 'testing' ? '⏳ Testing...' : '🧪 Test Key'}</button>
+                    ${hasSavedKey ? '<button type="button" class="btn btn-ghost btn-xs text-danger" id="btn-ai-clear">Clear Key</button>' : ''}
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-sm">✨ Save &amp; Unlock AI</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const closeM = () => { root.innerHTML = ''; };
+      root.querySelector('#ai-setup-close').addEventListener('click', closeM);
+      root.querySelector('#ai-setup-bg').addEventListener('click', (e) => { if (e.target.id === 'ai-setup-bg') closeM(); });
+
+      root.querySelectorAll('[data-ai-prov]').forEach((b) => {
+        b.addEventListener('click', () => {
+          provider = b.dataset.aiProv;
+          model = AI_SETUP_PROVIDERS[provider].models[0];
+          testState = { status: '', msg: '' };
+          renderModal();
+        });
+      });
+
+      const keyInp = root.querySelector('#ai-key-input');
+      keyInp.addEventListener('input', () => { apiKey = keyInp.value.trim(); });
+      const modSel = root.querySelector('#ai-model-select');
+      modSel.addEventListener('change', () => { model = modSel.value; });
+
+      root.querySelector('#btn-ai-clear')?.addEventListener('click', () => {
+        apiKey = '';
+        S.mutate((s) => {
+          if (!s.discussion) s.discussion = { provider, apiKey: '', model, messages: [] };
+          s.discussion.apiKey = '';
+        });
+        testState = { status: '', msg: '' };
+        toast('Cleared API key — switched back to Built-in Mode.');
+        renderModal();
+      });
+
+      root.querySelector('#btn-ai-test')?.addEventListener('click', async () => {
+        const k = keyInp.value.trim();
+        if (!k) {
+          testState = { status: 'err', msg: 'Paste an API key first to test it.' };
+          renderModal();
+          return;
+        }
+        testState = { status: 'testing', msg: `Pinging ${cfg.name} (${model})...` };
+        renderModal();
+        try {
+          if (provider === 'gemini') {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(k)}`;
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with just OK' }] }], generationConfig: { maxOutputTokens: 12 } })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+          } else {
+            const endpoint = provider === 'groq'
+              ? 'https://api.groq.com/openai/v1/chat/completions'
+              : 'https://openrouter.ai/api/v1/chat/completions';
+            const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${k}` };
+            if (provider === 'openrouter') headers['X-Title'] = 'My Atelier';
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Reply with just OK' }], max_tokens: 12 })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+          }
+          testState = { status: 'ok', msg: `✓ ${cfg.name} key works! Click "Save & Unlock AI" to activate.` };
+        } catch (err) {
+          testState = { status: 'err', msg: `✕ Test failed: ${String(err?.message || 'Check your key or model')}` };
+        }
+        renderModal();
+      });
+
+      root.querySelector('#form-ai-setup').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const finalKey = keyInp.value.trim();
+        S.mutate((s) => {
+          if (!s.discussion) s.discussion = { provider, apiKey: finalKey, model, messages: [] };
+          s.discussion.provider = provider;
+          s.discussion.apiKey = finalKey;
+          s.discussion.model = model;
+        });
+        closeM();
+        toast(finalKey ? `✨ ${cfg.name} AI unlocked for Discussion Bubble & Solo TTRPG GM!` : 'Saved — using Built-in Offline & Web Mode.');
+      });
+    };
+    renderModal();
+  }
+
+  const roomsBtn = document.getElementById('btn-rooms-toggle');
+  if (roomsBtn) roomsBtn.addEventListener('click', () => { closeTopMenu(); openRoomsModal(); });
+
+  const aiSetupBtn = document.getElementById('btn-ai-setup');
+  if (aiSetupBtn) aiSetupBtn.addEventListener('click', () => { closeTopMenu(); openAiSetupModal(); });
 
   document.getElementById('btn-quick-capture').addEventListener('click', () => openQuickCapture());
   document.getElementById('modal-close').addEventListener('click', closeQuickCapture);
@@ -1462,6 +2134,10 @@
     navigate,
     toast,
     openQuickCapture,
+    openSendPick: openSendPickModal,
+    openIncomingGift: openIncomingGiftModal,
+    openRoomsModal,
+    openAiSetup: openAiSetupModal,
     refreshHeader,
     refreshCurrentView: render
   };

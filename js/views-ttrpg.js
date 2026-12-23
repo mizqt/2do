@@ -1802,7 +1802,7 @@ Or if risky and rollSummary is null:
 
       container.querySelectorAll('[data-ttrpg-mode]').forEach((b) => b.addEventListener('click', () => { tableUI.mode = b.dataset.ttrpgMode; S.saveNavPref('ttrpgMode', tableUI.mode); renderTtrpg(container); }));
       container.querySelectorAll('[data-switch-camp]').forEach((b) => b.addEventListener('click', () => S.mutate(() => { ensureStoreTtrpg().root.activeCampaignId = b.dataset.switchCamp; })));
-      container.querySelector('#btn-gm-ai-cfg')?.addEventListener('click', () => window.AtelierBubble?.openSettings?.());
+      container.querySelector('#btn-gm-ai-cfg')?.addEventListener('click', () => (window.AtelierUI?.openAiSetup ? window.AtelierUI.openAiSetup() : window.AtelierBubble?.openSettings?.()));
       container.querySelector('#btn-custom-story')?.addEventListener('click', () => openCustomStoryModal(() => renderTtrpg(container)));
       container.querySelector('#btn-ttrpg-export')?.addEventListener('click', () => exportCampaignMarkdown(camp));
       container.querySelector('#btn-ttrpg-print')?.addEventListener('click', () => printCampaignChronicle(camp));
@@ -2148,7 +2148,8 @@ Or if risky and rollSummary is null:
       };
 
       container.querySelector('#btn-gm-ai-cfg')?.addEventListener('click', () => {
-        window.AtelierBubble?.openSettings?.();
+        if (window.AtelierUI?.openAiSetup) window.AtelierUI.openAiSetup();
+        else window.AtelierBubble?.openSettings?.();
       });
 
       container.querySelectorAll('[data-ttrpg-mode]').forEach((b) => {
@@ -2569,7 +2570,7 @@ Or if risky and rollSummary is null:
         S.mutate(() => { ensureStoreTtrpg().root.activeCampaignId = b.dataset.switchCamp; });
       });
     });
-    container.querySelector('#btn-gm-ai-cfg')?.addEventListener('click', () => window.AtelierBubble?.openSettings?.());
+    container.querySelector('#btn-gm-ai-cfg')?.addEventListener('click', () => (window.AtelierUI?.openAiSetup ? window.AtelierUI.openAiSetup() : window.AtelierBubble?.openSettings?.()));
     container.querySelector('#btn-custom-story')?.addEventListener('click', () => openCustomStoryModal(() => renderTtrpg(container)));
     container.querySelector('#btn-del-campaign')?.addEventListener('click', () => requestDeleteStory(camp.id, camp.title, container));
     container.querySelectorAll('[data-del-story-id]').forEach((b) => {

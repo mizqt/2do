@@ -117,6 +117,7 @@
       userName: '',
       studioName: '',
       studioSub: '',
+      hiddenRooms: [],
       taste: { ratings: {}, interests: [], signals: {}, onboarded: false },
       worldcraft: {
         mapName: 'The Brinehaven Archipelago',
@@ -260,8 +261,9 @@
   }
 
   function pushToDisk() {
+    const gCfg = getGistConfig();
     if (isStaticHost() || (location.protocol !== 'http:' && location.protocol !== 'https:')) {
-      updateDiskBadge('☁️ Saved on this device');
+      updateDiskBadge(gCfg.token && gCfg.autoSync ? '☁️ Gist auto-sync' : '☁️ Saved on this device');
       return;
     }
     if (window.AtelierLock && window.AtelierLock.isLocked()) return;
@@ -286,8 +288,9 @@
   }
 
   function syncFromDiskOnBoot(silent = false) {
+    const gCfg = getGistConfig();
     if (isStaticHost() || (location.protocol !== 'http:' && location.protocol !== 'https:')) {
-      updateDiskBadge('☁️ Saved on this device');
+      updateDiskBadge(gCfg.token && gCfg.autoSync ? '☁️ Gist auto-sync' : '☁️ Saved on this device');
       return Promise.resolve(false);
     }
     if (window.AtelierLock && window.AtelierLock.isLocked()) return Promise.resolve(false);
@@ -316,9 +319,17 @@
 
   // Auto-sync across Phone & PC whenever you return to the tab/app
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') syncFromDiskOnBoot(true);
+    if (document.visibilityState === 'visible') {
+      syncFromDiskOnBoot(true);
+      syncGistOnBoot(true);
+    }
   });
-  window.addEventListener('focus', () => syncFromDiskOnBoot(true));
+  window.addEventListener('focus', () => {
+    syncFromDiskOnBoot(true);
+    syncGistOnBoot(true);
+  });
+
+  let suppressGistPush = false;
 
   function saveState() {
     state._updatedAt = Date.now();
@@ -328,6 +339,7 @@
       console.error('Failed to save Atelier OS state:', e);
     }
     pushToDisk();
+    if (!suppressGistPush) scheduleGistPush();
   }
 
   function notify() {
@@ -520,18 +532,117 @@
     return arr;
   }
 
-  async function exportSyncCode() {
-    // Strip large binary photos/sketches & private API keys so Sync Codes stay compact and safe
+  /* -------------------------------------------------------
+     Quiet Today's Loop Tracker (resets daily, zero streaks!)
+     ------------------------------------------------------- */
+  const DAILY_LOOP_KEY = 'atelier_daily_loop_v1';
+
+  function getDailyLoop() {
+    const today = todayISO();
+    const blank = { date: today, news: false, picks: false, games: false, prompt: false };
+    try {
+      const saved = JSON.parse(localStorage.getItem(DAILY_LOOP_KEY) || 'null');
+      if (saved && saved.date === today) return Object.assign(blank, saved);
+    } catch {}
+    return blank;
+  }
+
+  function markDailyLoop(step) {
+    if (!['news', 'picks', 'games', 'prompt'].includes(step)) return getDailyLoop();
+    const cur = getDailyLoop();
+    if (!cur[step]) {
+      cur[step] = true;
+      try { localStorage.setItem(DAILY_LOOP_KEY, JSON.stringify(cur)); } catch {}
+    }
+    return cur;
+  }
+
+  /* -------------------------------------------------------
+     Shareable "Send a Pick" Postcard Codec (?gift=...)
+     ------------------------------------------------------- */
+  function encodeGiftPick(pick = {}) {
+    const clean = {
+      t: String(pick.title || '').trim().slice(0, 120),
+      k: String(pick.kind || 'Pick').trim().slice(0, 32),
+      s: String(pick.sub || '').trim().slice(0, 100),
+      n: String(pick.note || '').trim().slice(0, 220),
+      f: String(pick.from || '').trim().slice(0, 40),
+      u: String(pick.url || '').trim().slice(0, 240)
+    };
+    Object.keys(clean).forEach((k) => { if (!clean[k]) delete clean[k]; });
+    const code = bytesToBase64Url(new TextEncoder().encode(JSON.stringify(clean)));
+    const isPublic = location.protocol.startsWith('http') && !/^(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.)/.test(location.hostname);
+    const localBase = location.protocol.startsWith('http') ? (location.origin + location.pathname) : 'https://mizqt.github.io/2do/';
+    const publicBase = isPublic ? localBase : 'https://mizqt.github.io/2do/';
+    return {
+      code,
+      shareUrl: `${publicBase}?gift=${encodeURIComponent(code)}`,
+      localUrl: `${localBase}?gift=${encodeURIComponent(code)}`
+    };
+  }
+
+  function decodeGiftPick(raw) {
+    try {
+      const clean = String(raw || '').trim();
+      if (!clean) return null;
+      const bytes = base64UrlToBytes(clean);
+      const obj = JSON.parse(new TextDecoder().decode(bytes));
+      if (!obj || !obj.t) return null;
+      return {
+        title: String(obj.t || '').trim().slice(0, 120),
+        kind: String(obj.k || 'Pick').trim().slice(0, 32),
+        sub: String(obj.s || '').trim().slice(0, 100),
+        note: String(obj.n || '').trim().slice(0, 220),
+        from: String(obj.f || '').trim().slice(0, 40),
+        url: String(obj.u || '').trim().slice(0, 240)
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /* -------------------------------------------------------
+     Sync Snapshot + Private GitHub Gist Auto-Sync (Local-Only Token)
+     ------------------------------------------------------- */
+  const GIST_SYNC_KEY = 'atelier_gist_sync_v1';
+  const GIST_FILENAME = 'my-atelier-sync.json';
+  let gistPushTimer = null;
+  let gistLastPullAt = 0;
+
+  function getGistConfig() {
+    try {
+      const obj = JSON.parse(localStorage.getItem(GIST_SYNC_KEY) || 'null');
+      if (obj && typeof obj === 'object') return obj;
+    } catch {}
+    return { token: '', gistId: '', userLogin: '', autoSync: false, lastSyncedAt: 0, lastRemoteTs: 0, lastError: '' };
+  }
+
+  function saveGistConfig(patch) {
+    const next = Object.assign(getGistConfig(), patch);
+    try { localStorage.setItem(GIST_SYNC_KEY, JSON.stringify(next)); } catch {}
+    return next;
+  }
+
+  function clearGistConfig() {
+    clearTimeout(gistPushTimer);
+    try { localStorage.removeItem(GIST_SYNC_KEY); } catch {}
+    updateDiskBadge(isStaticHost() ? '☁️ Saved on this device' : '💾 Saved to disk');
+  }
+
+  function buildSyncSnapshot() {
+    // Strip large binary photos/sketches & private API keys/tokens so Sync Codes & Gists stay compact and safe
     const cleanCampaigns = Array.isArray(state.ttrpg?.campaigns)
       ? state.ttrpg.campaigns.map((c) => Object.assign({}, c, {
           character: Object.assign({}, c.character || {}, { portrait: '' })
         }))
       : [];
-    const snap = {
+    return {
       v: 1,
+      ts: Date.now(),
       userName: state.userName || '',
       studioName: state.studioName || '',
       studioSub: state.studioSub || '',
+      hiddenRooms: Array.isArray(state.hiddenRooms) ? state.hiddenRooms.slice(0, 6) : [],
       theme: state.theme,
       palette: state.palette,
       lang: state.lang,
@@ -554,38 +665,9 @@
       ttrpg: { activeCampaignId: state.ttrpg?.activeCampaignId || '', campaigns: cleanCampaigns },
       scrapbook: (state.scrapbook || []).filter((x) => !x.photo).slice(0, 80)
     };
-    const jsonStr = JSON.stringify(snap);
-    if (typeof CompressionStream === 'function') {
-      try {
-        const cs = new CompressionStream('gzip');
-        const w = cs.writable.getWriter();
-        w.write(new TextEncoder().encode(jsonStr));
-        w.close();
-        const buf = await new Response(cs.readable).arrayBuffer();
-        return 'ATELIER-SYNCZ:' + bytesToBase64Url(new Uint8Array(buf));
-      } catch {}
-    }
-    return 'ATELIER-SYNC:' + bytesToBase64Url(new TextEncoder().encode(jsonStr));
   }
 
-  async function importSyncCode(raw, mode = 'merge') {
-    const clean = String(raw || '').trim();
-    let jsonStr = '';
-    if (clean.startsWith('ATELIER-SYNCZ:')) {
-      const bytes = base64UrlToBytes(clean.slice(14).trim());
-      const ds = new DecompressionStream('gzip');
-      const w = ds.writable.getWriter();
-      w.write(bytes);
-      w.close();
-      const buf = await new Response(ds.readable).arrayBuffer();
-      jsonStr = new TextDecoder().decode(buf);
-    } else if (clean.startsWith('ATELIER-SYNC:')) {
-      const bytes = base64UrlToBytes(clean.slice(13).trim());
-      jsonStr = new TextDecoder().decode(bytes);
-    } else {
-      throw new Error('Invalid sync code');
-    }
-    const snap = JSON.parse(jsonStr);
+  function applySyncSnapshot(snap, mode = 'merge', opts = {}) {
     if (!snap || snap.v !== 1) throw new Error('Unsupported sync version');
 
     const mergeByKey = (incoming = [], existing = [], keyFn) => {
@@ -605,6 +687,7 @@
       if (snap.userName) state.userName = snap.userName;
       if (snap.studioName) state.studioName = snap.studioName;
       if (snap.studioSub) state.studioSub = snap.studioSub;
+      if (Array.isArray(snap.hiddenRooms)) state.hiddenRooms = snap.hiddenRooms.slice(0, 6);
       if (snap.theme) state.theme = snap.theme;
       if (snap.palette) state.palette = snap.palette;
       if (snap.lang) state.lang = snap.lang;
@@ -665,8 +748,200 @@
         });
       }
     }
-    notify();
+    suppressGistPush = Boolean(opts.skipGistPush);
+    try { notify(); } finally { suppressGistPush = false; }
     return snap;
+  }
+
+  async function gistApi(path, token, opts = {}) {
+    const res = await fetch(`https://api.github.com${path}`, {
+      method: opts.method || 'GET',
+      cache: 'no-store',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    });
+    if (!res.ok) {
+      let msg = `GitHub API ${res.status}`;
+      try { const j = await res.json(); if (j?.message) msg = j.message; } catch {}
+      throw new Error(msg);
+    }
+    return res.json();
+  }
+
+  async function readGistSnapshot(gistObj) {
+    const f = gistObj?.files?.[GIST_FILENAME];
+    if (!f) return null;
+    let content = f.content || '';
+    if (f.truncated && f.raw_url) {
+      const r = await fetch(f.raw_url, { cache: 'no-store' });
+      if (r.ok) content = await r.text();
+    }
+    if (!content) return null;
+    const parsed = JSON.parse(content);
+    return parsed && parsed.v === 1 ? parsed : null;
+  }
+
+  async function connectGistSync(rawToken, manualGistId = '') {
+    const token = String(rawToken || '').trim();
+    if (!token) throw new Error('Please paste your GitHub Gist token first.');
+    const user = await gistApi('/user', token);
+    const login = user?.login || 'github';
+    let gistId = String(manualGistId || '').trim();
+    let existingGist = null;
+
+    if (gistId) {
+      existingGist = await gistApi(`/gists/${encodeURIComponent(gistId)}`, token);
+    } else {
+      const list = await gistApi('/gists?per_page=30', token);
+      const match = (Array.isArray(list) ? list : []).find((g) => g.files && g.files[GIST_FILENAME]);
+      if (match) {
+        gistId = match.id;
+        existingGist = await gistApi(`/gists/${encodeURIComponent(gistId)}`, token);
+      }
+    }
+
+    let pulled = false;
+    if (existingGist) {
+      const remoteSnap = await readGistSnapshot(existingGist);
+      if (remoteSnap) {
+        applySyncSnapshot(remoteSnap, 'merge', { skipGistPush: true });
+        pulled = true;
+      }
+      const nextSnap = buildSyncSnapshot();
+      await gistApi(`/gists/${encodeURIComponent(gistId)}`, token, {
+        method: 'PATCH',
+        body: { files: { [GIST_FILENAME]: { content: JSON.stringify(nextSnap) } } }
+      });
+      saveGistConfig({ token, gistId, userLogin: login, autoSync: true, lastSyncedAt: Date.now(), lastRemoteTs: nextSnap.ts, lastError: '' });
+    } else {
+      const nextSnap = buildSyncSnapshot();
+      const created = await gistApi('/gists', token, {
+        method: 'POST',
+        body: {
+          description: 'My Atelier — Private PC & Phone Sync',
+          public: false,
+          files: { [GIST_FILENAME]: { content: JSON.stringify(nextSnap) } }
+        }
+      });
+      gistId = created.id;
+      saveGistConfig({ token, gistId, userLogin: login, autoSync: true, lastSyncedAt: Date.now(), lastRemoteTs: nextSnap.ts, lastError: '' });
+    }
+    updateDiskBadge(`☁️ Gist synced (@${login})`);
+    return { gistId, userLogin: login, pulled };
+  }
+
+  async function pushGistNow() {
+    const cfg = getGistConfig();
+    if (!cfg.token || !cfg.gistId) return false;
+    if (window.AtelierLock && window.AtelierLock.isLocked()) return false;
+    try {
+      const snap = buildSyncSnapshot();
+      await gistApi(`/gists/${encodeURIComponent(cfg.gistId)}`, cfg.token, {
+        method: 'PATCH',
+        body: { files: { [GIST_FILENAME]: { content: JSON.stringify(snap) } } }
+      });
+      saveGistConfig({ lastSyncedAt: Date.now(), lastRemoteTs: snap.ts, lastError: '' });
+      updateDiskBadge(`☁️ Gist synced${cfg.userLogin ? ` (@${cfg.userLogin})` : ''}`);
+      return true;
+    } catch (err) {
+      saveGistConfig({ lastError: String(err?.message || 'Push failed') });
+      return false;
+    }
+  }
+
+  function scheduleGistPush() {
+    const cfg = getGistConfig();
+    if (!cfg.token || !cfg.gistId || !cfg.autoSync) return;
+    clearTimeout(gistPushTimer);
+    gistPushTimer = setTimeout(() => { pushGistNow(); }, 4500);
+  }
+
+  async function syncGistNow(force = false) {
+    const cfg = getGistConfig();
+    if (!cfg.token || !cfg.gistId) return { ok: false, pulled: false };
+    if (window.AtelierLock && window.AtelierLock.isLocked()) return { ok: false, pulled: false };
+    if (!force && Date.now() - gistLastPullAt < 30000) return { ok: true, pulled: false };
+    gistLastPullAt = Date.now();
+    try {
+      const g = await gistApi(`/gists/${encodeURIComponent(cfg.gistId)}`, cfg.token);
+      const remoteSnap = await readGistSnapshot(g);
+      let pulled = false;
+      if (remoteSnap && ((remoteSnap.ts || 0) > (cfg.lastRemoteTs || 0) || force)) {
+        applySyncSnapshot(remoteSnap, 'merge', { skipGistPush: true });
+        pulled = true;
+      }
+      if (force) {
+        await pushGistNow();
+      } else {
+        saveGistConfig({ lastSyncedAt: Date.now(), lastRemoteTs: Math.max(cfg.lastRemoteTs || 0, remoteSnap?.ts || 0), lastError: '' });
+        updateDiskBadge(`☁️ Gist synced${cfg.userLogin ? ` (@${cfg.userLogin})` : ''}`);
+      }
+      return { ok: true, pulled };
+    } catch (err) {
+      saveGistConfig({ lastError: String(err?.message || 'Sync error') });
+      return { ok: false, pulled: false, error: String(err?.message || 'Sync error') };
+    }
+  }
+
+  function syncGistOnBoot(silent = false) {
+    const cfg = getGistConfig();
+    if (!cfg.token || !cfg.gistId || !cfg.autoSync) return Promise.resolve(false);
+    return syncGistNow(!silent).then((r) => Boolean(r?.pulled)).catch(() => false);
+  }
+
+  async function exportSyncCode() {
+    const snap = buildSyncSnapshot();
+    const jsonStr = JSON.stringify(snap);
+    if (typeof CompressionStream === 'function') {
+      try {
+        const cs = new CompressionStream('gzip');
+        const w = cs.writable.getWriter();
+        w.write(new TextEncoder().encode(jsonStr));
+        w.close();
+        const buf = await new Response(cs.readable).arrayBuffer();
+        return 'ATELIER-SYNCZ:' + bytesToBase64Url(new Uint8Array(buf));
+      } catch {}
+    }
+    return 'ATELIER-SYNC:' + bytesToBase64Url(new TextEncoder().encode(jsonStr));
+  }
+
+  async function importSyncCode(raw, mode = 'merge') {
+    const clean = String(raw || '').trim();
+    let jsonStr = '';
+    if (clean.startsWith('ATELIER-SYNCZ:')) {
+      const bytes = base64UrlToBytes(clean.slice(14).trim());
+      const ds = new DecompressionStream('gzip');
+      const w = ds.writable.getWriter();
+      w.write(bytes);
+      w.close();
+      const buf = await new Response(ds.readable).arrayBuffer();
+      jsonStr = new TextDecoder().decode(buf);
+    } else if (clean.startsWith('ATELIER-SYNC:')) {
+      const bytes = base64UrlToBytes(clean.slice(13).trim());
+      jsonStr = new TextDecoder().decode(bytes);
+    } else {
+      throw new Error('Invalid sync code');
+    }
+    const snap = JSON.parse(jsonStr);
+    return applySyncSnapshot(snap, mode);
+  }
+
+  function downloadMarkdown(filename, content) {
+    const safeName = String(filename || `my-atelier-${todayISO()}.md`).replace(/[^a-zA-Z0-9._-]+/g, '-');
+    const finalName = safeName.endsWith('.md') ? safeName : `${safeName}.md`;
+    const blob = new Blob([String(content || '')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = finalName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   window.AtelierStore = {
@@ -675,6 +950,7 @@
     timeGreeting,
     uid,
     escapeHTML,
+    downloadMarkdown,
     isStaticHost,
     getNavPref,
     saveNavPref,
@@ -689,6 +965,16 @@
     removeReadLater,
     exportSyncCode,
     importSyncCode,
+    getDailyLoop,
+    markDailyLoop,
+    encodeGiftPick,
+    decodeGiftPick,
+    getGistConfig,
+    saveGistConfig,
+    clearGistConfig,
+    connectGistSync,
+    syncGistNow,
+    pushGistNow,
     getState: () => state,
     setState: (next) => {
       state = Object.assign(createStarterState(), next);
@@ -711,5 +997,8 @@
     syncFromDiskOnBoot
   };
 
-  setTimeout(syncFromDiskOnBoot, 150);
+  setTimeout(() => {
+    syncFromDiskOnBoot();
+    syncGistOnBoot(true);
+  }, 150);
 })();

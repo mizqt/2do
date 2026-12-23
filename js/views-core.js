@@ -65,13 +65,32 @@
     }
   }
 
+  function getDailyGamesVisitedToday() {
+    try {
+      const dm = JSON.parse(localStorage.getItem('atelier_daily_minigames_v1') || 'null');
+      if (dm && dm.date === S.todayISO()) {
+        return Boolean(dm.geoDone || dm.clueDone || dm.chronoDone || dm.scoundrelDone);
+      }
+    } catch {}
+    return false;
+  }
+
   /* -------------------------------------------------------
-     1. HOME (SEARCH + 3-TAB SWITCHER + TONIGHT'S VIBE)
+     1. HOME (SEARCH + TODAY'S LOOP + 4-TAB SWITCHER + TONIGHT'S VIBE)
      ------------------------------------------------------- */
   function renderDashboard(container) {
     const st = S.getState();
     const saved = st.scrapbook || [];
     const ratedCount = window.AtelierTaste ? window.AtelierTaste.getCount() : 0;
+    const loop = S.getDailyLoop ? S.getDailyLoop() : { news: false, picks: false, games: false, prompt: false };
+    const gamesDone = Boolean(loop.games || getDailyGamesVisitedToday());
+    const hiddenSet = new Set(Array.isArray(st.hiddenRooms) ? st.hiddenRooms : []);
+    const loopItems = [
+      { id: 'news',   icon: '🗞', label: '6 Headlines', done: Boolean(loop.news) },
+      { id: 'picks',  icon: '🎧', label: '4 Picks',     done: Boolean(loop.picks) },
+      ...(hiddenSet.has('play') ? [] : [{ id: 'games', icon: '🧩', label: 'Daily Games', done: gamesDone }]),
+      { id: 'prompt', icon: '✍', label: 'Prompt',      done: Boolean(loop.prompt) }
+    ];
 
     const vibeBannerHTML = homeUI.vibeCombo ? `
       <section class="vibe-banner">
@@ -113,6 +132,19 @@
         <input class="slim-search-input" name="q" placeholder="Search game guides, movie casts, sports tactics, books, or history..." autocomplete="off" />
         <button class="btn btn-primary btn-xs" type="submit">Search</button>
       </form>
+
+      <!-- Quiet Today's Loop Strip (Zero Streaks, Zero Guilt) -->
+      <nav class="today-loop-strip" aria-label="Today’s calm loop">
+        <span class="today-loop-label">Today’s Loop</span>
+        <div class="today-loop-pills">
+          ${loopItems.map((it) => `
+            <button type="button" class="today-loop-pill ${it.done ? 'is-done' : ''}" data-loop-go="${it.id}">
+              ${it.done ? '<span class="loop-check" aria-hidden="true">✓</span>' : `<span aria-hidden="true">${it.icon}</span>`}
+              <span>${it.label}</span>
+            </button>
+          `).join('')}
+        </div>
+      </nav>
 
       <!-- Clean 4-Tab Home Switcher + Tonight's Vibe -->
       <section class="home-bar">
@@ -163,10 +195,43 @@
       else renderScrapbook(subHost);
     }
 
+    container.querySelectorAll('[data-loop-go]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const step = b.dataset.loopGo;
+        S.markDailyLoop?.(step);
+        if (step === 'news') {
+          homeUI.tab = 'news';
+          S.saveNavPref('homeTab', 'news');
+          window.AtelierDiscoverView?.setNewsSubTab?.('paper');
+          renderDashboard(container);
+        } else if (step === 'picks') {
+          homeUI.tab = 'picks';
+          S.saveNavPref('homeTab', 'picks');
+          renderDashboard(container);
+          setTimeout(() => {
+            container.querySelector('#dash-tab-host')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 40);
+        } else if (step === 'games') {
+          window.AtelierWorldcraftView?.setTab?.('geo');
+          window.AtelierUI.navigate('worldcraft');
+        } else if (step === 'prompt') {
+          homeUI.tab = 'picks';
+          S.saveNavPref('homeTab', 'picks');
+          renderDashboard(container);
+          setTimeout(() => {
+            const pad = container.querySelector('.pick-writing');
+            if (pad) pad.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            container.querySelector('#daily-writing-input')?.focus();
+          }, 50);
+        }
+      });
+    });
+
     container.querySelectorAll('[data-home-tab]').forEach((b) => {
       b.addEventListener('click', () => {
         homeUI.tab = b.dataset.homeTab;
         S.saveNavPref('homeTab', homeUI.tab);
+        if (homeUI.tab === 'news') S.markDailyLoop?.('news');
         renderDashboard(container);
       });
     });

@@ -2842,7 +2842,7 @@
               <div style="display:flex;gap:5px;">
                 ${heartBtnHTML('music:' + music.title, 'btn-heart-music')}
                 <button class="btn btn-ghost btn-xs" id="btn-pin-music" title="Pin to Currently Into (Listening)">📌</button>
-                <button class="btn btn-ghost btn-xs" id="btn-share-music" title="Share ${isSingle ? 'single' : 'album'} with a friend">📤</button>
+                <button class="btn btn-ghost btn-xs" id="btn-share-music" title="Send this pick to a friend as a postcard link">🎁</button>
                 <button class="btn btn-xs" id="btn-spark-music" title="Save music vibe to Creative Studio">→ Spark</button>
               </div>
             </div>
@@ -2882,7 +2882,7 @@
               <div style="display:flex;gap:5px;">
                 ${heartBtnHTML('movie:' + movie.title, 'btn-heart-movie')}
                 <button class="btn btn-ghost btn-xs" id="btn-pin-movie" title="Pin to Currently Into (Watching)">📌</button>
-                <button class="btn btn-ghost btn-xs" id="btn-share-movie" title="Share pick with a friend">📤</button>
+                <button class="btn btn-ghost btn-xs" id="btn-share-movie" title="Send this pick to a friend as a postcard link">🎁</button>
                 <button class="btn btn-primary btn-xs" id="btn-vault-movie">+ List</button>
               </div>
             </div>
@@ -2961,6 +2961,7 @@
             <span class="text-muted" id="writing-word-count" style="font-size:12px;">${wordCount} ${wordCount === 1 ? 'word' : 'words'}</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button class="btn btn-ghost btn-xs" id="btn-clear-writing">Clear</button>
+              <button class="btn btn-ghost btn-xs" id="btn-writing-md" title="Download this writing draft as Markdown (.md)">⬇ .md</button>
               <button class="btn btn-xs" id="btn-writing-ttrpg" title="Send this prompt or scene to your Solo TTRPG Journal">🎲 → TTRPG</button>
               <button class="btn btn-primary btn-xs" id="btn-save-writing">Save to Studio</button>
             </div>
@@ -2978,15 +2979,43 @@
     }
 
     hostEl.querySelector('#btn-pin-music')?.addEventListener('click', () => {
+      S.markDailyLoop?.('picks');
       S.pinCurrentlyInto?.('listening', `${music.artist} — ${music.title}`);
       window.AtelierUI?.toast(`Pinned "${music.title}" to ♫ Listening! 📌`);
     });
     hostEl.querySelector('#btn-pin-movie')?.addEventListener('click', () => {
+      S.markDailyLoop?.('picks');
       S.pinCurrentlyInto?.('watching', `${movie.title} (${movie.year})`);
       window.AtelierUI?.toast(`Pinned "${movie.title}" to 🎬 Watching! 📌`);
     });
-    hostEl.querySelector('#btn-share-music')?.addEventListener('click', () => shareSnippet(`${isSingle ? '🎵 Listen Single' : '💿 Listen Album'}: ${music.title} — ${music.artist}`, music.note, ytMusicUrl));
-    hostEl.querySelector('#btn-share-movie')?.addEventListener('click', () => shareSnippet(`${isSeries ? '📺 Watch Series' : '🎬 Watch'}: ${movie.title} (${movie.year})`, movie.note, lbMovieUrl));
+    hostEl.querySelector('#btn-share-music')?.addEventListener('click', () => {
+      S.markDailyLoop?.('picks');
+      if (window.AtelierUI?.openSendPick) {
+        window.AtelierUI.openSendPick({
+          title: `${music.title} — ${music.artist}`,
+          kind: isSingle ? 'Music Single' : 'Music Album',
+          sub: music.vibe || '',
+          note: music.note || '',
+          url: ytMusicUrl
+        });
+      } else {
+        shareSnippet(`${isSingle ? '🎵 Listen Single' : '💿 Listen Album'}: ${music.title} — ${music.artist}`, music.note, ytMusicUrl);
+      }
+    });
+    hostEl.querySelector('#btn-share-movie')?.addEventListener('click', () => {
+      S.markDailyLoop?.('picks');
+      if (window.AtelierUI?.openSendPick) {
+        window.AtelierUI.openSendPick({
+          title: `${movie.title} (${movie.year})`,
+          kind: isSeries ? 'Series' : 'Movie',
+          sub: `${movie.director} · ${movie.genre}`,
+          note: movie.note || '',
+          url: lbMovieUrl
+        });
+      } else {
+        shareSnippet(`${isSeries ? '📺 Watch Series' : '🎬 Watch'}: ${movie.title} (${movie.year})`, movie.note, lbMovieUrl);
+      }
+    });
     hostEl.querySelector('#btn-share-fact')?.addEventListener('click', () => shareSnippet('✦ Fun Fact', factText));
 
     hostEl.querySelector('#btn-preview-music')?.addEventListener('click', () => {
@@ -3241,6 +3270,7 @@
     const countEl = hostEl.querySelector('#writing-word-count');
     writingInput.addEventListener('input', () => {
       feedState.writingDraft = writingInput.value;
+      if (feedState.writingDraft.trim().length >= 5) S.markDailyLoop?.('prompt');
       const wc = feedState.writingDraft.trim() ? feedState.writingDraft.trim().split(/\s+/).length : 0;
       countEl.textContent = `${wc} ${wc === 1 ? 'word' : 'words'} · saves straight to Creative Studio`;
     });
@@ -3295,6 +3325,19 @@
         window.AtelierUI.navigate('play');
         window.AtelierUI.toast('Loaded prompt into your new Solo TTRPG starter! 🎭');
       }
+    });
+
+    hostEl.querySelector('#btn-writing-md')?.addEventListener('click', () => {
+      const text = writingInput.value.trim();
+      if (!text) {
+        window.AtelierUI.toast('Write a sentence or two first, then download .md!');
+        writingInput.focus();
+        return;
+      }
+      S.markDailyLoop?.('prompt');
+      const md = `# Writing Note — ${S.prettyDate()}\n\n> **Prompt (${writing.tag}):** ${writing.prompt}\n\n${text}\n`;
+      S.downloadMarkdown?.(`writing-${S.todayISO()}.md`, md);
+      window.AtelierUI.toast('Downloaded writing draft as Markdown (.md) ⬇');
     });
 
     hostEl.querySelector('#btn-clear-writing').addEventListener('click', () => {
