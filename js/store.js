@@ -109,59 +109,15 @@
       lang: 'en',
       customFeeds: [],
       newsRadar: ['Premier League', 'NBA', 'Indie Games', 'History'],
-      routineMode: isWeekendNow() ? 'weekend' : 'weekday',
       lastActiveDate: today,
-      streak: 3,
-      activeQuestIndex: 0,
-      currency: '$',
-      weeklyMovementGoalMin: 240,
-      xp: {
-        craft: 165,
-        body: 140,
-        mind: 120,
-        culture: 110,
-        wealth: 95
-      },
-      // Routine templates + today's completion map
-      routines: [
-        { id: 'rt_1', mode: 'weekday', time: '07:30', title: 'Morning Workout or Outdoor Photo-Walk (35m)', pillar: 'body', xp: 25 },
-        { id: 'rt_2', mode: 'weekday', time: '08:15', title: 'Daily Check-in: Top 3 Priorities & Expense Log', pillar: 'wealth', xp: 15 },
-        { id: 'rt_3', mode: 'weekday', time: '18:30', title: 'Deep Reading / Skill Study Block (40m)', pillar: 'mind', xp: 25 },
-        { id: 'rt_4', mode: 'weekday', time: '19:30', title: 'Creative Studio Sprint (Write / Music / Art / Video)', pillar: 'craft', xp: 35 },
-        { id: 'rt_5', mode: 'weekday', time: '21:00', title: 'Culture Wind-Down + 2-Min Vault Takeaway', pillar: 'culture', xp: 20 },
-        { id: 'rt_6', mode: 'weekend', time: '09:00', title: 'Outdoor Adventure / Long Hike + Field Captures (90m)', pillar: 'body', xp: 45 },
-        { id: 'rt_7', mode: 'weekend', time: '13:30', title: 'Deep-Dive Studio Session (2–3 hrs uninterrupted)', pillar: 'craft', xp: 60 },
-        { id: 'rt_8', mode: 'weekend', time: '17:00', title: 'Deep Reading & Note Synthesis (60m)', pillar: 'mind', xp: 35 },
-        { id: 'rt_9', mode: 'weekend', time: '19:30', title: 'Cinema / Anime / Game Immersion + Critique', pillar: 'culture', xp: 30 },
-        { id: 'rt_10', mode: 'weekend', time: '20:45', title: 'Sunday Money, Budget & Next-Week Studio Reset', pillar: 'wealth', xp: 35 }
-      ],
-      routineCompletions: {
-        [today]: ['rt_2']
-      },
-      // Daily Top Priorities
-      tasks: [
-        { id: 'tsk_1', title: 'Outline chapter 1 / scene beats for personal project', pillar: 'craft', done: false },
-        { id: 'tsk_2', title: 'Hit 30-min outdoor walk before sunset', pillar: 'body', done: false },
-        { id: 'tsk_3', title: 'Review monthly hobby budget & savings target', pillar: 'wealth', done: true }
-      ],
-      // Daily Check-in
-      checkin: {
-        date: today,
-        energy: 4,
-        sleepHours: 7.5,
-        mood: 'Focused & Inspired'
-      },
       // Creative Studio Projects, Sparks & Chalk Sketches (clean slate)
       projects: [],
       sparks: [],
       sketches: [],
-      // Body & Outdoors Log (clean slate)
-      activities: [],
+      // Sports Hub (clean slate)
       sports: {
         following: [],
         matchLog: [],
-        prs: [],
-        gear: [],
         clubSim: {
           name: 'Brinehaven Athletic',
           sport: 'Soccer',
@@ -172,24 +128,8 @@
           events: []
         }
       },
-      // Mind & Culture Vault (clean slate)
+      // Books, Film & Games Vault (clean slate)
       vault: [],
-      // Finance & Life Admin (clean slate)
-      budgets: [
-        { id: 'bdg_1', category: 'Essentials', limit: 600 },
-        { id: 'bdg_2', category: 'Food & Coffee', limit: 280 },
-        { id: 'bdg_3', category: 'Hobby & Gear', limit: 150 },
-        { id: 'bdg_4', category: 'Media & Books', limit: 80 }
-      ],
-      transactions: [],
-      savingsGoals: [],
-      weeklyReset: [
-        { id: 'wr_1', title: 'Log all expenses & check budget bars', done: false },
-        { id: 'wr_2', title: 'Move savings into hobby / buffer goals', done: false },
-        { id: 'wr_3', title: 'Curate Vault backlog (pick 1 book, 1 game/show)', done: false },
-        { id: 'wr_4', title: 'Pick next week’s #1 Creative Studio milestone', done: false }
-      ],
-      focusSessions: [],
       searchHistory: [],
       savedFoodArea: '',
       weatherLoc: null, // { city, lat, lon }
@@ -703,7 +643,6 @@
       bucketList: (state.bucketList || []).slice(0, 50),
       projects: (state.projects || []).slice(0, 40),
       sparks: (state.sparks || []).slice(0, 50),
-      activities: (state.activities || []).slice(0, 60),
       gameDecks: (state.gameDecks || []).slice(0, 20),
       sports: state.sports || {},
       ttrpg: { activeCampaignId: state.ttrpg?.activeCampaignId || '', campaigns: cleanCampaigns },
@@ -805,7 +744,6 @@
       state.bucketList = mergeByKey(snap.bucketList || [], state.bucketList || [], (x) => (x.title || '').toLowerCase());
       state.projects = mergeByKey(snap.projects || [], state.projects || [], (x) => (x.title || '').toLowerCase());
       state.sparks = mergeByKey(snap.sparks || [], state.sparks || [], (x) => (x.text || '').slice(0, 60).toLowerCase());
-      state.activities = mergeByKey(snap.activities || [], state.activities || [], (x) => x.id);
       state.gameDecks = mergeByKey(snap.gameDecks || [], state.gameDecks || [], (x) => x.id);
       state.scrapbook = mergeByKey(snap.scrapbook || [], state.scrapbook || [], (x) => x.key || x.title);
       if (snap.ttrpg?.campaigns?.length) {
@@ -814,9 +752,8 @@
       }
       if (snap.sports) {
         state.sports = Object.assign({}, state.sports || {}, snap.sports, {
-          prs: mergeByKey(snap.sports.prs || [], state.sports?.prs || [], (x) => x.id),
-          gear: mergeByKey(snap.sports.gear || [], state.sports?.gear || [], (x) => x.id),
-          teams: mergeByKey(snap.sports.teams || [], state.sports?.teams || [], (x) => (x.name || '').toLowerCase())
+          following: mergeByKey(snap.sports.following || [], state.sports?.following || [], (x) => (x.name || '').toLowerCase()),
+          matchLog: mergeByKey(snap.sports.matchLog || [], state.sports?.matchLog || [], (x) => x.id)
         });
       }
     }

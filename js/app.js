@@ -47,12 +47,15 @@
   }
 
   function renderStudioHub(container) {
+    if (studioTab === 'film') {
+      studioTab = 'vault';
+      Mod.openVaultTab?.('film');
+    }
     container.innerHTML = `
       <div class="home-tabs">
         <button class="home-tab ${studioTab === 'studio' ? 'active' : ''}" data-studio-tab="studio">🖌️ Creative Studio</button>
         <button class="home-tab ${studioTab === 'vault' ? 'active' : ''}" data-studio-tab="vault">📚 Books, Film &amp; Games</button>
         <button class="home-tab ${studioTab === 'zine' ? 'active' : ''}" data-studio-tab="zine">🍜 Food &amp; Brew Zine</button>
-        <button class="home-tab ${studioTab === 'film' ? 'active' : ''}" data-studio-tab="film">🎬 Filmography</button>
       </div>
       <div id="studio-hub-host" class="stack"></div>
     `;
@@ -62,8 +65,7 @@
     const host = container.querySelector('#studio-hub-host');
     if (studioTab === 'studio') Mod.renderStudio(host);
     else if (studioTab === 'vault') Mod.renderVault(host);
-    else if (studioTab === 'zine') Worldcraft.renderSingleTab(host, 'zine');
-    else Worldcraft.renderSingleTab(host, 'film');
+    else Worldcraft.renderSingleTab(host, 'zine');
   }
 
   const VIEW_META = {
@@ -885,8 +887,12 @@
       target = 'play';
     } else if (view === 'worldcraft') {
       const wt = Worldcraft.getTab ? Worldcraft.getTab() : 'map';
-      if (wt === 'zine' || wt === 'film') {
-        studioTab = wt;
+      if (wt === 'zine') {
+        studioTab = 'zine';
+        target = 'studio';
+      } else if (wt === 'film') {
+        studioTab = 'vault';
+        Mod.openVaultTab?.('film');
         target = 'studio';
       } else if (wt === 'geo') {
         playTab = 'geo';

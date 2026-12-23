@@ -321,22 +321,6 @@ code, pre, kbd, svg text {
   border-radius: 999px;
 }
 
-.xp-bar {
-  height: 9px;
-  background: var(--bg);
-  border: 1.5px solid var(--border);
-  border-radius: 999px;
-  overflow: hidden;
-  margin: 7px 0;
-}
-
-.xp-fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.4s ease;
-  background: var(--craft);
-}
-
 .profile-meta {
   display: flex;
   justify-content: space-between;
@@ -1043,31 +1027,6 @@ code, pre, kbd, svg text {
   color: var(--text-dim);
 }
 .star-btn.lit { color: var(--craft); }
-
-/* Editorial Stat Readouts (left accent bar + big type contrast, zero boxes) */
-.stat-card {
-  background: transparent;
-  border: none;
-  border-left: 3px solid var(--border-strong);
-  border-radius: 0;
-  padding: 4px 0 4px 14px;
-  box-shadow: none;
-}
-
-.stat-label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-dim);
-  font-weight: 700;
-}
-
-.stat-value {
-  font-size: 28px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  margin-top: 2px;
-}
 
 /* Editorial List Rows (separated by hairlines, not boxed) */
 .log-row {
@@ -2078,16 +2037,6 @@ input[type="range"] { accent-color: var(--craft); cursor: pointer; }
   color: var(--text);
 }
 
-/* ---------- Home Daily News Strip (Open Editorial Newspaper) ---------- */
-.news-strip-card {
-  background: transparent;
-  border: none;
-  border-top: 2px solid var(--wealth);
-  border-radius: 0;
-  padding: 18px 0 6px;
-  box-shadow: none;
-}
-
 .news-mini-row {
   background: transparent;
   border: none;
@@ -2899,38 +2848,6 @@ input[type="range"] { accent-color: var(--craft); cursor: pointer; }
   box-shadow: var(--shadow);
   z-index: 60;
   animation: fadeSoft 0.15s ease;
-}
-
-.sidebar-details {
-  width: 100%;
-  border: 1.5px dashed var(--border);
-  border-radius: 12px;
-  padding: 6px 10px;
-  background: var(--bg-elevated);
-}
-
-.sidebar-details summary {
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-muted);
-  list-style: none;
-  user-select: none;
-}
-
-.sidebar-details summary::-webkit-details-marker {
-  display: none;
-}
-
-.sidebar-details[open] summary {
-  color: var(--text);
-  margin-bottom: 8px;
-}
-
-.sidebar-details-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 /* ---------- Cozy Lo-Fi Beat Toy ---------- */

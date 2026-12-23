@@ -1459,13 +1459,22 @@
   function renderVault(container) {
     const st = S.getState();
     const decks = st.gameDecks || [];
+    const filmCount = (st.worldcraft?.filmTracks || []).length;
 
     const tabsBarHTML = `
       <div class="filter-bar">
         <button class="filter-chip ${filters.vaultTab === 'library' ? 'active' : ''}" data-vault-tab="library">📚 My Library (${st.vault.length})</button>
         <button class="filter-chip ${filters.vaultTab === 'guides' ? 'active' : ''}" data-vault-tab="guides">⚔️ Game Build &amp; Guide Deck (${decks.length})</button>
+        <button class="filter-chip ${filters.vaultTab === 'film' ? 'active' : ''}" data-vault-tab="film">🎬 Filmography (${filmCount})</button>
       </div>
     `;
+
+    if (filters.vaultTab === 'film') {
+      container.innerHTML = `${tabsBarHTML}<div id="vault-film-host" class="stack"></div>`;
+      container.querySelectorAll('[data-vault-tab]').forEach((b) => b.addEventListener('click', () => { filters.vaultTab = b.dataset.vaultTab; S.saveNavPref('vaultTab', filters.vaultTab); renderVault(container); }));
+      window.AtelierWorldcraftView?.renderSingleTab?.(container.querySelector('#vault-film-host'), 'film');
+      return;
+    }
 
     if (filters.vaultTab === 'guides') {
       const decksHTML = decks.map((d) => `

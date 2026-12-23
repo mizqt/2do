@@ -1791,103 +1791,6 @@
   }
 
   /* -------------------------------------------------------
-     COMPACT DAILY NEWS HEADLINE STRIP + DISCUSS NEWS BAR
-     ------------------------------------------------------- */
-  function renderDailyNewsStrip(hostEl) {
-    if (!hostEl) return;
-    if (!feedState.loaded && !feedState.loading) loadLiveFeeds(false);
-
-    const tags = getAvailableNewsDesks();
-    const filtered = getFilteredNews(4);
-
-    hostEl.innerHTML = `
-      <div class="news-strip-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="pill pill-wealth">🗞 Daily News · ${S.prettyDate()}</span>
-            ${tags.map((tg) => `<button type="button" class="filter-chip ${feedState.newsFilter === tg ? 'active' : ''}" data-strip-tag="${esc(tg)}" style="padding:3px 10px;font-size:11.5px;">${tg === 'Daily' ? '📰 Daily' : tg === 'For You' ? '★ For You' : esc(tg)}</button>`).join('')}
-          </div>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="btn btn-ghost btn-xs" id="strip-refresh-news" ${feedState.loading ? 'disabled' : ''}>${feedState.loading ? 'Syncing…' : '↻ Refresh'}</button>
-            <button type="button" class="btn btn-xs" id="strip-open-paper">Full Paper →</button>
-          </div>
-        </div>
-        <div class="grid-2" style="gap:10px;">
-          ${filtered.map((n, i) => {
-            const matchScore = T ? T.scoreNewsItem(n) : 0;
-            return `
-              <div class="news-mini-row">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-                    <span class="pill ${newsPillClass(n.tag)}" style="font-size:10.5px;padding:1px 8px;">${esc(n.tag)} · ${esc(n.source)}</span>
-                    ${matchScore >= 1.5 ? '<span class="pill pill-craft" style="font-size:10px;padding:1px 7px;">★ Matches your taste</span>' : ''}
-                  </div>
-                  <div style="display:flex;gap:4px;">
-                    <button type="button" class="btn btn-ghost btn-xs" data-strip-read="${i}" title="Read ad-free right here">📖 Read</button>
-                    <button type="button" class="btn btn-ghost btn-xs" data-strip-discuss="${i}" title="Discuss this story in the Bubble">💬 Discuss</button>
-                  </div>
-                </div>
-                <a class="ext-link" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer" style="font-size:14px;">${esc(n.title)} ↗</a>
-                <p class="item-note" style="font-size:12px;">${esc(n.summary)}</p>
-                <div style="margin-top:auto;padding-top:4px;">
-                  ${T ? T.renderStarsHTML({ key: 'news:' + n.title, kind: 'News', title: n.title, tags: [n.tag, n.source], url: n.url }) : ''}
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-        <!-- Direct Ask & Discuss Today's News Bar -->
-        <form id="form-discuss-news" class="news-discuss-bar">
-          <input class="input" name="q" placeholder="💬 Ask a question or discuss today’s news (e.g., Explain the AI chip news simply, what’s the context?)..." style="flex:1;padding:7px 12px;" required />
-          <button class="btn btn-primary btn-xs" type="submit">Ask &amp; Discuss</button>
-        </form>
-      </div>
-    `;
-
-    if (T) {
-      T.bindStarBars(hostEl);
-      T.bindThumbsBars?.(hostEl);
-    }
-
-    hostEl.querySelectorAll('[data-strip-tag]').forEach((b) => {
-      b.addEventListener('click', () => {
-        feedState.newsFilter = b.dataset.stripTag;
-        renderDailyNewsStrip(hostEl);
-      });
-    });
-    hostEl.querySelectorAll('[data-strip-read]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const story = filtered[Number(b.dataset.stripRead)];
-        if (story && window.AtelierReader) window.AtelierReader.open(story.url, story.title, story.summary);
-      });
-    });
-    hostEl.querySelectorAll('[data-strip-discuss]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const story = filtered[Number(b.dataset.stripDiscuss)];
-        if (story && window.AtelierBubble) {
-          window.AtelierBubble.openWithPrompt(`Let's discuss this news story (${story.source}): "${story.title}". Summary: ${story.summary}. Break down the background, why it matters, and key angles.`);
-        }
-      });
-    });
-    hostEl.querySelector('#form-discuss-news').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const q = new FormData(e.target).get('q').trim();
-      if (!q) return;
-      const headlines = filtered.map((n) => `• ${n.title} (${n.source})`).join('\n');
-      if (window.AtelierBubble) {
-        window.AtelierBubble.openWithPrompt(`Question about today’s news: ${q}\n\nToday’s headlines for context:\n${headlines}`);
-      }
-      e.target.reset();
-    });
-    hostEl.querySelector('#strip-refresh-news').addEventListener('click', () => {
-      loadLiveFeeds(true).then(() => window.AtelierUI.toast('Daily News refreshed!'));
-    });
-    hostEl.querySelector('#strip-open-paper').addEventListener('click', () => {
-      window.AtelierUI.navigate('discover');
-    });
-  }
-
-  /* -------------------------------------------------------
      COMPACT DASHBOARD WIDGET (Command Center)
      ------------------------------------------------------- */
   function renderDashboardBriefWidget(hostEl) {
@@ -3552,7 +3455,6 @@
     renderDiscover,
     renderDashboardBriefWidget,
     renderDashboardPicksWidget,
-    renderDailyNewsStrip,
     loadLiveFeeds,
     fetchRssCached: fetchRssFeed,
     clearRssCache,

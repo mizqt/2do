@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-atelier-v62';
+const CACHE_NAME = 'my-atelier-v63';
 const CORE_ASSETS = [
   './',
   './index.html',

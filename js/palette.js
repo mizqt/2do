@@ -21,7 +21,7 @@
     { icon: '🗺️', title: 'Fantasy Mapmaker & Lore', sub: 'Procedural island canvas + landmark pins',    action: () => { window.AtelierWorldcraftView?.setTab?.('map'); window.AtelierUI.navigate('worldcraft'); } },
     { icon: '🌍', title: 'Geo-Detective Game',      sub: '3-clue mystery world locations',              action: () => { window.AtelierWorldcraftView?.setTab?.('geo'); window.AtelierUI.navigate('worldcraft'); } },
     { icon: '🍜', title: 'Food & Place Field Zine', sub: 'Cafés, street food & neighborhood photos',    action: () => { window.AtelierWorldcraftView?.setTab?.('zine'); window.AtelierUI.navigate('worldcraft'); } },
-    { icon: '🎬', title: 'Filmography Micro-Reviews', sub: 'Directors, actors & Letterboxd-style notes',action: () => { window.AtelierWorldcraftView?.setTab?.('film'); window.AtelierUI.navigate('worldcraft'); } },
+    { icon: '🎬', title: 'Filmography Micro-Reviews', sub: 'Directors, actors & Letterboxd-style notes',action: () => { window.AtelierModuleViews?.openVaultTab?.('film'); window.AtelierUI.navigate('vault'); } },
     { icon: '📖', title: 'World Codex ([[Wiki]])',  sub: 'Interlinked lore pages for TTRPG & writing',  action: () => { window.AtelierWorldcraftView?.setTab?.('codex'); window.AtelierUI.navigate('worldcraft'); } },
     { icon: '🕰️', title: 'World & History Timeline',sub: 'Chart fictional eras & historical moments',   action: () => { window.AtelierWorldcraftView?.setTab?.('timeline'); window.AtelierUI.navigate('worldcraft'); } },
     { icon: '📘', title: 'Compile My Personal Zine',sub: 'Printable PDF/HTML booklet of everything you made', action: () => window.AtelierZine?.openPrintableZine() },

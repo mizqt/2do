@@ -1410,43 +1410,6 @@
   }
 
   /* -------------------------------------------------------
-     MAIN HUB RENDERER
-     ------------------------------------------------------- */
-  function renderWorldcraft(container) {
-    const wc = ensureWC();
-
-    container.innerHTML = `
-      <div class="home-bar">
-        <div class="home-tabs">
-          <button class="home-tab ${ui.tab === 'map' ? 'active' : ''}" data-wc-tab="map">🗺️ Mapmaker</button>
-          <button class="home-tab ${ui.tab === 'codex' ? 'active' : ''}" data-wc-tab="codex">📖 Codex (${(wc.codex || []).length})</button>
-          <button class="home-tab ${ui.tab === 'timeline' ? 'active' : ''}" data-wc-tab="timeline">🕰️ Timeline (${(wc.timeline || []).length})</button>
-          <button class="home-tab ${ui.tab === 'geo' ? 'active' : ''}" data-wc-tab="geo">🌍 Geo-Detective (${wc.geoScore || 0})</button>
-          <button class="home-tab ${ui.tab === 'zine' ? 'active' : ''}" data-wc-tab="zine">🍜 Food Zine (${(wc.foodZine || []).length})</button>
-          <button class="home-tab ${ui.tab === 'film' ? 'active' : ''}" data-wc-tab="film">🎬 Filmography (${(wc.filmTracks || []).length})</button>
-        </div>
-        <button class="btn btn-primary btn-xs" id="wc-compile-zine" title="Export your maps, stories, codex, timeline & zine as a printable booklet">📘 Compile Zine</button>
-      </div>
-      <div id="wc-body"></div>
-    `;
-
-    container.querySelectorAll('[data-wc-tab]').forEach((b) => {
-      b.addEventListener('click', () => { ui.tab = b.dataset.wcTab; renderWorldcraft(container); });
-    });
-    container.querySelector('#wc-compile-zine').addEventListener('click', () => {
-      if (window.AtelierZine) window.AtelierZine.openPrintableZine();
-    });
-
-    const host = container.querySelector('#wc-body');
-    if (ui.tab === 'map') renderMapTab(host, wc);
-    else if (ui.tab === 'codex') renderCodexTab(host, wc);
-    else if (ui.tab === 'timeline') renderTimelineTab(host, wc);
-    else if (ui.tab === 'geo') renderGeoTab(host, wc);
-    else if (ui.tab === 'zine') renderZineTab(host, wc);
-    else if (ui.tab === 'film') renderFilmTab(host, wc);
-  }
-
-  /* -------------------------------------------------------
      TAB 1C: FICTIONAL & HISTORICAL TIMELINE BUILDER
      ------------------------------------------------------- */
   function renderTimelineTab(host, wc) {
@@ -2580,7 +2543,6 @@
   }
 
   window.AtelierWorldcraftView = {
-    renderWorldcraft,
     renderWorldHub,
     renderMiniGamesHub,
     renderSingleTab,
