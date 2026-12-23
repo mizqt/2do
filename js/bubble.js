@@ -1713,9 +1713,16 @@
     }
   }
 
+  function openSettings() {
+    ui.open = true;
+    ui.showSettings = true;
+    renderBubble();
+  }
+
   window.AtelierBubble = {
     init: renderBubble,
-    openWithPrompt
+    openWithPrompt,
+    openSettings
   };
 
   if (document.readyState === 'loading') {

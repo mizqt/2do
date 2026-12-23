@@ -151,6 +151,7 @@
   const tableUI = {
     mode: S.getNavPref('ttrpgMode', 'gm'), // 'gm' | 'manual'
     gmThinking: false,
+    localAiReady: false,
     modifier: 0,
     d20Mode: 'normal',
     lastRoll: null,
@@ -163,13 +164,32 @@
     drawers: { tarot: false, clocks: false, gen: false, combat: false }
   };
 
+  // Detect Chrome's zero-key built-in on-device AI (window.LanguageModel) if available
+  (async function detectLocalGmAI() {
+    try {
+      if (typeof window.LanguageModel?.availability === 'function') {
+        const avail = await window.LanguageModel.availability();
+        if (avail === 'available' || avail === 'readily') tableUI.localAiReady = true;
+      }
+    } catch {}
+  })();
+
   /* -------------------------------------------------------
-     BACK-AND-FORTH INTERACTIVE GM ENGINE
-     Works 100% offline/zero-key AND upgrades automatically
-     if a Gemini API key is saved in Discussion Bubble ⚙️!
+     BACK-AND-FORTH INTERACTIVE GM ENGINE (v2)
+     1. Supports ALL 3 free Cloud AI providers in Bubble ⚙️
+        (Gemini 3.8 Flash · Groq Llama 3.3 · OpenRouter Free)
+     2. Auto-detects zero-key Chrome Built-in On-Device AI
+     3. Rebuilt Context-Aware Built-In GM Engine:
+        - Reads what the player ACTUALLY wrote (dialogue, questions,
+          movement, looking around, inventory/items, creative RP, risky moves)
+        - Responds immediately to dialogue, questions, looking around & travel
+          without forcing unnecessary dice rolls
+        - Tracks live scene state (place, active NPC, focus object, world vibe)
+        - Never leaks medieval Fantasy clichés into Sports/Zombie/Noir/Custom stories
+        - Full English & Bahasa Indonesia support
      ------------------------------------------------------- */
   function isIndonesianMsg(text) {
-    return /\b(aku|saya|buka|tanya|periksa|cek|lari|serang|lawan|sembunyi|ikuti|bicara|ambil|lihat|masuk|keluar|cari|tolong|coba|pakai|pelan|diam|siapa|apa|dimana|kenapa|gimana)\b/i.test(` ${text} `);
+    return /\b(aku|saya|gue|gw|kamu|kau|lo|lu|dia|kita|kami|mereka|buka|tanya|periksa|cek|lari|serang|lawan|sembunyi|ikuti|bicara|ngobrol|ngomong|ambil|lihat|amati|masuk|keluar|cari|tolong|coba|pakai|pake|pelan|diam|siapa|apa|dimana|di mana|kenapa|mengapa|gimana|bagaimana|halo|hai|hei|pergi|jalan|duduk|tunggu|istirahat|minum|makan|pukul|tendang|oper|tembak|bujuk|bohong|suap|kabur|panjat|baca|tulis|kasih|bilang|jawab|kenalan|tas|kunci|pintu|ruangan)\b/i.test(` ${text} `);
   }
 
   const CUSTOM_SETTINGS = [
@@ -199,11 +219,22 @@
       nc.character.name = cleanHero;
       nc.character.role = cleanRole;
       nc.character.hook = `Starring in ${cleanGenreTitle}`;
+      const settingKey = inferSettingKey({ title: cleanGenreTitle, genre: baseGenre, journal: [{ text: cleanOpening }] });
+      const starterPacks = {
+        sports: ['Team Jersey & Boots', 'Water Bottle'],
+        zombie: ['Handheld Flashlight', 'Bandage Roll'],
+        nusantara: ['Weathered Brass Kris', 'Oil Lantern'],
+        scifi: ['Encrypted Comm-Link', 'Multi-Tool'],
+        mystery: ['Notebook & Pencil', 'Pocket Flashlight'],
+        fantasy: ['Traveler’s Lantern', 'Notebook & Pencil'],
+        custom: ['Notebook & Pencil', 'Pocket Flashlight']
+      };
+      nc.character.inventory = (starterPacks[settingKey] || starterPacks.custom).slice();
       nc.gmChat = [{
         id: S.uid('gm'),
         role: 'gm',
-        text: `${cleanOpening}\n\n**${cleanHero}** (${cleanRole}), the spotlight is on you. What do you do?`,
-        choices: ['Investigate the immediate clue closely', 'Talk to the nearest person or ally', 'Take a bold, risky first move']
+        text: `${cleanOpening}\n\n**${cleanHero}** (${cleanRole}), the spotlight is on you. Say or do anything!`,
+        choices: ['Look around carefully', 'Talk to whoever is nearby', 'Make a bold first move']
       }];
       nc.journal = [{ id: S.uid('jrn'), kind: 'scene', time: 'Scene 1', text: cleanOpening }];
       r.campaigns.unshift(nc);
@@ -331,40 +362,321 @@
     }];
   }
 
-  function detectActionMove(actionText) {
-    const low = ` ${String(actionText || '').toLowerCase()} `;
-    if (/\b(rest|heal|breathe|drink|sleep|camp|patch|tend|istirahat|tidur|minum|obati)\b/.test(low)) {
-      return { stat: 'Rest', dc: 0, kind: 'rest' };
+  /* --- Setting-Aware Palettes so custom/sports/zombie/noir stories stay in-world --- */
+  const SETTING_PALETTES = {
+    sports: {
+      defaultPlace: 'the pitch under stadium floodlights',
+      defaultNpc: 'Coach',
+      npcs: ['your team captain', 'the opposing defender', 'the assistant coach', 'the veteran goalkeeper', 'a breathless teammate'],
+      senses: [
+        'rain streaks through the floodlights while the scoreboard ticks down',
+        'the opposing fullback drifts half a step out of position on the wing',
+        'your teammates wave urgently from the far pocket of open space',
+        'the crowd roar swells from the stands as the touchline referee checks the watch'
+      ],
+      twists: [
+        'the rival captain reads the play and slides in to cut off the passing lane',
+        'a slick wet patch on the turf makes the ball skid faster than expected',
+        'the opposing manager barks a tactical switch—two defenders press you immediately'
+      ],
+      details: [
+        'an open lane down the flank',
+        'a split-second mismatch at the edge of the box',
+        'a tired defender leaving space behind them'
+      ]
+    },
+    zombie: {
+      defaultPlace: 'the flickering dim corridor',
+      defaultNpc: 'the voice on the radio',
+      npcs: ['a wary survivor with a crowbar', 'the raspy voice on the walkie-talkie', 'a medic clutching a torn backpack', 'an exhausted security guard'],
+      senses: [
+        'fluorescent lights buzz overhead before flickering low across overturned displays',
+        'faint scraping footsteps echo from one floor down—slow, uneven, getting closer',
+        'a half-open service door leads toward the stairwell with a supply crate jammed against it',
+        'static crackles softly from a handheld radio clipped nearby'
+      ],
+      twists: [
+        'a metal shutter slams shut down the hall, drawing heavy groans from the shadows',
+        'the backup generator coughs and the corridor plunges into emergency red light',
+        'someone else’s flashlight beam sweeps across the far glass railing'
+      ],
+      details: [
+        'a dusty first-aid locker with its latch bent',
+        'chalk arrows scratched onto the concrete wall by earlier survivors',
+        'a barred fire exit with a blinking green battery light'
+      ]
+    },
+    nusantara: {
+      defaultPlace: 'the mist-wrapped stone courtyard',
+      defaultNpc: 'the temple elder',
+      npcs: ['an elderly juru kunci with calm eyes', 'a hooded keris-smith from the village', 'a traveling gamelan musician', 'a sharp-eyed night watchman'],
+      senses: [
+        'cool monsoon mist curls around moss-covered reliefs smelling faintly of clove incense and wet stone',
+        'distant bronze gamelan notes hang in the damp air though the pavilion looks empty',
+        'tiny oil lamps flicker along the narrow steps leading deeper into the inner sanctum',
+        'a faint warmth pulses from an old carved talisman tucked nearby'
+      ],
+      twists: [
+        'the oil lamps snuff out all at once, leaving only pale moonlight through the banyan branches',
+        'a shadowy silhouette steps out from behind the split stone gate (candi bentar)',
+        'ancient Javanese script glows briefly along the damp stone archway'
+      ],
+      details: [
+        'fresh jasmine petals scattered along a hidden stone staircase',
+        'a weathered copper inscription half-buried in moss',
+        'a narrow side path disappearing into the misty banyan grove'
+      ]
+    },
+    scifi: {
+      defaultPlace: 'the neon-lit concourse',
+      defaultNpc: 'the courier',
+      npcs: ['a twitchy data broker', 'a patched-up repair drone', 'a corporate spotter in a sleek coat', 'the noodle-bar hacker'],
+      senses: [
+        'holo-signs paint magenta reflections across wet chrome walkways',
+        'a security scanner sweeps lazily over the upper catwalk every six seconds',
+        'encrypted telemetry blinks across a cracked terminal screen near the wall',
+        'the low thrum of maglev engines vibrates through the deck plating'
+      ],
+      twists: [
+        'your comm-link spikes with an incoming trace signal from upper security',
+        'the blast doors hiss halfway closed, leaving just enough room to slide through',
+        'an unmarked patrol drone pivots its optical lens straight toward your corner'
+      ],
+      details: [
+        'an unlocked maintenance hatch humming with fiber-optic cables',
+        'a discarded keycard glowing faint amber under a bench',
+        'a flickering holographic route map pinned to the bulkhead'
+      ]
+    },
+    mystery: {
+      defaultPlace: 'the rain-streaked room',
+      defaultNpc: 'the witness',
+      npcs: ['a nervous eyewitness', 'the quiet shopkeeper', 'an off-duty inspector', 'a visitor who lingered too long'],
+      senses: [
+        'rain beads on the glass while warm lamplight illuminates faint scuff marks on the floor',
+        'a half-folded note and a smudged fingerprint catch the light near the counter',
+        'someone outside pauses under an umbrella, glancing through the window before walking on',
+        'a wall clock ticks steadily—fifteen minutes behind the real time'
+      ],
+      twists: [
+        'a small detail in the room directly contradicts what was said moments ago',
+        'the front bell chimes softly as an unexpected visitor steps inside out of the rain',
+        'you realize a key piece of evidence was moved only minutes before you arrived'
+      ],
+      details: [
+        'a hurried phone number scribbled on the back of a receipt',
+        'muddy boot prints ending abruptly beside a side door',
+        'a locked drawer with fresh scratch marks around the keyhole'
+      ]
+    },
+    fantasy: {
+      defaultPlace: 'the lantern-lit room',
+      defaultNpc: 'the hooded stranger',
+      npcs: ['the watchful innkeeper', 'a hooded harbor scout', 'a sharp-tongued merchant', 'an old cartographer'],
+      senses: [
+        'warm hearth-smoke drifts across scarred timber beams while rain drums outside',
+        'a hooded figure by the far wall tracks every movement in the room over the rim of a mug',
+        'a bolted side doorway smells faintly of sea salt and wet cobblestones',
+        'a wax-sealed parchment peeks from beneath a folded cloak'
+      ],
+      twists: [
+        'heavy boots thud up the front steps and the room goes suddenly quiet',
+        'a lantern gutters out, plunging the far corner into deep shadow',
+        'someone slips a hasty whispered warning into your ear as they pass'
+      ],
+      details: [
+        'a weathered map edge peeking out from behind a loose beam',
+        'a carved brass symbol matching the seal on the table',
+        'a narrow back staircase leading up to the rafters'
+      ]
+    },
+    custom: {
+      defaultPlace: 'the scene right in front of you',
+      defaultNpc: 'the nearby figure',
+      npcs: ['someone watching closely nearby', 'a quiet bystander who knows more than they let on', 'an unexpected newcomer'],
+      senses: [
+        'the atmosphere shifts as quiet details stand out around you',
+        'someone nearby pauses and glances your way, waiting to see your next move',
+        'a clear side path and a half-hidden clue both compete for your attention',
+        'tension hums just beneath the surface of the moment'
+      ],
+      twists: [
+        'an unexpected interruption forces everyone in the scene to react fast',
+        'a hidden motive surfaces right when you least expect it',
+        'something shifts nearby—opening one opportunity while closing another'
+      ],
+      details: [
+        'an overlooked clue tucked just out of plain sight',
+        'a quiet exit route leading to the next part of the area',
+        'a subtle reaction from the person closest to you'
+      ]
     }
-    if (/\b(attack|fight|strike|hit|slash|shoot|kick|punch|break|smash|force|push|charge|block|draw|sword|dagger|serang|lawan|pukul|dobrak|tebas|hantam)\b/.test(low)) {
-      return { stat: 'Might', dc: 14, kind: 'combat' };
-    }
-    if (/\b(sneak|hide|slip|climb|jump|dodge|run|chase|escape|follow|shadow|steal|pickpocket|leap|endap|sembunyi|kabur|lari|ikuti|panjat|curi)\b/.test(low)) {
-      return { stat: 'Agility', dc: 13, kind: 'stealth' };
-    }
-    if (/\b(ask|talk|speak|question|persuade|convince|bluff|lie|bribe|charm|negotiate|flirt|barter|greet|calm|tanya|bicara|ngobrol|bujuk|bohong|suap|rayu)\b/.test(low)) {
-      return { stat: 'Charm', dc: 13, kind: 'social' };
-    }
-    if (/\b(read|open|inspect|examine|search|check|study|decode|investigate|look|scan|unfold|map|clue|track|analyze|baca|buka|periksa|cek|selidiki|lihat|cari|amati)\b/.test(low)) {
-      return { stat: 'Mind', dc: 12, kind: 'investigate' };
-    }
-    return { stat: 'Luck', dc: 13, kind: 'wild' };
+  };
+
+  function inferSettingKey(camp) {
+    const blob = `${camp.title || ''} ${camp.genre || ''} ${camp.journal?.[0]?.text || ''} ${camp.gmChat?.[0]?.text || ''}`.toLowerCase();
+    if (/\b(soccer|football|basketball|semifinal|stadium|match|coach|striker|pitch|court|cup|mma|ufc|f1|boxing|volleyball|goal|squad|team)\b/.test(blob)) return 'sports';
+    if (/\b(zombie|infected|apocalypse|mall generator|undead|survival|outbreak|barricade)\b/.test(blob)) return 'zombie';
+    if (/\b(nusantara|gamelan|kris|keris|kraton|java|jawa|jakarta|bali|temple|candi|wayang|dukun|borobudur)\b/.test(blob)) return 'nusantara';
+    if (/\b(space|starship|freighter|warp|asteroid|neon|cyber|drone|orbital|android|sci-fi|hacker|laser|planet)\b/.test(blob)) return 'scifi';
+    if (/\b(detective|noir|mystery|clue|key|murder|case|inspector|bookshop|office|crime|suspect|alibi)\b/.test(blob)) return 'mystery';
+    if (/\b(fantasy|tavern|sword|mage|magic|dragon|kingdom|wizard|watchtower|dungeon|goblin|elf|knight|lantern & salt)\b/.test(blob)) return 'fantasy';
+    if (camp.genre === 'Sci-Fi / Neon') return 'scifi';
+    if (camp.genre === 'Cozy Mystery') return 'mystery';
+    return 'custom';
   }
 
-  function buildOfflineGmCall(camp, actionText, move) {
-    const isId = isIndonesianMsg(actionText);
+  function ensureSceneState(camp) {
+    const settingKey = inferSettingKey(camp);
+    const pal = SETTING_PALETTES[settingKey] || SETTING_PALETTES.custom;
+    if (!camp.sceneState) {
+      const opening = String(camp.gmChat?.[0]?.text || camp.journal?.[0]?.text || '');
+      let firstPlace = pal.defaultPlace;
+      const locM = opening.match(/\b(?:in|at|inside|outside|of|on)\s+((?:the|an?|our|your)\s+[a-z0-9'\-&\s]{3,32}?)(?=[.,!?\n—]|$)/i);
+      if (locM && locM[1]) firstPlace = locM[1].trim();
+      let firstNpc = camp.codex?.npcs?.[0]?.name || pal.defaultNpc;
+      const npcM = opening.match(/\b(?:Ms\.|Mr\.|Dr\.|Captain|Inspector|Coach|Brother)\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?/);
+      if (npcM) firstNpc = npcM[0];
+      else if (/stranger|courier|sailor|keeper|voice|guard|bartender|waiter/i.test(opening)) {
+        const roleM = opening.match(/\b(?:a|the)\s+(?:hooded\s+|nervous\s+|weary\s+)?(stranger|courier|sailor|tavern keeper|shopkeeper|guard|radio voice|bartender|coach)\b/i);
+        if (roleM) firstNpc = 'the ' + roleM[1].toLowerCase();
+      }
+      camp.sceneState = {
+        settingKey,
+        place: firstPlace,
+        npc: firstNpc,
+        focusObj: '',
+        facts: [],
+        turn: 0
+      };
+    }
+    camp.sceneState.settingKey = settingKey;
+    return camp.sceneState;
+  }
+
+  function extractEntityAfter(text, regex) {
+    const m = text.match(regex);
+    if (!m || !m[1]) return '';
+    return m[1].replace(/[?.!,;:"']+$/g, '').trim().slice(0, 48);
+  }
+
+  function cleanActionEcho(str) {
+    return String(str || '')
+      .trim()
+      .replace(/^(?:i\s+(?:try\s+to\s+|want\s+to\s+|will\s+)?|aku\s+(?:coba\s+|mau\s+)?|saya\s+(?:coba\s+|mau\s+)?|gue\s+|gw\s+)/i, '')
+      .replace(/[.!?]+$/, '')
+      .trim() || String(str || '').trim();
+  }
+
+  function analyzePlayerTurn(actionText, camp) {
+    const raw = String(actionText || '').trim();
+    const low = ` ${raw.toLowerCase()} `;
+    const isId = isIndonesianMsg(raw);
+    const ss = ensureSceneState(camp);
+
+    // Extract quoted dialogue if the player spoke directly
+    const qMatch = raw.match(/["“']([^"”']{2,140})["”']/);
+    const spoken = qMatch ? qMatch[1].trim() : '';
+
+    // Check if the player explicitly names a Codex NPC or proper-noun person
+    const codexNpcHit = (camp.codex?.npcs || []).find((n) => raw.toLowerCase().includes(n.name.toLowerCase()));
+    const personAfterVerb = extractEntityAfter(raw, /\b(?:talk to|speak to|ask|tell|greet|approach|confront|question|follow|attack|hit|fight|tackle|strike|punch|kick|shoot|push|block|call|whisper to|tanya(?:kan)?\s+(?:ke|pada|sama)?|bicara\s+(?:dengan|ke|sama)|ngobrol\s+(?:dengan|sama)|temui|sapa|dekati|lawan|serang|pukul|tendang|tembak|ikuti)\s+([a-zA-Z0-9'\- ]{2,42}?)(?=\s+(?:about|where|why|what|who|how|if|to|for|with|tentang|kenapa|dimana|siapa|apa|untuk|soal)|[.,!?\n]|$)/i);
+    const placeAfterVerb = extractEntityAfter(raw, /\b(?:go to|head to|walk to|walk into|enter|move to|leave for|step into|run to|climb onto|climb to|return to|visit|pergi ke|menuju(?: ke)?|masuk(?: ke)?|jalan ke|lari ke|naik ke|kembali ke|ke arah)\s+([a-zA-Z0-9'\- ]{2,38}?)(?=\s+(?:and|to|with|for|dan|untuk|sambil)|[.,!?\n]|$)/i);
+    const itemAfterVerb = extractEntityAfter(raw, /\b(?:use|pull out|equip|grab|take|pick up|hold|open|inspect|examine|read|check|show|pakai|pake|ambil|buka|periksa|cek|baca|tunjukkan)\s+([a-zA-Z0-9'\- ]{2,38}?)(?=\s+(?:on|to|with|at|and|ke|pada|untuk|dan)|[.,!?\n]|$)/i);
+
+    const invHit = (camp.character.inventory || []).find((it) => raw.toLowerCase().includes(it.toLowerCase().split(' ')[0]) && it.length >= 3);
+
+    // Update live scene focus cleanly
+    if (codexNpcHit) ss.npc = codexNpcHit.name;
+    else if (personAfterVerb && !/^(around|up|down|out|in|back|away|here|there|sekitar|sini|sana|atas|bawah|dalam|luar)$/i.test(personAfterVerb)) {
+      if (/\b(talk|speak|ask|tell|greet|approach|confront|question|whisper|tanya|bicara|ngobrol|temui|sapa|dekati)\b/i.test(low)) {
+        ss.npc = personAfterVerb;
+      }
+    }
+    if (placeAfterVerb) ss.place = placeAfterVerb;
+    if (invHit) ss.focusObj = invHit;
+    else if (itemAfterVerb) ss.focusObj = itemAfterVerb;
+
+    // 1. Rest / Recover
+    if (/\b(rest|heal|breathe|catch my breath|sleep|camp|patch up|bandage|eat|drink|sit and relax|istirahat|tidur|obati|tarik napas|minum|makan)\b/.test(low)) {
+      return { intent: 'rest', stat: 'Rest', dc: 0, isId, raw, spoken, target: itemAfterVerb || ss.place };
+    }
+    // 2. Greeting / Intro / Who are you?
+    if (/\b(hello|hi|hey|greetings|who are you|what'?s your name|introduce myself|nice to meet|halo|hai|hei|siapa kamu|siapa namamu|kenalan|perkenalkan)\b/.test(low)) {
+      return { intent: 'greeting', stat: 'Charm', dc: 0, isId, raw, spoken: spoken || raw, target: ss.npc };
+    }
+    // 3. Look around / Describe scene / What do I see?
+    if (/\b(look around|what do i see|what'?s around|what is here|check surroundings|survey the room|describe|scan the area|lihat sekitar|ada apa di sini|amati sekitar|cek sekitar|situasi sekitar)\b/.test(low)) {
+      return { intent: 'look', stat: 'Mind', dc: 0, isId, raw, spoken, target: ss.place };
+    }
+    // 4. Inventory check / Grab / Use item
+    if (/\b(check (?:my )?(?:bag|pack|inventory|pockets?)|what do i have|cek tas|isi tas|barangku)\b/.test(low)) {
+      return { intent: 'check_pack', stat: 'Mind', dc: 0, isId, raw, spoken, target: '' };
+    }
+    if (/\b(grab|pick up|take|pocket|loot|ambil|pungut|kantongi)\b/.test(low) && itemAfterVerb && !/\b(steal|pickpocket|curi|copet)\b/.test(low)) {
+      return { intent: 'take_item', stat: 'Agility', dc: 0, isId, raw, spoken, target: itemAfterVerb };
+    }
+    // 5. Direct question / dialogue (asks someone something, or ends with ? without being a combat/stealth move)
+    const isDialogueVerb = /\b(ask|talk|speak|tell|say|whisper|reply|answer|chat|question|tanya|bicara|ngobrol|ngomong|bilang|jawab|bisik)\b/.test(low);
+    const isQuestionForm = /\?$/.test(raw) || /\b(who|where|why|what|how|when|siapa|dimana|di mana|kenapa|mengapa|apa|bagaimana|gimana|kapan)\b/.test(low);
+    const isRiskySocial = /\b(persuade|convince|bluff|lie|bribe|intimidate|threaten|deceive|seduce|negotiate|bujuk|bohong|tipu|suap|ancam|nego)\b/.test(low);
+    if ((isDialogueVerb || spoken || isQuestionForm) && !isRiskySocial && !/\b(attack|fight|sneak|hide|steal|serang|lawan|sembunyi|curi)\b/.test(low)) {
+      return { intent: 'dialogue', stat: 'Charm', dc: 0, isId, raw, spoken: spoken || raw, target: ss.npc, about: itemAfterVerb || placeAfterVerb || ss.focusObj };
+    }
+    // 6. Move / Travel to a destination (non-fleeing)
+    if (placeAfterVerb && !/\b(sneak|escape|flee|chase|attack|sembunyi|kabur|kejar|serang)\b/.test(low)) {
+      return { intent: 'move', stat: 'Agility', dc: 0, isId, raw, spoken, target: placeAfterVerb };
+    }
+    // 7. Combat / Physical / Sports play
+    if (/\b(attack|fight|strike|hit|slash|shoot|kick|punch|tackle|dribble|pass|sprint|break|smash|force|charge|block|draw|sword|dagger|gun|serang|lawan|pukul|dobrak|tebas|hantam|tendang|oper|tembak)\b/.test(low)) {
+      return { intent: 'combat', stat: 'Might', dc: 14, isId, raw, spoken, target: personAfterVerb || itemAfterVerb || ss.npc };
+    }
+    // 8. Stealth / Agility / Escape / Climb / Steal
+    if (/\b(sneak|hide|slip|climb|jump|dodge|run|chase|escape|flee|follow|shadow|steal|pickpocket|leap|endap|sembunyi|kabur|lari|ikuti|kejar|panjat|lompat|curi)\b/.test(low)) {
+      return { intent: 'stealth', stat: 'Agility', dc: 13, isId, raw, spoken, target: placeAfterVerb || personAfterVerb || itemAfterVerb || ss.place };
+    }
+    // 9. Risky Social (Persuade / Bluff / Bribe / Threaten)
+    if (isRiskySocial) {
+      return { intent: 'social_roll', stat: 'Charm', dc: 13, isId, raw, spoken: spoken || raw, target: ss.npc };
+    }
+    // 10. Tricky Inspection / Lockpick / Hack / Decode / Use item on obstacle
+    if (/\b(lockpick|hack|disarm|decode|decipher|crack|unlock|search|investigate|examine|inspect|unfold|open|study|analyze|read|buka|periksa|cek|selidiki|bongkar|retas|baca|cari)\b/.test(low)) {
+      return { intent: 'investigate', stat: 'Mind', dc: 12, isId, raw, spoken, target: itemAfterVerb || invHit || ss.focusObj || ss.place, hasGear: !!invHit };
+    }
+    // 11. Freeform Creative Roleplay / Statement ("I wait quietly", "I light a lantern", "I nod and smile") -> Direct Yes-And!
+    return { intent: 'freeform_rp', stat: 'Luck', dc: 0, isId, raw, spoken, target: itemAfterVerb || personAfterVerb || placeAfterVerb || ss.place };
+  }
+
+  function pickRotating(arr, turn) {
+    if (!arr || !arr.length) return '';
+    return arr[Math.abs(turn) % arr.length];
+  }
+
+  function buildOfflineGmCall(camp, actionText, parsed) {
+    const ss = ensureSceneState(camp);
+    const pal = SETTING_PALETTES[ss.settingKey] || SETTING_PALETTES.custom;
     const ch = camp.character;
-    const mod = Number(ch.stats?.[move.stat] || 0);
-    if (move.kind === 'rest') {
+    const isId = parsed.isId;
+    ss.turn = (ss.turn || 0) + 1;
+    ss.facts.push(parsed.raw.slice(0, 90));
+    if (ss.facts.length > 8) ss.facts.shift();
+
+    const npcLabel = ss.npc || pal.defaultNpc;
+    const placeLabel = ss.place || pal.defaultPlace;
+    const sense = pickRotating(pal.senses, ss.turn);
+    const detail = pickRotating(pal.details, ss.turn + 1);
+    const twist = pickRotating(pal.twists, ss.turn);
+    const altNpc = pickRotating(pal.npcs, ss.turn + 2);
+
+    // 1. REST
+    if (parsed.intent === 'rest') {
       const hpGain = Math.min(2, (ch.maxHp || 12) - (ch.hp || 0));
       const resGain = Math.min(1, (ch.maxResolve || 6) - (ch.resolve || 0));
       ch.hp = Math.min(ch.maxHp || 12, (ch.hp || 0) + 2);
       ch.resolve = Math.min(ch.maxResolve || 6, (ch.resolve || 0) + 1);
-      const tbl = TABLES[camp.genre] || TABLES.Fantasy;
-      const rumor = pick(tbl.twists);
       const text = isId
-        ? `Kamu mengambil napas sejenak di tengah suasana yang tenang (+${hpGain} HP, +${resGain} Resolve). Namun tak lama kemudian, terdengar bisikan baru: *${rumor}*\n\nApa langkahmu selanjutnya?`
-        : `You catch your breath and steady your nerves (+${hpGain} HP, +${resGain} Resolve). As quiet settles, a new detail catches your ear: *${rumor}*\n\nWhat do you do next?`;
+        ? `**${ch.name}** mengambil waktu sejenak di **${placeLabel}** (+${hpGain} HP, +${resGain} Resolve). Di sekitarmu, ${sense}.\n\nSaat suasana sedikit mereda, kamu menangkap detail baru: **${detail}**. Apa langkahmu selanjutnya?`
+        : `**${ch.name}** pauses for a moment at **${placeLabel}** to steady up (+${hpGain} HP, +${resGain} Resolve). Around you, ${sense}.\n\nIn the quiet beat, something stands out: **${detail}**. What do you do next?`;
       return {
         direct: true,
         msg: {
@@ -373,60 +685,237 @@
           text,
           badge: `+${hpGain} HP · +${resGain} Resolve`,
           choices: isId
-            ? ['Selidiki rumor itu lebih dalam', 'Cari sekutu atau informan terdekat', 'Bergerak menuju lokasi utama']
-            : ['Investigate that rumor right away', 'Seek out a local ally or informant', 'Head out toward the main lead']
+            ? [`Periksa ${detail}`, `Bicara dengan ${npcLabel}`, `Lihat sekitar lebih teliti`]
+            : [`Check out ${detail}`, `Talk to ${npcLabel}`, `Scan ${placeLabel} carefully`]
         }
       };
     }
 
+    // 2. GREETING / INTRO
+    if (parsed.intent === 'greeting') {
+      const text = isId
+        ? `**${npcLabel}** menoleh ke arah **${ch.name}** dan menatapmu sejenak.\n\n*“Nama saya nggak penting sekarang—yang jelas kita punya masalah yang sama di ${placeLabel},”* ujarnya pelan. *“Kalau kamu memang ${ch.role}, ada satu hal yang harus kamu lihat: ${detail}.”*\n\nBagaimana kamu menanggapinya?`
+        : `**${npcLabel}** turns toward **${ch.name}**, sizing you up for a heartbeat before speaking.\n\n*“Good—I was hoping someone like a ${ch.role} would show up at ${placeLabel},”* they say, lowering their voice. *“Before we trade full names, you need to see ${detail}.”*\n\nWhat do you say back?`;
+      return {
+        direct: true,
+        msg: {
+          id: S.uid('gm'),
+          role: 'gm',
+          text,
+          badge: `💬 ${npcLabel}`,
+          choices: isId
+            ? [`Tanya: “Apa maksudmu soal ${detail}?”`, `Tanya siapa sebenarnya ${npcLabel}`, `Ikuti petunjuk menuju ${detail}`]
+            : [`Ask: “What do you know about ${detail}?”`, `Press ${npcLabel} on who they really work for`, `Inspect ${detail} right away`]
+        }
+      };
+    }
+
+    // 3. DIRECT DIALOGUE / QUESTION
+    if (parsed.intent === 'dialogue') {
+      const qLow = parsed.raw.toLowerCase();
+      let spokenReply = '';
+      if (/\b(where|dimana|di mana|arah|lokasi|kemana)\b/.test(qLow)) {
+        spokenReply = isId
+          ? `*“Kalau yang kamu cari ada di sekitar sini, coba cek dekat **${detail}**—tadi aku lihat pergerakan ke arah sana, tapi hati-hati karena ${twist}.”*`
+          : `*“If you’re looking for where it went, check near **${detail}**—I saw movement that way minutes ago. Stay sharp though, because ${twist}.”*`;
+      } else if (/\b(why|kenapa|mengapa|alasan|motif)\b/.test(qLow)) {
+        spokenReply = isId
+          ? `*“Karena semua ini bukan kebetulan, ${ch.name}. Ada yang sengaja menyembunyikan sesuatu di **${placeLabel}**, dan waktumu hampir habis.”*`
+          : `*“Because none of this is an accident, ${ch.name}. Somebody wanted this buried at **${placeLabel}**, and they didn’t expect you to dig.”*`;
+      } else if (/\b(who|siapa)\b/.test(qLow)) {
+        ss.npc = altNpc;
+        spokenReply = isId
+          ? `*“Orang yang paling tahu soal ini adalah **${altNpc}**. Terakhir kali aku lihat, mereka berurusan dengan **${detail}**.”*`
+          : `*“The one holding the real answers is **${altNpc}**. Last I saw, they were right near **${detail}**.”*`;
+      } else if (/\b(help|bantu|tolong|kerja sama|join|team up)\b/.test(qLow)) {
+        spokenReply = isId
+          ? `*“Boleh, aku bantu—asal kamu yang ambil langkah pertama soal **${detail}**. Aku bakal jaga belakangmu.”*`
+          : `*“Deal—I’ve got your back if you take point on **${detail}**. Just tell me your plan.”*`;
+      } else {
+        const topicEcho = parsed.about ? ` soal **${parsed.about}**` : '';
+        const topicEchoEn = parsed.about ? ` about **${parsed.about}**` : '';
+        spokenReply = isId
+          ? `*“Jujur saja${topicEcho}, nggak semua orang di **${placeLabel}** bakal berani bilang terus terang. Yang pasti, **${detail}** adalah kunci berikutnya—dan ${twist}.”*`
+          : `*“Honestly${topicEchoEn}, most people at **${placeLabel}** would keep quiet. All I know is **${detail}** is your next real lead—and ${twist}.”*`;
+      }
+      const text = isId
+        ? `Kamu menanyakan hal itu kepada **${npcLabel}**. Mereka melirik sekitar dulu sebelum menjawab:\n\n${spokenReply}\n\nApa tanggapan atau aksi **${ch.name}** selanjutnya?`
+        : `You put that directly to **${npcLabel}**. They glance over their shoulder before answering:\n\n${spokenReply}\n\nHow does **${ch.name}** respond?`;
+      return {
+        direct: true,
+        msg: {
+          id: S.uid('gm'),
+          role: 'gm',
+          text,
+          badge: `💬 Dialogue`,
+          choices: isId
+            ? [`Desak ${npcLabel} lebih lanjut (Charm)`, `Periksa ${detail}`, `Amati reaksi orang-orang di sekitar`]
+            : [`Push ${npcLabel} for the hidden truth (Charm)`, `Go check ${detail}`, `Watch how they react and look around`]
+        }
+      };
+    }
+
+    // 4. LOOK AROUND / SCENE SCAN
+    if (parsed.intent === 'look') {
+      const s2 = pickRotating(pal.senses, ss.turn + 1);
+      const codexHint = camp.codex?.locations?.[0]?.name
+        ? (isId ? ` Di kejauhan teringat jalur menuju **${camp.codex.locations[0].name}**.` : ` In the distance lies the route toward **${camp.codex.locations[0].name}**.`)
+        : '';
+      const text = isId
+        ? `**${ch.name}** mengamati **${placeLabel}** dengan tenang:\n• ${sense}\n• ${s2}\n• Satu hal mencuri perhatianmu: **${detail}**, sementara **${npcLabel}** masih berada di dekat sini.${codexHint}\n\nMana yang ingin kamu dekati?`
+        : `**${ch.name}** takes stock of **${placeLabel}**:\n• ${sense}\n• ${s2}\n• Standing out clearly: **${detail}**, while **${npcLabel}** remains within earshot.${codexHint}\n\nWhat catches your move?`;
+      return {
+        direct: true,
+        msg: {
+          id: S.uid('gm'),
+          role: 'gm',
+          text,
+          badge: `👁 Scene Scan`,
+          choices: isId
+            ? [`Periksa ${detail}`, `Hampiri dan tanya ${npcLabel}`, `Menyelinap mencari celah lain`]
+            : [`Inspect ${detail}`, `Walk over and talk to ${npcLabel}`, `Slip closer quietly to watch`]
+        }
+      };
+    }
+
+    // 5. CHECK PACK / INVENTORY
+    if (parsed.intent === 'check_pack') {
+      const invList = (ch.inventory || []).length ? ch.inventory.join(', ') : (isId ? 'kosong' : 'empty');
+      const text = isId
+        ? `Kamu memeriksa perlengkapanmu di **${placeLabel}**: **${invList}** (${ch.gold || 0} Coin). Di sekitarmu juga terlihat **${detail}**.\n\nBarang mana yang mau kamu gunakan, atau apa langkahmu?`
+        : `You check your gear at **${placeLabel}**: **${invList}** (${ch.gold || 0} Coin). Nearby you also spot **${detail}**.\n\nWant to put one of your items to use, or make your next move?`;
+      return {
+        direct: true,
+        msg: {
+          id: S.uid('gm'),
+          role: 'gm',
+          text,
+          badge: `🎒 ${(ch.inventory || []).length} items`,
+          choices: (ch.inventory || []).slice(0, 2).map((it) => isId ? `Gunakan ${it}` : `Use ${it}`).concat([isId ? `Periksa ${detail}` : `Check ${detail}`])
+        }
+      };
+    }
+
+    // 6. TAKE / GRAB AN ITEM
+    if (parsed.intent === 'take_item') {
+      const itemName = parsed.target.replace(/^(the|a|an|si|itu)\s+/i, '').trim();
+      const capItem = itemName.charAt(0).toUpperCase() + itemName.slice(1);
+      if (capItem && !(ch.inventory || []).some((x) => x.toLowerCase() === capItem.toLowerCase())) {
+        ch.inventory.push(capItem);
+      }
+      ss.focusObj = capItem;
+      const text = isId
+        ? `Kamu segera meraih **${capItem}** dan menyimpannya ke dalam tasmu. Tepat saat itu, ${sense}—dan **${npcLabel}** melirik gerak-gerikmu.\n\nApa rencanamu dengan **${capItem}**?`
+        : `You scoop up **${capItem}** and tuck it into your pack. Just as you do, ${sense}—and **${npcLabel}** catches sight of what you took.\n\nWhat do you do with **${capItem}**?`;
+      return {
+        direct: true,
+        msg: {
+          id: S.uid('gm'),
+          role: 'gm',
+          text,
+          badge: `🎒 Added ${capItem}`,
+          choices: isId
+            ? [`Periksa ${capItem} lebih dekat`, `Tunjukkan ${capItem} ke ${npcLabel}`, `Cepat pindah dari ${placeLabel}`]
+            : [`Inspect ${capItem} closely`, `Show ${capItem} to ${npcLabel}`, `Move out of ${placeLabel} quickly`]
+        }
+      };
+    }
+
+    // 7. MOVE / TRAVEL TO NEW DESTINATION
+    if (parsed.intent === 'move') {
+      const dest = parsed.target;
+      ss.place = dest;
+      ss.npc = altNpc;
+      const text = isId
+        ? `**${ch.name}** bergerak menuju **${dest}**. Sesampainya di sana, ${sense}.\n\nKamu langsung melihat **${altNpc}** di dekat **${detail}**. Apa yang kamu lakukan di **${dest}**?`
+        : `**${ch.name}** heads straight to **${dest}**. As you arrive, ${sense}.\n\nRight ahead, you spot **${altNpc}** near **${detail}**. What do you do here?`;
+      return {
+        direct: true,
+        msg: {
+          id: S.uid('gm'),
+          role: 'gm',
+          text,
+          badge: `📍 ${dest}`,
+          choices: isId
+            ? [`Sapa dan bicara dengan ${altNpc}`, `Amati ${detail} diam-diam`, `Cari petunjuk tersembunyi di ${dest}`]
+            : [`Talk to ${altNpc}`, `Watch ${detail} quietly from cover`, `Search ${dest} for hidden leads`]
+        }
+      };
+    }
+
+    // 8. FREEFORM CREATIVE ROLEPLAY (Direct Yes-And response!)
+    if (parsed.intent === 'freeform_rp') {
+      const text = isId
+        ? `**${ch.name}** melakukannya—*${parsed.raw}*. Suasana di **${placeLabel}** langsung bereaksi: ${sense}.\n\nTak lama kemudian, **${npcLabel}** merespons gerak-gerikmu sambil perhatianmu tertuju pada **${detail}**. Namun hati-hati: ${twist}.\n\nBagaimana kamu melanjutkan momen ini?`
+        : `**${ch.name}** follows through—*${parsed.raw}*. The room at **${placeLabel}** shifts right away: ${sense}.\n\n**${npcLabel}** notices your move as **${detail}** comes into sharper focus—though trouble stirs: ${twist}.\n\nWhat do you do next?`;
+      return {
+        direct: true,
+        msg: {
+          id: S.uid('gm'),
+          role: 'gm',
+          text,
+          badge: `🎭 Scene Moves`,
+          choices: isId
+            ? [`Bicara dengan ${npcLabel}`, `Periksa ${detail}`, `Ambil langkah berani (Roll)`]
+            : [`Speak to ${npcLabel}`, `Check out ${detail}`, `Make a bold risky move`]
+        }
+      };
+    }
+
+    // 9. GENUINELY RISKY / CONTESTED MOVES -> Tailored Stat Check!
+    const mod = Number(ch.stats?.[parsed.stat] || 0) + (parsed.hasGear ? 2 : 0);
+    const tgt = parsed.target || placeLabel;
+    const actPhrase = cleanActionEcho(parsed.raw);
     const promptsEn = {
-      investigate: `You lean in closely as you try to **${actionText}**. Something subtle is hidden beneath the surface—let’s see if your sharp eyes catch every detail.`,
-      social: `Your words hang in the air as you attempt to **${actionText}**. Eyes narrow, weighing whether to trust **${ch.name}** or hold back the truth.`,
-      stealth: `Shadows stretch across the floor as you move to **${actionText}**. One loose board or stray glance could give you away.`,
-      combat: `Tension snaps! As you surge forward to **${actionText}**, steel and instinct collide in a split second.`,
-      wild: `Fate tilts on a knife’s edge as **${ch.name}** tries to **${actionText}**. Roll the dice and see which way the story bends!`
+      investigate: `You focus closely on **${tgt}** as you attempt to *${actPhrase}*${parsed.hasGear ? ` (using your gear for +2!)` : ''}. There’s more hidden here than meets the eye—roll **Mind** to see what you uncover.`,
+      social_roll: `You lock eyes with **${npcLabel}** and make your play: *${parsed.raw}*. They weigh every word carefully—roll **Charm** to see if they buy it.`,
+      stealth: `You slip into motion around **${tgt}**—trying to *${actPhrase}*. One loud step could ruin everything; roll **Agility**!`,
+      combat: `Everything erupts at **${placeLabel}** as **${ch.name}** lunges to *${actPhrase}*! Steel your nerve and roll **Might**!`
     };
     const promptsId = {
-      investigate: `Kamu mendekat dengan saksama saat mencoba **${actionText}**. Ada petunjuk halus tersembunyi di sana—mari lihat apakah matamu cukup jeli!`,
-      social: `Kata-katamu menggantung di udara saat kamu mencoba **${actionText}**. Tatapan tajam menilai apakah **${ch.name}** bisa dipercaya.`,
-      stealth: `Bayangan memanjang saat kamu bergerak untuk **${actionText}**. Satu langkah keliru bisa langsung ketahuan!`,
-      combat: `Suasana langsung pecah! Saat kamu maju untuk **${actionText}**, refleks dan kekuatanmu langsung diuji.`,
-      wild: `Takdir berada di ujung tanduk saat **${ch.name}** mencoba **${actionText}**. Lempar dadu untuk melihat hasilnya!`
+      investigate: `Kamu memusatkan perhatian pada **${tgt}** untuk *${actPhrase}*${parsed.hasGear ? ` (+2 bonus barang!)` : ''}. Ada detail tersembunyi di sana—lempar **Mind** untuk melihat apa yang kamu temukan.`,
+      social_roll: `Kamu menatap **${npcLabel}** dan melancarkan strategimu: *${parsed.raw}*. Mereka menimbang kata-katamu—lempar **Charm**!`,
+      stealth: `Kamu bergerak cepat dan senyap di sekitar **${tgt}** untuk *${actPhrase}*. Satu langkah salah bisa ketahuan; lempar **Agility**!`,
+      combat: `Situasi langsung memanas di **${placeLabel}** saat **${ch.name}** bergerak untuk *${actPhrase}*! Lempar **Might** sekarang!`
     };
 
     return {
       direct: false,
       pendingRoll: {
-        action: actionText,
-        stat: move.stat,
+        action: parsed.raw,
+        stat: parsed.stat,
         mod,
-        dc: move.dc,
-        kind: move.kind,
+        dc: parsed.dc,
+        kind: parsed.intent,
+        target: tgt,
         isId
       },
       msg: {
         id: S.uid('gm'),
         role: 'gm',
-        text: (isId ? promptsId : promptsEn)[move.kind] || promptsEn.wild,
-        pendingRoll: { action: actionText, stat: move.stat, mod, dc: move.dc, kind: move.kind, isId }
+        text: (isId ? promptsId : promptsEn)[parsed.intent] || promptsEn.investigate,
+        pendingRoll: { action: parsed.raw, stat: parsed.stat, mod, dc: parsed.dc, kind: parsed.intent, target: tgt, isId }
       }
     };
   }
 
   function resolveOfflineGmOutcome(camp, pending, rollRes) {
     const ch = camp.character;
-    const tbl = TABLES[camp.genre] || TABLES.Fantasy;
+    const ss = ensureSceneState(camp);
+    const pal = SETTING_PALETTES[ss.settingKey] || SETTING_PALETTES.custom;
+    ss.turn = (ss.turn || 0) + 1;
     const isId = pending.isId;
     const total = rollRes.total;
     const nat20 = rollRes.raw === 20;
     const nat1 = rollRes.raw === 1;
 
-    const tier = nat20 ? 'crit' : (!nat1 && total >= 15) ? 'success' : (!nat1 && total >= 10) ? 'mixed' : 'fail';
-    const newLoc = pick(tbl.locations);
-    const newNpc = pick(tbl.npcs);
-    const newLoot = pick(tbl.loot);
-    const newTwist = pick(tbl.twists);
-    const card = pick(STORY_CARDS);
+    const tier = nat20 ? 'crit' : (!nat1 && total >= (pending.dc || 13)) ? 'success' : (!nat1 && total >= 9) ? 'mixed' : 'fail';
+    const tgt = pending.target || ss.place || pal.defaultPlace;
+    const actPhrase = cleanActionEcho(pending.action);
+    const detail = pickRotating(pal.details, ss.turn);
+    const twist = pickRotating(pal.twists, ss.turn + 1);
+    const nextNpc = pickRotating(pal.npcs, ss.turn);
+    const sense = pickRotating(pal.senses, ss.turn + 2);
 
     let badge = '';
     let narration = '';
@@ -438,52 +927,57 @@
     if (tier === 'crit') {
       if (questClock) questClock.filled = Math.min(questClock.segments, questClock.filled + 2);
       ch.gold = (ch.gold || 0) + 10;
-      const itemShort = newLoot.split(' (')[0];
-      if (!ch.inventory.includes(itemShort)) ch.inventory.push(itemShort);
-      badge = `🌟 NAT 20! +10 Coin · Found ${itemShort}`;
+      badge = `🌟 NAT 20! Breakthrough` + (questClock ? ` · ${questClock.label} +2` : '');
       narration = isId
-        ? `**Keberhasilan Sempurna!** Usaha **${ch.name}** untuk *${pending.action}* berjalan tanpa celah. Bukan cuma berhasil, kamu menemukan **${newLoot}** dan membuka jalan menuju **${newLoc}**!\n\nSosok menarik muncul di jalurmu: **${newNpc}**.`
-        : `**Brilliant Triumph!** **${ch.name}** pulls off *${pending.action}* with effortless style. Beyond succeeding cleanly, you uncover **${newLoot}** and spot a clear lead pointing straight to **${newLoc}**!\n\nJust ahead, a figure crosses your path: **${newNpc}**.`;
+        ? `**Luar biasa (NAT 20)!** Usaha **${ch.name}** untuk *${actPhrase}* berhasil tanpa celah di **${ss.place}**! Kamu bukan hanya menguasai situasi terhadap **${tgt}**, tapi juga menemukan **${detail}** sementara **${nextNpc}** terpukau dan membuka celah besar untukmu.`
+        : `**Brilliant Triumph (NAT 20)!** **${ch.name}** manages to *${actPhrase}* with effortless precision at **${ss.place}**. You completely overcome **${tgt}**, uncover **${detail}**, and catch **${nextNpc}** off guard—putting full momentum in your hands!`;
       choices = isId
-        ? [`Temui ${newNpc.split(' — ')[0]}`, `Pergi menuju ${newLoc.split(' — ')[0]}`, `Periksa ${itemShort} lebih dekat`]
-        : [`Approach ${newNpc.split(' — ')[0]}`, `Head straight for ${newLoc.split(' — ')[0]}`, `Inspect the ${itemShort} closely`];
+        ? [`Manfaatkan ${detail} sekarang`, `Bicara dengan ${nextNpc}`, `Tekan terus keunggulanmu`]
+        : [`Seize the opening at ${detail}`, `Confront or talk with ${nextNpc}`, `Press your advantage forward`];
     } else if (tier === 'success') {
       if (questClock) questClock.filled = Math.min(questClock.segments, questClock.filled + 1);
       badge = questClock ? `✓ Clean Success · ${questClock.label} +1` : '✓ Clean Success';
-      const lead = pending.kind === 'social' ? `**${newNpc}** leans closer and shares a crucial clue pointing toward **${newLoc}**.`
-        : pending.kind === 'combat' ? `You outmaneuver the threat cleanly, forcing them back and clearing the path toward **${newLoc}**.`
-        : `You succeed cleanly—revealing a hidden detail echoing *${card.name}* (${card.upright.toLowerCase()}) and leading straight to **${newLoc}**.`;
-      narration = isId
-        ? `**Berhasil mulus!** Saat kamu mencoba *${pending.action}*, semuanya berjalan sesuai rencana. Petunjuk baru terbuka menuju **${newLoc}**, dan kamu berpapasan dengan **${newNpc}**.\n\nSuasana semakin dalam—apa langkahmu?`
-        : `**Clean Success!** ${lead}\n\nThe trail grows warmer. What does **${ch.name}** do next?`;
+      const byKindEn = {
+        combat: `Your move to *${actPhrase}* lands cleanly against **${tgt}**! They stagger back, leaving **${detail}** wide open.`,
+        stealth: `You manage to *${actPhrase}* without a sound. Slipping past **${tgt}**, you spot **${detail}** as ${sense}.`,
+        social_roll: `**${ss.npc}** softens and nods—your play (*${actPhrase}*) worked! They tip you off about **${detail}**.`,
+        investigate: `Sharp eyes pay off! As you *${actPhrase}*, **${tgt}** yields a clear breakthrough: **${detail}**.`
+      };
+      const byKindId = {
+        combat: `Aksimu untuk *${actPhrase}* telak mengenai **${tgt}**! Mereka mundur kewalahan, membuka jalan langsung menuju **${detail}**.`,
+        stealth: `Kamu berhasil *${actPhrase}* tanpa ketahuan! Melewati **${tgt}**, kamu langsung melihat **${detail}** saat ${sense}.`,
+        social_roll: `**${ss.npc}** akhirnya luluh—caramu untuk *${actPhrase}* berhasil! Mereka membocorkan petunjuk penting soal **${detail}**.`,
+        investigate: `Pengamatanmu jitu! Saat kamu *${actPhrase}*, **${tgt}** mengungkap petunjuk jelas: **${detail}**.`
+      };
+      narration = (isId ? byKindId[pending.kind] || `**Berhasil!** Usahamu untuk *${actPhrase}* sukses mulus dan mengungkap **${detail}**.` : byKindEn[pending.kind] || `**Clean Success!** You manage to *${actPhrase}* cleanly, opening up **${detail}**.`) + (isId ? '\n\nApa langkahmu selanjutnya?' : '\n\nWhat do you do next?');
       choices = isId
-        ? [`Lanjut ke ${newLoc.split(' — ')[0]}`, `Ngobrol dengan ${newNpc.split(' — ')[0]}`, 'Cari jejak tersembunyi di sekitar sini']
-        : [`Press onward to ${newLoc.split(' — ')[0]}`, `Talk to ${newNpc.split(' — ')[0]}`, 'Search the shadows for hidden clues'];
+        ? [`Ikuti petunjuk ${detail}`, `Tanya ${nextNpc} soal ini`, `Amati kondisi sekitar dulu`]
+        : [`Follow up on ${detail}`, `Talk to ${nextNpc}`, `Look around before committing`];
     } else if (tier === 'mixed') {
       if (questClock) questClock.filled = Math.min(questClock.segments, questClock.filled + 1);
       if (dangerClock) dangerClock.filled = Math.min(dangerClock.segments, dangerClock.filled + 1);
       else ch.resolve = Math.max(0, (ch.resolve || 1) - 1);
       badge = dangerClock ? `⚠ Success at a Cost · ${dangerClock.label} +1` : '⚠ Success at a Cost (−1 Resolve)';
       narration = isId
-        ? `**Berhasil, tapi ada harganya!** Kamu berhasil melakukan *${pending.action}*, namun muncul kejutan tak terduga: **${newTwist}**\n\nDi tengah ketegangan itu, **${newNpc}** memperhatikan gerak-gerikmu. Bagaimana kamu merespons?`
-        : `**Success, with a complication!** You pull off *${pending.action}*, yet danger closes in: **${newTwist}**\n\nNearby, **${newNpc}** catches sight of the commotion. How do you handle it?`;
+        ? `**Berhasil, tapi ada harganya!** Kamu berhasil *${actPhrase}* terhadap **${tgt}**, namun situasi mendadak menegang: **${twist}**.\n\nDi tengah kekacauan itu, **${nextNpc}** ikut memperhatikanmu. Bagaimana kamu menanganinya?`
+        : `**You pull it off—at a cost!** You manage to *${actPhrase}* against **${tgt}**, yet trouble snaps right behind it: **${twist}**.\n\n**${nextNpc}** notices the commotion immediately. How do you handle it?`;
       choices = isId
-        ? ['Tetap tenang dan ajak bernegosiasi', 'Menyelinap mundur mencari posisi aman', 'Hadapi langsung sebelum terlambat']
-        : ['Stay cool and try to talk your way through', 'Slip into cover and reposition', 'Confront the threat head-on'];
+        ? [`Tetap tenang dan bicara dengan ${nextNpc}`, `Cari celah menuju ${detail}`, `Ambil posisi aman dan mundur sejenak`]
+        : [`Stay calm and talk to ${nextNpc}`, `Pivot fast toward ${detail}`, `Slip into cover and regroup`];
     } else {
       const dmg = nat1 ? 2 : 1;
       ch.hp = Math.max(0, (ch.hp || 1) - dmg);
       if (dangerClock) dangerClock.filled = Math.min(dangerClock.segments, dangerClock.filled + 1);
       badge = `💥 Complication (−${dmg} HP${dangerClock ? ` · ${dangerClock.label} +1` : ''})`;
       narration = isId
-        ? `**Gawat!** Upayamu untuk *${pending.action}* meleset di saat genting (−${dmg} HP). Situasi berbalik cepat: **${newTwist}**\n\nNamun belum berakhir—kamu melihat celah pelarian atau bantuan tak terduga dekat **${newLoc}**. Apa tindakanmu?`
-        : `**Things go sideways!** Your attempt to *${pending.action}* falters at the worst possible second (−${dmg} HP). Suddenly: **${newTwist}**\n\nEven so, an opening flickers near **${newLoc}**—and you’re still standing. How do you turn the tide?`;
+        ? `**Meleset di saat genting!** Upayamu untuk *${actPhrase}* digagalkan di depan **${tgt}** (−${dmg} HP). Lebih gawat lagi: **${twist}**.\n\nUntungnya masih ada celah kecil dekat **${detail}**. Apa tindakan penyelamatanmu?`
+        : `**Things go sideways!** Your attempt to *${actPhrase}* falters against **${tgt}** (−${dmg} HP), and worse: **${twist}**.\n\nStill, a narrow opening flickers near **${detail}**. How does **${ch.name}** recover?`;
       choices = isId
-        ? ['Coba aksi nekat untuk membalikkan keadaan', 'Mundur sebentar untuk atur napas (+Rest)', 'Alihkan perhatian musuh dan menyelinap']
-        : ['Pull a daring stunt to turn the tables', 'Fall back and catch your breath (Rest)', 'Create a distraction and slip away'];
+        ? [`Coba cara lain lewat ${detail}`, `Mundur sejenak untuk istirahat (+HP)`, `Alihkan perhatian dan kabur`]
+        : [`Try a different angle via ${detail}`, `Fall back and catch your breath`, `Create a distraction and reposition`];
     }
 
-    // Also auto-record a compact turn summary to the campaign Adventure Journal
+    // Record compact turn summary to Adventure Journal
     camp.journal.push({
       id: S.uid('jrn'),
       kind: 'scene',
@@ -494,52 +988,129 @@
     return { id: S.uid('gm'), role: 'gm', text: narration, badge, choices };
   }
 
-  async function tryGeminiGmReply(camp, playerAction, rollSummary = null) {
-    const disc = S.getState().discussion;
-    const apiKey = (disc?.apiKey || '').trim();
-    if (!apiKey) return null;
-    const model = disc?.model || 'gemini-3.8-flash';
+  function parseGmAiPayload(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+    try {
+      const parsed = JSON.parse(cleaned);
+      if (parsed && parsed.text) return parsed;
+    } catch {}
+    const objMatch = cleaned.match(/\{[\s\S]*\}/);
+    if (objMatch) {
+      try {
+        const parsed = JSON.parse(objMatch[0]);
+        if (parsed && parsed.text) return parsed;
+      } catch {}
+    }
+    // If an AI model responded with vivid plain prose instead of JSON, keep it instead of dropping it!
+    if (cleaned.length >= 15) {
+      return { text: cleaned, choices: [] };
+    }
+    return null;
+  }
+
+  async function tryAiGmReply(camp, playerAction, rollSummary = null) {
+    const disc = S.getState().discussion || {};
+    const apiKey = (disc.apiKey || '').trim();
+    const provider = disc.provider || 'gemini';
     const ch = camp.character;
-    const recent = (camp.gmChat || []).slice(-8).map((m) => `${m.role === 'player' ? 'PLAYER' : 'GM'}: ${m.text}`).join('\n');
+    const recent = (camp.gmChat || []).slice(-10).map((m) => `${m.role === 'player' ? 'PLAYER' : m.role === 'roll' ? 'ROLL' : 'GM'}: ${m.text}`).join('\n');
     const clocksDesc = (camp.clocks || []).map((c) => `${c.label} (${c.filled}/${c.segments})`).join(', ');
     const codexNpcs = (camp.codex?.npcs || []).slice(0, 8).map((n) => `${n.name} [${n.status || 'Neutral'}]${n.note ? ': ' + n.note : ''}`).join('; ');
     const codexLocs = (camp.codex?.locations || []).slice(0, 6).map((l) => `${l.name}${l.note ? ' (' + l.note + ')' : ''}`).join('; ');
-    const sysPrompt = `You are a vivid, fun, interactive Solo TTRPG Game Master running a "${camp.genre}" campaign titled "${camp.title}".
+
+    const sysPrompt = `You are a vivid, responsive Solo TTRPG Game Master running "${camp.title}" (${camp.genre}).
 Hero: ${ch.name} (${ch.role}) | Hook: ${ch.hook} | HP ${ch.hp}/${ch.maxHp}, Resolve ${ch.resolve}/${ch.maxResolve}, Coin ${ch.gold}.
 Stats: ${JSON.stringify(ch.stats)}. Pack: ${(ch.inventory || []).join(', ')}. Clocks: ${clocksDesc}.${codexNpcs ? `\nKnown NPCs: ${codexNpcs}.` : ''}${codexLocs ? `\nKnown Locations: ${codexLocs}.` : ''}${camp.codex?.notes ? `\nStory Notes: ${camp.codex.notes.slice(0, 260)}` : ''}
-Match the player's language (English or Bahasa Indonesia).
-Keep narration punchy (2-4 immersive sentences), reactive to their exact action and dice roll.
-Return STRICT JSON ONLY with this shape:
-{"text":"GM narration here (markdown bold ok)","badge":"optional short status like ✓ Clean Success or ⚠ −1 HP","hpDelta":0,"resolveDelta":0,"goldDelta":0,"clockTick":"","newItem":"","choices":["Choice 1","Choice 2","Choice 3"]}
-If rollSummary is null and the action is risky, instead ask for a roll by returning:
+Rules:
+- ALWAYS respond directly to what the player actually wrote, said, or asked! Never ignore their custom input.
+- Match the player's language (English or Bahasa Indonesia).
+- Keep narration punchy (2-4 immersive sentences), reactive to their exact words, NPCs, items, and dice roll.
+- Do NOT force a dice roll for casual dialogue, questions, looking around, or simple movement—narrate directly! Only ask for needRoll when the action is genuinely risky/contested.
+Return STRICT JSON ONLY:
+{"text":"GM narration here (markdown bold ok)","badge":"optional short status like ✓ Clean Success or 💬 Dialogue","hpDelta":0,"resolveDelta":0,"goldDelta":0,"clockTick":"","newItem":"","choices":["Choice 1","Choice 2","Choice 3"]}
+Or if risky and rollSummary is null:
 {"text":"Brief tense setup asking for a roll","needRoll":{"stat":"Mind|Might|Agility|Charm|Luck","dc":13}}`;
 
     const userMsg = rollSummary
-      ? `Recent log:\n${recent}\n\nPlayer action: "${playerAction}"\nDice Roll Result: ${rollSummary}\nNarrate the dramatic outcome and give 3 choices!`
-      : `Recent log:\n${recent}\n\nPlayer says: "${playerAction}"\nEither call for a stat roll (needRoll) if risky, or narrate directly with 3 choices if simple exploration/dialogue.`;
+      ? `Recent log:\n${recent}\n\nPlayer action: "${playerAction}"\nDice Roll Result: ${rollSummary}\nNarrate the dramatic outcome directly tied to their action and give 3 tailored choices.`
+      : `Recent log:\n${recent}\n\nPlayer says/does: "${playerAction}"\nRespond directly to what they wrote (in-character if dialogue/question, vivid scene if exploring/moving, or ask for needRoll only if genuinely risky).`;
 
-    try {
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 14000);
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: ctrl.signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: sysPrompt }] },
-          contents: [{ role: 'user', parts: [{ text: userMsg }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.85 }
-        })
-      });
-      clearTimeout(t);
-      if (!res.ok) return null;
-      const data = await res.json();
-      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!raw) return null;
-      return JSON.parse(raw);
-    } catch {
-      return null;
+    // 1. User's Cloud AI Key (Gemini / Groq / OpenRouter)
+    if (apiKey) {
+      if (provider === 'gemini') {
+        const models = Array.from(new Set([disc.model || 'gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-2.5-flash']));
+        for (const model of models) {
+          try {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 14000);
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: ctrl.signal,
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: sysPrompt }] },
+                contents: [{ role: 'user', parts: [{ text: userMsg }] }],
+                generationConfig: { responseMimeType: 'application/json', temperature: 0.85 }
+              })
+            });
+            clearTimeout(t);
+            if (!res.ok) continue;
+            const data = await res.json();
+            const parsed = parseGmAiPayload(data?.candidates?.[0]?.content?.parts?.[0]?.text);
+            if (parsed) return parsed;
+          } catch {}
+        }
+      } else if (provider === 'groq' || provider === 'openrouter') {
+        const endpoint = provider === 'groq'
+          ? 'https://api.groq.com/openai/v1/chat/completions'
+          : 'https://openrouter.ai/api/v1/chat/completions';
+        const fallbackModel = provider === 'groq' ? 'llama-3.3-70b-versatile' : 'meta-llama/llama-3.3-70b-instruct:free';
+        const models = Array.from(new Set([disc.model || fallbackModel, fallbackModel]));
+        const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` };
+        if (provider === 'openrouter') {
+          headers['HTTP-Referer'] = location.origin || 'https://mizqt.github.io/2do/';
+          headers['X-Title'] = 'My Atelier Solo TTRPG GM';
+        }
+        for (const model of models) {
+          try {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 15000);
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers,
+              signal: ctrl.signal,
+              body: JSON.stringify({
+                model,
+                temperature: 0.85,
+                messages: [
+                  { role: 'system', content: sysPrompt },
+                  { role: 'user', content: userMsg }
+                ]
+              })
+            });
+            clearTimeout(t);
+            if (!res.ok) continue;
+            const data = await res.json();
+            const parsed = parseGmAiPayload(data?.choices?.[0]?.message?.content);
+            if (parsed) return parsed;
+          } catch {}
+        }
+      }
     }
+
+    // 2. Zero-Key Chrome Built-in On-Device AI (window.LanguageModel)
+    if (tableUI.localAiReady && typeof window.LanguageModel?.create === 'function') {
+      try {
+        const session = await window.LanguageModel.create({ systemPrompt: sysPrompt });
+        const raw = await session.prompt(userMsg);
+        session.destroy?.();
+        const parsed = parseGmAiPayload(raw);
+        if (parsed) return parsed;
+      } catch {}
+    }
+
+    return null;
   }
 
   function drawThreeCards() {
@@ -1080,6 +1651,8 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
     }).join('') || '<div class="empty-state">Your adventure log is blank—roll a Scene Hook or write below!</div>';
 
     const hasAiKey = !!(S.getState().discussion?.apiKey || '').trim();
+    const hasAnyAi = hasAiKey || tableUI.localAiReady;
+    const aiLabel = hasAiKey ? '🤖 AI GM ⚙' : tableUI.localAiReady ? '🧠 On-Device AI GM' : '🎭 Smart GM · Add AI Key ⚙';
     const codexCount = (camp.codex?.npcs?.length || 0) + (camp.codex?.locations?.length || 0) + (camp.clocks?.length || 0);
     const gmModeBarHTML = `
       <div class="filter-bar" style="justify-content:space-between;">
@@ -1089,9 +1662,9 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
           <button type="button" class="filter-chip ${tableUI.mode === 'manual' ? 'active' : ''}" data-ttrpg-mode="manual">🎲 Manual Table</button>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <span class="pill ${hasAiKey ? 'pill-body' : 'pill-mind'}" title="${hasAiKey ? 'Powered by your Gemini key from Discussion Bubble' : 'Built-in interactive GM (add a free Gemini key in Bubble ⚙️ for full AI GM!)'}">
-            ${hasAiKey ? '🤖 AI GM' : '🎭 Built-in GM'}
-          </span>
+          <button type="button" class="btn btn-ghost btn-xs ${hasAnyAi ? 'pill-body' : 'pill-mind'}" id="btn-gm-ai-cfg" title="Connect a free Gemini, Groq, or OpenRouter AI key for full open-world GM improvisation">
+            ${aiLabel}
+          </button>
           <button class="btn btn-primary btn-xs" id="btn-custom-story">✨ + New</button>
           <button class="btn btn-xs" id="btn-ttrpg-export" title="Download full Markdown chronicle">⬇ .md</button>
           <button class="btn btn-ghost btn-xs" id="btn-ttrpg-print" title="Open printable Story Chronicle">🖨️ Print</button>
@@ -1229,6 +1802,7 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
 
       container.querySelectorAll('[data-ttrpg-mode]').forEach((b) => b.addEventListener('click', () => { tableUI.mode = b.dataset.ttrpgMode; S.saveNavPref('ttrpgMode', tableUI.mode); renderTtrpg(container); }));
       container.querySelectorAll('[data-switch-camp]').forEach((b) => b.addEventListener('click', () => S.mutate(() => { ensureStoreTtrpg().root.activeCampaignId = b.dataset.switchCamp; })));
+      container.querySelector('#btn-gm-ai-cfg')?.addEventListener('click', () => window.AtelierBubble?.openSettings?.());
       container.querySelector('#btn-custom-story')?.addEventListener('click', () => openCustomStoryModal(() => renderTtrpg(container)));
       container.querySelector('#btn-ttrpg-export')?.addEventListener('click', () => exportCampaignMarkdown(camp));
       container.querySelector('#btn-ttrpg-print')?.addEventListener('click', () => printCampaignChronicle(camp));
@@ -1394,8 +1968,8 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
             ` : ''}
 
             <form id="form-gm-action" class="inline-form" style="margin-top:10px;">
-              <input class="input" id="gm-action-input" name="action" placeholder="${pending ? 'Roll the check above first (or type a different move)...' : `What does ${esc(ch.name)} do next?`}" style="flex:1;" ${tableUI.gmThinking ? 'disabled' : ''} autocomplete="off" />
-              <button class="btn btn-primary" type="submit" ${tableUI.gmThinking ? 'disabled' : ''}>Act →</button>
+              <input class="input" id="gm-action-input" name="action" placeholder="${pending ? 'Roll above, or type anything else to say/do instead...' : `Write anything ${esc(ch.name)} says or does (EN / ID)...`}" style="flex:1;" ${tableUI.gmThinking ? 'disabled' : ''} autocomplete="off" />
+              <button class="btn btn-primary" type="submit" ${tableUI.gmThinking ? 'disabled' : ''}>Send →</button>
             </form>
           </div>
 
@@ -1471,7 +2045,6 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
       const submitPlayerAction = async (rawText) => {
         const text = (rawText || '').trim();
         if (!text || tableUI.gmThinking) return;
-        const move = detectActionMove(text);
 
         // Clear any stale pendingRoll on previous GM msg and push player msg
         S.mutate(() => {
@@ -1480,12 +2053,13 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
           c.gmChat.push({ id: S.uid('pl'), role: 'player', text });
         });
 
-        // If Gemini API key exists, ask AI GM first!
-        if (hasAiKey) {
+        // If any Cloud AI key (Gemini / Groq / OpenRouter) OR Chrome On-Device AI is ready, ask AI GM first!
+        if (hasAnyAi) {
           tableUI.gmThinking = true;
           renderTtrpg(container);
           const curCamp = ensureStoreTtrpg().camp;
-          const ai = await tryGeminiGmReply(curCamp, text, null);
+          const parsedForAi = analyzePlayerTurn(text, curCamp);
+          const ai = await tryAiGmReply(curCamp, text, null);
           tableUI.gmThinking = false;
           if (ai && ai.text) {
             S.mutate(() => {
@@ -1493,7 +2067,7 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
               if (ai.needRoll && ai.needRoll.stat) {
                 const stKey = ai.needRoll.stat;
                 const mod = Number(c.character.stats?.[stKey] || 0);
-                c.gmChat.push({ id: S.uid('gm'), role: 'gm', text: ai.text, pendingRoll: { action: text, stat: stKey, mod, dc: Number(ai.needRoll.dc) || 13, kind: move.kind, isId: isIndonesianMsg(text) } });
+                c.gmChat.push({ id: S.uid('gm'), role: 'gm', text: ai.text, pendingRoll: { action: text, stat: stKey, mod, dc: Number(ai.needRoll.dc) || 13, kind: parsedForAi.intent, target: parsedForAi.target, isId: isIndonesianMsg(text) } });
               } else {
                 if (ai.hpDelta) c.character.hp = Math.max(0, Math.min(c.character.maxHp, c.character.hp + Number(ai.hpDelta)));
                 if (ai.resolveDelta) c.character.resolve = Math.max(0, Math.min(c.character.maxResolve, c.character.resolve + Number(ai.resolveDelta)));
@@ -1506,11 +2080,20 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
           }
         }
 
-        // Offline / Built-in Interactive GM Engine
+        // Context-Aware Built-in Interactive GM Engine (reacts directly to player's custom text!)
         S.mutate(() => {
           const c = ensureStoreTtrpg().camp;
-          const reply = buildOfflineGmCall(c, text, move);
+          const parsed = analyzePlayerTurn(text, c);
+          const reply = buildOfflineGmCall(c, text, parsed);
           c.gmChat.push(reply.msg);
+          if (reply.direct) {
+            c.journal.push({
+              id: S.uid('jrn'),
+              kind: 'scene',
+              time: '🎭 Scene',
+              text: `**${c.character.name}:** ${text}\n${(reply.msg.text || '').replace(/\*\*/g, '')}`
+            });
+          }
         });
       };
 
@@ -1533,11 +2116,11 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
           c.gmChat.push({ id: S.uid('rl'), role: 'roll', text: summary });
         });
 
-        if (hasAiKey) {
+        if (hasAnyAi) {
           tableUI.gmThinking = true;
           renderTtrpg(container);
           const curCamp = ensureStoreTtrpg().camp;
-          const ai = await tryGeminiGmReply(curCamp, pending.action, summary);
+          const ai = await tryAiGmReply(curCamp, pending.action, summary);
           tableUI.gmThinking = false;
           if (ai && ai.text) {
             S.mutate(() => {
@@ -1563,6 +2146,10 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
           c.gmChat.push(out);
         });
       };
+
+      container.querySelector('#btn-gm-ai-cfg')?.addEventListener('click', () => {
+        window.AtelierBubble?.openSettings?.();
+      });
 
       container.querySelectorAll('[data-ttrpg-mode]').forEach((b) => {
         b.addEventListener('click', () => { tableUI.mode = b.dataset.ttrpgMode; S.saveNavPref('ttrpgMode', tableUI.mode); renderTtrpg(container); });
@@ -1590,6 +2177,7 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
         S.mutate(() => {
           const c = ensureStoreTtrpg().camp;
           c.gmChat = createOpeningGmChat(c);
+          c.sceneState = null;
           c.character.hp = c.character.maxHp;
           c.character.resolve = c.character.maxResolve;
         });
@@ -1597,13 +2185,17 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
       container.querySelector('#btn-ttrpg-export').addEventListener('click', () => exportCampaignMarkdown(camp));
       container.querySelector('#btn-ttrpg-print')?.addEventListener('click', () => printCampaignChronicle(camp));
 
-      container.querySelector('#form-gm-action').addEventListener('submit', (e) => {
+      container.querySelector('#form-gm-action').addEventListener('submit', async (e) => {
         e.preventDefault();
         const inp = container.querySelector('#gm-action-input');
         const val = inp.value.trim();
         if (!val) return;
         inp.value = '';
-        submitPlayerAction(val);
+        await submitPlayerAction(val);
+        if (window.innerWidth > 768) {
+          const freshInp = document.getElementById('gm-action-input');
+          if (freshInp && !freshInp.disabled) freshInp.focus();
+        }
       });
       container.querySelectorAll('[data-gm-choice]').forEach((b) => {
         b.addEventListener('click', () => submitPlayerAction(b.dataset.gmChoice));
@@ -1977,6 +2569,7 @@ If rollSummary is null and the action is risky, instead ask for a roll by return
         S.mutate(() => { ensureStoreTtrpg().root.activeCampaignId = b.dataset.switchCamp; });
       });
     });
+    container.querySelector('#btn-gm-ai-cfg')?.addEventListener('click', () => window.AtelierBubble?.openSettings?.());
     container.querySelector('#btn-custom-story')?.addEventListener('click', () => openCustomStoryModal(() => renderTtrpg(container)));
     container.querySelector('#btn-del-campaign')?.addEventListener('click', () => requestDeleteStory(camp.id, camp.title, container));
     container.querySelectorAll('[data-del-story-id]').forEach((b) => {
