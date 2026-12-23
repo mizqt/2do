@@ -793,6 +793,9 @@
         signals: Object.assign({}, state.taste?.signals || {}, snap.taste?.signals || {}),
         dismissed: Object.assign({}, state.taste?.dismissed || {}, snap.taste?.dismissed || {}),
         friendPicks: mergeByKey(snap.taste?.friendPicks || [], state.taste?.friendPicks || [], (x) => `${x.from}|${x.title}`),
+        customBoosts: Array.from(new Set([...(state.taste?.customBoosts || []), ...(snap.taste?.customBoosts || [])])),
+        customMutes: Array.from(new Set([...(state.taste?.customMutes || []), ...(snap.taste?.customMutes || [])])),
+        exploration: snap.taste?.exploration || state.taste?.exploration || 'balanced',
         onboarded: true
       };
       state.readLater = mergeByKey(snap.readLater || [], state.readLater || [], (x) => (x.url || x.title || '').toLowerCase());

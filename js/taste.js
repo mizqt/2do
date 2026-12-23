@@ -29,14 +29,47 @@
     { id: 'indonesia',  label: '🇮🇩 Indonesia',          radar: 'Berita Indonesia',  keywords: ['indonesia', 'nusantara', 'banda', 'tambora', 'bbc indonesia', 'tempo', 'jakarta', 'yogyakarta'] }
   ];
 
+  const VISITOR_SALT_KEY = 'atelier_visitor_salt_v1';
+
+  function getVisitorSalt() {
+    try {
+      const saved = Number(localStorage.getItem(VISITOR_SALT_KEY));
+      if (Number.isFinite(saved) && saved > 0) return saved;
+      const fresh = Math.floor(Math.random() * 99991) + 17;
+      localStorage.setItem(VISITOR_SALT_KEY, String(fresh));
+      return fresh;
+    } catch {
+      return 37;
+    }
+  }
+
+  // Semantic Taste Cousin Clusters — liking one vibe/genre gently illuminates close creative cousins
+  const TASTE_BRIDGES = [
+    { id: 'jazz_lofi',      label: 'Jazz & Chillhop',    terms: ['jazz', 'jazz-hop', 'lo-fi', 'lofi', 'nujabes', 'j dilla', 'city pop', 'neo-soul', 'soul', 'bossa', 'fusion', 'casiopea', 'khruangbin', 'ambient', 'piano', 'chill', 'focus', 'instrumental', 'funk', 'vinyl'] },
+    { id: 'indie_synth',    label: 'Indie & Electronic', terms: ['indie', 'synth', 'synthwave', 'electronic', 'french house', 'daft punk', 'radiohead', 'tame impala', 'shoegaze', 'dream pop', 'alt rock', 'art rock', 'trip-hop', 'gorillaz', 'psychedelic', 'post-punk', 'r&b'] },
+    { id: 'cinema_craft',   label: 'Auteur Cinema',      terms: ['whiplash', 'chazelle', 'villeneuve', 'nolan', 'wes anderson', 'bong joon-ho', 'parasite', 'thriller', 'drama', 'cinematography', 'soundtrack', 'score', 'obsession', 'psychological', 'noir', 'mystery', 'a24', 'film', 'movie'] },
+    { id: 'anime_japan',    label: 'Anime & Japan',      terms: ['anime', 'ghibli', 'miyazaki', 'hisaishi', 'shinkai', 'cowboy bebop', 'samurai champloo', 'haikyu', 'slam dunk', 'kyoto', 'tokyo', 'japanese', 'coming-of-age', 'animation', 'manga'] },
+    { id: 'scifi_mind',     label: 'Sci-Fi & Big Ideas', terms: ['sci-fi', 'cyberpunk', 'space', 'time', 'multiverse', 'future', 'ai', 'quantum', 'physics', 'quanta', 'astronomy', 'voyager', 'technology', 'tech', 'ars technica', 'hacker news', 'cosmos'] },
+    { id: 'sports_tactics', label: 'Sports & Underdogs', terms: ['soccer', 'football', 'premier league', 'champions league', 'leicester', 'basketball', 'nba', 'moneyball', 'underdog', 'tactics', 'documentary', 'sports', 'espn', 'bbc football', 'volleyball', 'coaching'] },
+    { id: 'combat_speed',   label: 'Combat & Racing',    terms: ['mma', 'ufc', 'boxing', 'khabib', 'fighter', 'f1', 'formula 1', 'senna', 'rush', 'racing', 'motorsport', 'bouldering', 'climbing', 'esports', 'hltv', 'counter-strike'] },
+    { id: 'weird_history',  label: 'History & Myth',     terms: ['history', 'ancient', 'empire', 'silk road', 'medieval', 'war', 'bronze', 'alexandria', 'antikythera', 'smithsonian', 'aeon', 'myth', 'folklore', 'miracle', 'relic', 'archive'] },
+    { id: 'hidden_geo',     label: 'Places & Wonders',   terms: ['geography', 'travel', 'island', 'volcano', 'mountain', 'desert', 'border', 'enclave', 'architecture', 'atlas obscura', 'national geographic', 'nature', 'ocean', 'city'] },
+    { id: 'games_ttrpg',    label: 'Games & Worlds',     terms: ['game', 'gaming', 'roguelike', 'balatro', 'hades', 'hollow knight', 'elden ring', 'rpg', 'crpg', 'ttrpg', 'tabletop', 'fantasy', 'dungeon', 'worldbuilding', 'eurogamer', 'strategy', 'indie game'] },
+    { id: 'nusantara',      label: 'Indonesia & Food',   terms: ['indonesia', 'nusantara', 'jakarta', 'yogyakarta', 'banda', 'tambora', 'borobudur', 'majapahit', 'rendang', 'coffee', 'kopi', 'street food', 'ramen', 'culinary', 'brew', 'tempo', 'bbc indonesia', 'antara'] },
+    { id: 'craft_creative', label: 'Art & Storytelling', terms: ['writing', 'music', 'art', 'photography', 'design', 'sketch', 'zine', 'creative', 'storytelling', 'philosophy', 'surreal', 'kintsugi', 'poetry', 'essay'] }
+  ];
+
   function ensureTaste() {
     const st = S.getState();
-    if (!st.taste) st.taste = { ratings: {}, interests: [], signals: {}, dismissed: {}, friendPicks: [], onboarded: false };
+    if (!st.taste) st.taste = { ratings: {}, interests: [], signals: {}, dismissed: {}, friendPicks: [], customBoosts: [], customMutes: [], exploration: 'balanced', onboarded: false };
     if (!st.taste.ratings) st.taste.ratings = {};
     if (!Array.isArray(st.taste.interests)) st.taste.interests = [];
     if (!st.taste.signals) st.taste.signals = {};
     if (!st.taste.dismissed) st.taste.dismissed = {};
     if (!Array.isArray(st.taste.friendPicks)) st.taste.friendPicks = [];
+    if (!Array.isArray(st.taste.customBoosts)) st.taste.customBoosts = [];
+    if (!Array.isArray(st.taste.customMutes)) st.taste.customMutes = [];
+    if (!['comfort', 'balanced', 'adventurous'].includes(st.taste.exploration)) st.taste.exploration = 'balanced';
     return st.taste;
   }
 
@@ -45,14 +78,83 @@
     'like', 'love', 'loved', 'good', 'great', 'best', 'nice', 'cool', 'really', 'more', 'most', 'some',
     'much', 'also', 'into', 'about', 'what', 'when', 'where', 'which', 'their', 'there', 'here', 'been',
     'being', 'will', 'would', 'could', 'should', 'dont', 'didnt', 'doesnt', 'isnt', 'wasnt', 'feel',
-    'felt', 'feels', 'make', 'made', 'makes', 'watch', 'listen', 'read', 'play', 'album', 'movie', 'series', 'song'
+    'felt', 'feels', 'make', 'made', 'makes', 'watch', 'listen', 'read', 'play', 'album', 'movie', 'series', 'song',
+    'yang', 'dengan', 'untuk', 'dari', 'tapi', 'cuma', 'banget', 'sekali', 'sangat', 'lebih', 'kurang', 'terlalu', 'tidak', 'bukan', 'suka'
   ]);
 
   function extractNoteWords(text) {
     return String(text || '')
       .toLowerCase()
-      .split(/[^a-z0-9]+/)
+      .split(/[^a-z0-9-]+/)
       .filter((w) => w.length >= 4 && !STOPWORDS.has(w));
+  }
+
+  // Sentiment-aware note parser (EN + ID): separates praised words from negated/disliked words ("great visuals, too slow")
+  function parseNoteSentiment(note, stars) {
+    const raw = String(note || '').toLowerCase();
+    const pos = [];
+    const neg = [];
+    if (!raw.trim()) return { pos, neg };
+
+    const negPattern = /\b(?:too|not|no|never|dislike|hate|hated|avoid|less|without|boring|terlalu|kurang|tidak|gak|nggak|ga|bukan|jangan|benci|bosan)\s+(?:much\s+|many\s+|suka\s+|really\s+)?([a-z0-9-]{4,})\b/g;
+    const negWords = new Set();
+    let m;
+    while ((m = negPattern.exec(raw)) !== null) {
+      if (m[1] && !STOPWORDS.has(m[1])) negWords.add(m[1]);
+    }
+    const baseWords = extractNoteWords(raw);
+    const defaultPos = Number(stars || 0) >= 3;
+    baseWords.forEach((w) => {
+      if (negWords.has(w)) neg.push(w);
+      else if (defaultPos) pos.push(w);
+      else neg.push(w);
+    });
+    return { pos: Array.from(new Set(pos)), neg: Array.from(new Set(neg)) };
+  }
+
+  // Gentle recency decay: recent 7d = 1.25x, ~35d half-life settling to 0.65x floor
+  function recencyFactor(ts) {
+    if (!ts) return 0.9;
+    const ageDays = Math.max(0, (Date.now() - Number(ts)) / 86400000);
+    if (ageDays <= 7) return 1.25;
+    return Math.max(0.65, 0.65 + 0.6 * Math.exp(-(ageDays - 7) / 35));
+  }
+
+  function vibeMultiplier(vibe) {
+    const v = String(vibe || '').toLowerCase();
+    if (v.includes('hooked') || v.includes('peak')) return 1.5;
+    if (v.includes('cozy')) return 1.15;
+    if (v.includes('paused')) return 0.35;
+    return 1.0;
+  }
+
+  function addCustomRule(type, word) {
+    const clean = String(word || '').trim().slice(0, 32);
+    if (clean.length < 2) return;
+    const low = clean.toLowerCase();
+    S.mutate(() => {
+      const t = ensureTaste();
+      t.customBoosts = t.customBoosts.filter((x) => x.toLowerCase() !== low);
+      t.customMutes = t.customMutes.filter((x) => x.toLowerCase() !== low);
+      if (type === 'boost') t.customBoosts.unshift(clean);
+      else t.customMutes.unshift(clean);
+      if (t.customBoosts.length > 16) t.customBoosts.length = 16;
+      if (t.customMutes.length > 16) t.customMutes.length = 16;
+    });
+  }
+
+  function removeCustomRule(type, word) {
+    const low = String(word || '').toLowerCase();
+    S.mutate(() => {
+      const t = ensureTaste();
+      if (type === 'boost') t.customBoosts = t.customBoosts.filter((x) => x.toLowerCase() !== low);
+      else t.customMutes = t.customMutes.filter((x) => x.toLowerCase() !== low);
+    });
+  }
+
+  function setExplorationMode(mode) {
+    if (!['comfort', 'balanced', 'adventurous'].includes(mode)) return;
+    S.mutate(() => { ensureTaste().exploration = mode; });
   }
 
   function dismissItem({ key, tags = [] }) {
@@ -195,6 +297,13 @@
     return kws;
   }
 
+  const GENERIC_META_TAGS = new Set(['album', 'single', 'movie', 'series', 'book', 'game', 'course', 'anime', 'item', 'news', 'brief']);
+
+  function isGenericMetaTag(label) {
+    const low = String(label || '').trim().toLowerCase();
+    return GENERIC_META_TAGS.has(low) || /^\d{4}$/.test(low);
+  }
+
   function getTagScores(kindFilter = null) {
     const st = S.getState();
     const taste = ensureTaste();
@@ -205,8 +314,10 @@
       const clean = String(label || '').trim();
       if (clean.length < 2) return;
       const low = clean.toLowerCase();
+      // Keep generic format/year metadata subtle so real genres, artists & moods drive Taste!
+      const scaled = isGenericMetaTag(low) ? (delta * 0.2) : delta;
       if (!map[low]) map[low] = { label: clean, score: 0, count: 0 };
-      map[low].score += delta;
+      map[low].score += scaled;
       map[low].count += countDelta;
     };
 
@@ -225,41 +336,58 @@
       });
     }
 
-    // 3. Learn automatically from "Currently Into" sidebar, Vault (Active / 4-5★), & Sports Teams!
+    // 3. Learn automatically from "Currently Into" (all slots + Vibe weighting!), Vault, Sports Following, & Creative Zine
     const cur = st.currentlyInto || {};
+    const curVibes = st.currentlyVibe || {};
     const curSources = [];
-    if (!kindFilter || kindFilter === 'Music') curSources.push(cur.listening);
-    if (!kindFilter || kindFilter === 'Movie' || kindFilter === 'Series') curSources.push(cur.watching);
-    if (!kindFilter) {
-      Object.entries(cur).forEach(([k, v]) => {
-        if (k !== 'listening' && k !== 'watching' && v) curSources.push(v);
-      });
-    }
-    curSources.filter(Boolean).forEach((raw) => {
-      normalizeTags([raw.replace(/—/g, '·')]).forEach((part) => bump(part, 1.8, 1));
+    Object.entries(cur).forEach(([slotKey, rawVal]) => {
+      if (!rawVal) return;
+      if (kindFilter === 'Music' && slotKey !== 'listening' && slotKey !== 'obsessed') return;
+      if ((kindFilter === 'Movie' || kindFilter === 'Series') && slotKey !== 'watching' && slotKey !== 'obsessed') return;
+      curSources.push({ val: rawVal, mult: vibeMultiplier(curVibes[slotKey]) });
+    });
+    curSources.forEach(({ val, mult }) => {
+      normalizeTags([String(val).replace(/—/g, '·')]).forEach((part) => bump(part, 1.9 * mult, 1));
     });
 
     (st.vault || []).forEach((v) => {
       if (v.status !== 'Active' && (v.rating || 0) < 4) return;
       if (kindFilter === 'Music') return;
-      const w = (v.rating >= 5) ? 2.0 : (v.rating === 4 ? 1.3 : 1.1);
+      const w = (v.rating >= 5) ? 2.1 : (v.rating === 4 ? 1.4 : 1.15);
       bump(v.type, w * 0.6, 1);
-      if (v.title && v.title.length <= 34) bump(v.title, w, 1);
+      if (v.title && v.title.length <= 36) bump(v.title, w, 1);
     });
 
+    // Fixed: read st.sports.following (the real Sports Hub roster!)
     if (!kindFilter || kindFilter === 'News') {
-      (st.sports?.teams || []).forEach((tm) => {
-        if (tm.name) bump(tm.name, 1.6, 1);
-        if (tm.sport) bump(tm.sport, 1.2, 1);
+      const followed = st.sports?.following || st.sports?.teams || [];
+      followed.forEach((tm) => {
+        if (tm.name) bump(tm.name, 1.8, 1);
+        if (tm.sport) bump(tm.sport, 1.3, 1);
       });
     }
 
-    // 4. Add explicit 1–5 star ratings
+    // Subtle creative studio & filmography/food zine signals
+    if (!kindFilter) {
+      (st.worldcraft?.filmTracks || []).slice(0, 8).forEach((ft) => {
+        if (ft.title) bump(ft.title, 0.7, 0);
+      });
+      (st.worldcraft?.foodZine || []).slice(0, 8).forEach((fz) => {
+        if (fz.tag) bump(fz.tag, 0.6, 0);
+      });
+    }
+
+    // 4. Add explicit 1–5 star ratings with recency decay
     ratings.forEach((r) => {
       if (kindFilter && r.kind !== kindFilter) return;
-      const w = starWeight(r.stars);
+      const w = starWeight(r.stars) * recencyFactor(r.ts);
       (r.tags || []).forEach((tg) => bump(tg, w, 1));
     });
+
+    // 5. Explicit user Boosts & Mutes
+    (taste.customBoosts || []).forEach((kw) => bump(kw, 3.5, 1));
+    (taste.customMutes || []).forEach((kw) => bump(kw, -5.0, 1));
+
     return map;
   }
 
@@ -269,11 +397,34 @@
     const cur = st.currentlyInto || {};
     const hasCur = Object.values(cur).some((v) => Boolean(String(v || '').trim()));
     const hasVault = (st.vault || []).some((v) => v.status === 'Active' || (v.rating || 0) >= 4);
+    const hasFollows = (st.sports?.following || []).length > 0;
     return Object.keys(t.ratings).length > 0
       || (t.interests || []).length > 0
+      || (t.customBoosts || []).length > 0
+      || (t.customMutes || []).length > 0
       || Object.keys(t.signals || {}).length > 0
       || hasCur
-      || hasVault;
+      || hasVault
+      || hasFollows;
+  }
+
+  function getBridgeScores(tagScores) {
+    const out = {};
+    TASTE_BRIDGES.forEach((br) => {
+      let acc = 0;
+      let hits = 0;
+      Object.entries(tagScores || {}).forEach(([low, obj]) => {
+        if (!obj || Math.abs(obj.score) < 0.5) return;
+        if (br.terms.some((tm) => low === tm || low.includes(tm) || (low.length >= 4 && tm.includes(low)))) {
+          acc += obj.score;
+          hits += 1;
+        }
+      });
+      if (hits > 0) {
+        out[br.id] = { label: br.label, score: Math.max(-3.5, Math.min(3.5, acc * 0.35)), terms: br.terms };
+      }
+    });
+    return out;
   }
 
   function scoreItemDetailed(tags, key = null, kindFilter = null, extraText = '') {
@@ -301,6 +452,30 @@
       }
     });
 
+    // Explicit Boost / Mute keyword matching anywhere in title, tags, or blurb
+    (taste.customBoosts || []).forEach((kw) => {
+      if (hay.includes(kw.toLowerCase())) {
+        total += 3.8;
+        reasons.push({ label: `Boost: ${kw}`, pts: 3.8 });
+      }
+    });
+    (taste.customMutes || []).forEach((kw) => {
+      if (hay.includes(kw.toLowerCase())) {
+        total -= 6.5;
+      }
+    });
+
+    // Semantic Taste Bridges (surfaces close cousin genres, moods & artists!)
+    const bridges = getBridgeScores(allScores);
+    Object.values(bridges).forEach((br) => {
+      if (Math.abs(br.score) < 0.45) return;
+      if (br.terms.some((tm) => hay.includes(tm))) {
+        const pts = br.score * 0.55;
+        total += pts;
+        if (pts >= 0.75) reasons.push({ label: `${br.label} vibe`, pts });
+      }
+    });
+
     // Keyword matching against user's chosen Interest Stickers (works immediately on visit #1!)
     if (kwSet.size > 0) {
       let kwHits = 0;
@@ -321,32 +496,36 @@
       }
     }
 
-    // Match against Currently Into text words (e.g. artist/show pinned in sidebar)
+    // Match against ALL Currently Into slots weighted by their Vibe tag!
     const cur = st.currentlyInto || {};
-    const curList = [cur.listening, cur.watching, cur.reading, cur.playing].filter(Boolean);
-    curList.forEach((entry) => {
-      const words = extractNoteWords(entry);
+    const curVibes = st.currentlyVibe || {};
+    Object.entries(cur).forEach(([slotKey, entry]) => {
+      const cleanEntry = String(entry || '').trim();
+      if (!cleanEntry) return;
+      const words = extractNoteWords(cleanEntry);
       if (words.some((w) => hay.includes(w))) {
-        total += 2.2;
-        reasons.push({ label: `Currently Into: ${entry.slice(0, 24)}`, pts: 2.2 });
+        const pts = 2.2 * vibeMultiplier(curVibes[slotKey]);
+        total += pts;
+        reasons.push({ label: `Currently Into: ${cleanEntry.slice(0, 24)}`, pts });
       }
     });
 
-    // Match against ALL written Review Notes (so "too slow" or "love synth" tunes Listen/Watch/History too!)
+    // Sentiment-Aware Review Note matching ("great visuals, too slow" boosts visuals & penalizes slow!)
     Object.values(taste.ratings || {}).forEach((r) => {
       if (!r.note || r.key === key) return;
       if (kindFilter && r.kind && r.kind !== kindFilter && !(kindFilter === 'Series' && r.kind === 'Movie') && !(kindFilter === 'Movie' && r.kind === 'Series')) return;
-      const w = starWeight(r.stars);
-      const words = extractNoteWords(r.note);
-      let hits = 0;
-      let hitWord = '';
-      words.forEach((wd) => {
-        if (hay.includes(wd)) { hits += 1; if (!hitWord) hitWord = wd; }
-      });
-      if (hits >= 1) {
-        const delta = w * Math.min(2, hits) * 0.65;
+      const decay = recencyFactor(r.ts);
+      const { pos, neg } = parseNoteSentiment(r.note, r.stars);
+      let posHits = 0, negHits = 0, posWord = '';
+      pos.forEach((wd) => { if (hay.includes(wd)) { posHits += 1; if (!posWord) posWord = wd; } });
+      neg.forEach((wd) => { if (hay.includes(wd)) negHits += 1; });
+      if (posHits >= 1) {
+        const delta = Math.min(2.6, posHits * 1.1) * decay;
         total += delta;
-        if (delta > 0.7) reasons.push({ label: `note “${hitWord}”`, pts: delta });
+        if (delta > 0.7) reasons.push({ label: `note “${posWord}”`, pts: delta });
+      }
+      if (negHits >= 1) {
+        total -= Math.min(3.4, negHits * 1.6) * decay;
       }
     });
 
@@ -399,9 +578,10 @@
         const artistPart = cur.listening.split(/—|-/)[0].trim();
         addSeed(artistPart || cur.listening, cur.listening);
       }
+      (taste.customBoosts || []).slice(0, 4).forEach((kw) => addSeed(kw, kw));
       Object.values(taste.ratings || {})
         .filter((r) => (r.kind === 'Music' || r.kind === 'Single') && r.stars >= 4)
-        .sort((a, b) => b.stars - a.stars || (b.ts || 0) - (a.ts || 0))
+        .sort((a, b) => (b.stars * recencyFactor(b.ts)) - (a.stars * recencyFactor(a.ts)))
         .slice(0, 5)
         .forEach((r) => {
           const artist = (r.title || '').split('—')[1]?.trim() || (r.tags || [])[1] || (r.tags || [])[0];
@@ -421,16 +601,17 @@
       ['city pop', 'jazz hop', 'neo soul', 'french house', 'indie rock', 'ambient electronic'].forEach((s) => addSeed(s, s));
     } else if (domain === 'movie') {
       if (cur.watching) addSeed(cur.watching.replace(/\(\d{4}.*\)/, '').trim(), cur.watching);
+      (taste.customBoosts || []).slice(0, 4).forEach((kw) => addSeed(kw, kw));
       Object.values(taste.ratings || {})
-        .filter((r) => r.kind === 'Movie' && r.stars >= 4)
-        .sort((a, b) => b.stars - a.stars || (b.ts || 0) - (a.ts || 0))
+        .filter((r) => (r.kind === 'Movie' || r.kind === 'Series') && r.stars >= 4)
+        .sort((a, b) => (b.stars * recencyFactor(b.ts)) - (a.stars * recencyFactor(a.ts)))
         .slice(0, 4)
         .forEach((r) => {
           const dir = (r.tags || []).find((tg) => tg && !['Movie', 'Series'].includes(tg) && tg.includes(' '));
           if (dir) addSeed(dir, dir);
         });
       (st.vault || [])
-        .filter((v) => v.type === 'Movie' && (v.status === 'Active' || (v.rating || 0) >= 4))
+        .filter((v) => ['Movie', 'Series', 'Anime'].includes(v.type) && (v.status === 'Active' || (v.rating || 0) >= 4))
         .slice(0, 3)
         .forEach((v) => addSeed(v.title, v.title));
       const packMap = {
@@ -451,10 +632,11 @@
     return seeds;
   }
 
-  // Pick personalized starting item for today (rotates daily among top matches, never repeating yesterday!)
+  // Pick personalized starting item for today (rotates daily among top matches, unique Day-1 per visitor, respects Exploration dial!)
   function pickBestInitialIndex(items, getTagsFn, getKeyFn, kindFilter = null, getTextFn = null, dayHash = 0, excludeKey = null) {
     if (!items || !items.length) return 0;
     const mod = (n, m) => ((n % m) + m) % m;
+    const mode = ensureTaste().exploration || 'balanced';
 
     const allEntries = items.map((item, idx) => {
       const key = getKeyFn(item);
@@ -465,18 +647,21 @@
     });
 
     let pool;
+    let effectiveHash = dayHash;
     if (!hasAnyTasteData()) {
       pool = allEntries;
+      // Give each browser/friend a distinct fresh starting rotation on Day 1!
+      effectiveHash = dayHash + getVisitorSalt();
     } else {
       const nonDisliked = allEntries.filter((e) => e.score > -2.5);
       const base = nonDisliked.length >= 2 ? nonDisliked : allEntries;
       const ranked = base.slice().sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
-      // Keep a generous daily rotation pool (up to 12 items) so every day rotates cleanly instead of getting stuck on 1-2 matches
-      const poolSize = Math.min(12, ranked.length);
+      const targetSize = mode === 'comfort' ? 6 : mode === 'adventurous' ? 22 : 12;
+      const poolSize = Math.min(targetSize, ranked.length);
       pool = ranked.slice(0, poolSize);
     }
 
-    let slot = mod(dayHash, pool.length);
+    let slot = mod(effectiveHash, pool.length);
     if (excludeKey && pool.length > 1 && pool[slot].key === excludeKey) {
       slot = (slot + 1) % pool.length;
     }
@@ -525,12 +710,15 @@
       return pick.idx;
     }
 
+    const mode = ensureTaste().exploration || 'balanced';
+    const jitter = mode === 'comfort' ? 1.0 : mode === 'adventurous' ? 4.8 : 2.4;
+
     const candidates = unseen.map(({ item, idx, key }) => {
       const rated = getRating(key);
       let s = scoreItem(getTagsFn(item), key, kindFilter, getTextFn ? getTextFn(item) : '');
       if (!rated) s += 1.0;
       else if (rated <= 2) s -= 6;
-      s += Math.random() * 2.4;
+      s += Math.random() * jitter;
       return { idx, key, score: s };
     });
 
@@ -930,17 +1118,29 @@
     if (!hostEl) return;
     const taste = ensureTaste();
     const ratings = Object.values(taste.ratings).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-    const tagList = Object.values(getTagScores(null)).sort((a, b) => b.score - a.score);
+    const tagList = Object.values(getTagScores(null)).filter((x) => !isGenericMetaTag(x.label)).sort((a, b) => b.score - a.score);
     const loved = tagList.filter((x) => x.score > 0).slice(0, 12);
     const lessOf = tagList.filter((x) => x.score < 0).reverse().slice(0, 8);
     const kinds = ['All', ...Array.from(new Set(ratings.map((r) => r.kind)))];
     const filtered = ratings.filter((r) => profileFilter === 'All' || r.kind === profileFilter);
     const pickedPacks = (taste.interests || []).map((id) => INTEREST_PACKS.find((p) => p.id === id)).filter(Boolean);
+    const curMode = taste.exploration || 'balanced';
+    const activeBridges = Object.values(getBridgeScores(getTagScores(null)))
+      .filter((b) => b.score >= 0.7)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4);
+    const activePins = Object.values(S.getState().currentlyInto || {}).filter(Boolean).length;
+    const dnaLine = loved.length
+      ? `Leaning toward ${loved.slice(0, 3).map((x) => x.label).join(', ')}${activeBridges.length ? ` · bridging into ${activeBridges.slice(0, 2).map((b) => b.label).join(' & ')}` : ''} (${ratings.length} rated · ${activePins} pinned)`
+      : 'Pick a few vibes, boost a keyword, or rate anything 1–5★ to train your private Taste Brain.';
 
     hostEl.innerHTML = `
       <div class="open-section">
         <div class="section-head">
-          <h2 class="section-heading">⭐ Your Personal Algorithm (${ratings.length} rated · ${pickedPacks.length} vibes)</h2>
+          <div>
+            <h2 class="section-heading">⭐ Your Personal Algorithm (${ratings.length} rated · ${pickedPacks.length} vibes)</h2>
+            <div class="text-muted" style="font-size:12.5px;margin-top:3px;">${esc(dnaLine)}</div>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-primary btn-xs" id="btn-tune-interests">🎛️ Edit My Interests</button>
             <button class="btn btn-xs" id="btn-copy-taste" ${hasAnyTasteData() ? '' : 'disabled'}>📋 Copy Taste</button>
@@ -950,13 +1150,33 @@
         </div>
 
         <div class="card" style="border-color:var(--craft);padding:14px 18px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <span class="field-label">Your Picked Interest Stickers (Stored Privately on This Device)</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <span class="field-label">Exploration Dial</span>
+            <div class="filter-bar">
+              <button type="button" class="filter-chip ${curMode === 'comfort' ? 'active' : ''}" data-explore-mode="comfort" title="Stick close to your highest-scoring favorites">🎯 Comfort Zone</button>
+              <button type="button" class="filter-chip ${curMode === 'balanced' ? 'active' : ''}" data-explore-mode="balanced" title="Blend favorites with fresh adjacent picks">⚖️ Balanced</button>
+              <button type="button" class="filter-chip ${curMode === 'adventurous' ? 'active' : ''}" data-explore-mode="adventurous" title="Surprise me with wider wildcard discoveries">🔭 Adventurous</button>
+            </div>
           </div>
+
+          <form id="form-taste-rule" class="inline-form" style="margin-bottom:10px;">
+            <input class="input" name="kw" placeholder="Steer directly: any genre, artist, sport, or mood (e.g., shoegaze, F1, horror)..." style="flex:1;padding:7px 11px;" required />
+            <button type="submit" class="btn btn-primary btn-xs" data-rule-dir="boost">+ Boost</button>
+            <button type="button" class="btn btn-ghost btn-xs text-danger" id="btn-taste-mute">− Mute</button>
+          </form>
+
+          ${(taste.customBoosts?.length || taste.customMutes?.length) ? `
+            <div class="filter-bar" style="margin-bottom:10px;">
+              ${(taste.customBoosts || []).map((kw) => `<button type="button" class="pill pill-body" data-del-rule="boost|${esc(kw)}" title="Click to remove boost" style="cursor:pointer;">+ ${esc(kw)} ×</button>`).join('')}
+              ${(taste.customMutes || []).map((kw) => `<button type="button" class="pill pill-danger" data-del-rule="mute|${esc(kw)}" title="Click to remove mute" style="cursor:pointer;">− ${esc(kw)} ×</button>`).join('')}
+            </div>
+          ` : ''}
+
           <div class="filter-bar">
+            <span class="text-muted" style="font-size:11.5px;margin-right:4px;">Vibes:</span>
             ${pickedPacks.length
               ? pickedPacks.map((p) => `<span class="pill pill-craft">${esc(p.label)}</span>`).join('')
-              : '<span class="text-muted" style="font-size:13px;">No interests selected yet.</span>'}
+              : '<span class="text-muted" style="font-size:12.5px;">No interests selected yet.</span>'}
           </div>
         </div>
 
@@ -1106,10 +1326,43 @@
         renderTasteProfile(hostEl);
       });
     });
+    hostEl.querySelectorAll('[data-explore-mode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        setExplorationMode(b.dataset.exploreMode);
+        window.AtelierDiscoverView?.applyPersonalTasteToPicks?.();
+        window.AtelierUI?.toast(`Exploration set to ${b.textContent.trim()}`);
+      });
+    });
+    const ruleForm = hostEl.querySelector('#form-taste-rule');
+    if (ruleForm) {
+      ruleForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const kw = String(new FormData(ruleForm).get('kw') || '').trim();
+        if (!kw) return;
+        addCustomRule('boost', kw);
+        window.AtelierDiscoverView?.applyPersonalTasteToPicks?.();
+        window.AtelierUI?.toast(`Boosted "${kw}" in your Taste Brain! 💚`);
+      });
+      hostEl.querySelector('#btn-taste-mute')?.addEventListener('click', () => {
+        const kw = String(ruleForm.querySelector('input[name="kw"]')?.value || '').trim();
+        if (!kw) return;
+        addCustomRule('mute', kw);
+        window.AtelierDiscoverView?.applyPersonalTasteToPicks?.();
+        window.AtelierUI?.toast(`Muted "${kw}" in your Taste Brain 👎`);
+      });
+    }
+    hostEl.querySelectorAll('[data-del-rule]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const [dir, kw] = b.dataset.delRule.split('|');
+        removeCustomRule(dir, kw);
+        window.AtelierDiscoverView?.applyPersonalTasteToPicks?.();
+      });
+    });
+
     hostEl.querySelector('#btn-tune-interests')?.addEventListener('click', () => openInterestPicker(false));
     hostEl.querySelector('#btn-reset-taste')?.addEventListener('click', () => {
       if (!confirm('Reset your personal taste algorithm and ratings on this device?')) return;
-      S.mutate((s) => { s.taste = { ratings: {}, interests: [], signals: {}, dismissed: {}, friendPicks: [], onboarded: true }; });
+      S.mutate((s) => { s.taste = { ratings: {}, interests: [], signals: {}, dismissed: {}, friendPicks: [], customBoosts: [], customMutes: [], exploration: 'balanced', onboarded: true }; });
       window.AtelierUI?.toast('Personal algorithm reset!');
     });
 
