@@ -510,6 +510,20 @@
       }
     });
 
+    // Also match resolved genre/vibe DNA extracted by AtelierSimilar for Currently Into pins
+    const simTags = window.AtelierSimilar?.getResolvedTags ? window.AtelierSimilar.getResolvedTags() : [];
+    if (simTags.length) {
+      let simHit = '';
+      simTags.forEach((tg) => {
+        const words = extractNoteWords(tg);
+        if (words.some((w) => hay.includes(w)) && !simHit) simHit = tg;
+      });
+      if (simHit) {
+        total += 1.9;
+        reasons.push({ label: `Similar to Currently Into (${simHit.slice(0, 22)})`, pts: 1.9 });
+      }
+    }
+
     // Sentiment-Aware Review Note matching ("great visuals, too slow" boosts visuals & penalizes slow!)
     Object.values(taste.ratings || {}).forEach((r) => {
       if (!r.note || r.key === key) return;

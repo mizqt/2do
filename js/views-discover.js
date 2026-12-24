@@ -2889,6 +2889,9 @@
           </div>
         </div>
 
+        <!-- Live Similar Picks Based on Whatever You Filled in "Currently Into" -->
+        <div id="currently-similar-host"></div>
+
         <!-- Daily Fun Fact (Full-width Editorial Strip) -->
         <div class="item-card pick-fact editorial-strip" style="margin-top:8px;">
           <span class="washi-tape tape-body" aria-hidden="true"></span>
@@ -2977,6 +2980,8 @@
       T.bindStarBars(hostEl);
       T.bindThumbsBars?.(hostEl);
     }
+
+    window.AtelierSimilar?.renderTodaySimilarStrip?.(hostEl.querySelector('#currently-similar-host'));
 
     hostEl.querySelector('#btn-pin-music')?.addEventListener('click', () => {
       S.markDailyLoop?.('picks');

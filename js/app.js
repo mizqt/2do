@@ -565,6 +565,7 @@
                 <input class="currently-input" data-cur-key="${esc(sl.key)}" value="${esc(val)}" placeholder="${esc(sl.placeholder || sl.label + '...')}" aria-label="${esc(sl.label)}" autocomplete="off" />
                 ${isFilled ? `
                   <div class="currently-row-acts">
+                    <button type="button" class="cur-act-btn" data-cur-similar="${esc(sl.key)}" title="Find similar recommendations">✨</button>
                     <button type="button" class="cur-act-btn" data-cur-chat="${esc(sl.key)}" title="Spoiler-free companion chat">💬</button>
                     <button type="button" class="cur-act-btn" data-cur-gift="${esc(sl.key)}" title="Send to a friend as a postcard link">🎁</button>
                     <button type="button" class="cur-act-btn" data-cur-search="${esc(sl.key)}" title="Look up in Search">🔍</button>
@@ -753,6 +754,15 @@
         ].filter(Boolean).join(' · ');
         const promptText = `Let’s do a spoiler-free companion chat about "${val}"${ctxBits ? ` (${ctxBits})` : ''}. Share fun themes, trivia, or details to appreciate without spoiling anything ahead of where I am!`;
         window.AtelierBubble?.openWithPrompt?.(promptText);
+      });
+    });
+
+    els.profile.querySelectorAll('[data-cur-similar]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const key = b.dataset.curSimilar;
+        const val = String(S.getState().currentlyInto?.[key] || '').trim();
+        if (!val) return;
+        window.AtelierSimilar?.openSimilarModal?.(key, val);
       });
     });
 
